@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import TheWelcome from '../components/TheWelcome.vue'
 </script>
 
 <template>
   <main>
-    <TheWelcome />
+    <div class="size-full shrink-0 bg-red-500">
+      HELLO WORLD
+    </div>
   </main>
 </template>
