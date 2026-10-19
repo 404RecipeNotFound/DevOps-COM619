@@ -6,7 +6,7 @@ import mainHeader from '@/components/headers/main-header.vue'
 <template>
   <div class="flex flex-col size-full min-h-screen min-w-screen">
     <mainHeader />
-    <main class="flex flex-1 size-full custom-background-soft">
+    <main class="flex flex-col flex-1 size-full custom-background-soft">
       <slot name="content" />
     </main>
   </div>
