@@ -1,1 +1,16 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@600&family=Inter:wght@600&display=swap");
 @import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --colour-header: #f3e7d8;
+  --color-brand: #8b5e3c;
+  --color-brand-soft: #f3e7d8;
+  --color-header-border: #e7dccb;
+}
+
+.colour-header {
+    background-color: var(--colour-header)
+}

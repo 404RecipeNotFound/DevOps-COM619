@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import Page from '@/components/page-templates/main-site-page.vue'
 </script>
 
 <template>
-  <main>
-    <div class="size-full shrink-0 bg-red-500">
-      HELLO WORLD
-    </div>
-  </main>
+  <Page #content>
+    <main>
+      <div class="size-full grow shrink-0 bg-red-500">HELLO WORLD</div>
+    </main>
+  </Page>
 </template>
