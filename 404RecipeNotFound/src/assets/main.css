@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@600&family=Inter:wght@600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@600&family=Inter:wght@600&family=Lora:ital,wght@0,600;1,600&display=swap');
 @import 'tailwindcss';
 
 @theme {
@@ -10,11 +10,29 @@
 
   --colour-background: #8b5e3c;
   --colour-background-soft: #f3e7d8;
+
+  --font-heading: 'Lora', Georgia, serif;
+  --font-body: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-meta-data: 'IBM Plex Mono', ui-monospace, monospace;
 }
 
 .custom-header {
   background-color: var(--colour-header);
   border-color: var(--colour-header-border);
+}
+
+.font-heading {
+  font-family: var(--font-heading);
+  font-weight: 600;
+}
+
+.font-body {
+  font-family: var(--font-body);
+}
+
+.font-meta {
+  @apply font-medium;
+  font-family: var(--font-meta-data);
 }
 
 .custom-background {
