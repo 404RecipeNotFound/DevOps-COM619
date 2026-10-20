@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import logo from '@/components/icons/logo.vue'
+import logo from '@/components/icons/app-logo.vue'
 </script>
 
 <template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import heroImage from '@/assets/images/cake-hero.jpg'
-import logo from '@/components/icons/logo.vue'
+import logo from '@/components/icons/app-logo.vue'
 </script>
 
 <template>
