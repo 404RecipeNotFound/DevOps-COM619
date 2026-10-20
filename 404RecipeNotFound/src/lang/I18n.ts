@@ -1,4 +1,5 @@
 import { createI18n } from 'vue-i18n'
+import { CONFIG } from '../config/app'
 
 //this is the standard language pack and internationalization "i18n" accroding to the internet, that vue uses.
 
@@ -10,7 +11,7 @@ const i18n = createI18n({
   fallbackLocale: 'en',
   messages: {
     en: {
-      message: { appName: '404RecipeNotFound' },
+      app: { name: CONFIG.appName },
     },
   },
 })

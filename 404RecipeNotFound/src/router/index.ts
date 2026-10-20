@@ -1,7 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
-
-const siteName = "404RecipeNotFound"
+import { CONFIG } from '../config/app.ts'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -10,15 +9,18 @@ const router = createRouter({
       path: '/',
       name: 'home',
       component: HomeView,
-      meta: { title: siteName + ' - Home' }
+      meta: { title: 'Home' },
     },
   ],
 })
 
 //this allows us to manipulate page metadata, do not delete this - Harry [19/10/2026]
-router.beforeEach((to, from, next) => {
-  document.title = to.meta.title || siteName
-  next()
+router.beforeEach((to, from) => {
+  //this code ensures all pages are prefixed with the app name, it also finds any custom page title
+  const pageTitle = to.meta.title ? (to.meta.title as string) : ''
+  document.title = pageTitle ? CONFIG.appName + ' - ' + pageTitle : CONFIG.appName
+
+  return true
 })
 
 export default router

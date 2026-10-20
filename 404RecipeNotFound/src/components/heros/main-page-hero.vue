@@ -19,7 +19,7 @@ import logo from '@/components/icons/app-logo.vue'
     <div class="absolute inset-0 flex flex-row py-12 px-6 text-gray-50">
       <logo />
       <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight drop-shadow-md">
-        404RecipeNotFound
+        {{ $t('app.name') }}
       </h1>
     </div>
   </div>
