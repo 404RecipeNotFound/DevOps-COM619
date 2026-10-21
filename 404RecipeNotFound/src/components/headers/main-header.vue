@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import logoWithName from '@/components/icons/app-logo-with-name.vue'
+import navButton from '@/components/buttons/nav-button.vue'
 </script>
 
 <template>
@@ -7,8 +8,8 @@ import logoWithName from '@/components/icons/app-logo-with-name.vue'
     <div class="flex flex-row items-center w-full h-full justify-between">
       <logoWithName class="text-(--colour-accents)" />
       <div class="flex flex-row gap-x-2">
-        <h1 class="">Placeholder 1</h1>
-        <p class="">Placeholder 2</p>
+        <navButton label="Placeholder 1" route-name="guest.home">Home</navButton>
+        <navButton label="Placeholder 2" route-name="guest.home">Login in</navButton>
       </div>
     </div>
   </header>

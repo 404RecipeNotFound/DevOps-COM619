@@ -9,6 +9,8 @@
   --colour-header-border: #e7dccb;
 
   --colour-accents: #8b5e3c;
+
+  --accent-text-colour: #f3e7d8; /* This should only be used where the it appears on top of the accent colour (like buttons) */
   --colour-background: #f3e7d8;
 
   --font-heading: 'Lora', Georgia, serif;
