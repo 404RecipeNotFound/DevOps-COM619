@@ -12,7 +12,7 @@ defineProps({
 </script>
 
 <template>
-  <component :is="`h${headingNumber}`" class="font-heading">
+  <component :is="'h' + headingNumber" class="font-heading">
     {{ headingText }}
   </component>
 </template>
