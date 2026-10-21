@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import heroImage from '@/assets/images/cake-hero.jpg'
 import logo from '@/components/icons/app-logo.vue'
+import HeadingText from '../text/heading-text.vue'
 </script>
 
 <template>
@@ -18,9 +19,10 @@ import logo from '@/components/icons/app-logo.vue'
     <!-- our hero title -->
     <div class="absolute inset-0 flex flex-row py-12 px-6 text-gray-50">
       <logo />
-      <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight drop-shadow-md">
-        {{ $t('app.name') }}
-      </h1>
+      <heading-text
+        :heading-text="$t('app.name')"
+        class="text-4xl md:text-5xl tracking-tight drop-shadow-md"
+      />
     </div>
   </div>
 </template>
