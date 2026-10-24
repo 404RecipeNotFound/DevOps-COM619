@@ -11,6 +11,12 @@ const router = createRouter({
       component: HomeView,
       meta: { title: 'Home' },
     },
+    {
+      path: '/auth',
+      name: 'guest.auth',
+      component: () => import('../views/AuthView.vue'),
+      meta: { title: 'Sign in' },
+    },
   ],
 })
 

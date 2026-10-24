@@ -9,7 +9,7 @@ import navButton from '@/components/buttons/nav-button.vue'
       <logoWithName class="text-(--colour-accents)" />
       <div class="flex flex-row gap-x-2">
         <navButton label="Placeholder 1" route-name="guest.home">Home</navButton>
-        <navButton label="Placeholder 2" route-name="guest.home">Login in</navButton>
+        <navButton label="Sign in" route-name="guest.auth" />
       </div>
     </div>
   </header>
