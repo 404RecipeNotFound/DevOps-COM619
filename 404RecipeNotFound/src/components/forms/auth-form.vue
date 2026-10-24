@@ -1,65 +1,22 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
 import headingText from '@/components/text/heading-text.vue'
 import passwordInput from '@/components/forms/password-input.vue'
+import { useAuthForm, type AuthMode } from '@/composables/use-auth-form'
 
-const router = useRouter()
-const auth = useAuthStore()
+const {
+  mode,
+  name,
+  email,
+  password,
+  confirmPassword,
+  error,
+  loading,
+  isSignUp,
+  switchMode,
+  submit,
+} = useAuthForm()
 
-type Mode = 'signIn' | 'signUp'
-
-const mode = ref<Mode>('signIn')
-const name = ref('')
-const email = ref('')
-const password = ref('')
-const confirmPassword = ref('')
-const error = ref('')
-const loading = ref(false)
-
-const isSignUp = computed(() => mode.value === 'signUp')
-
-const switchMode = (newMode: Mode) => {
-  mode.value = newMode
-  error.value = ''
-  confirmPassword.value = ''
-}
-
-//returns an error message if the form is invalid, otherwise an empty string
-const validate = () => {
-  if (isSignUp.value && !name.value.trim()) return 'Please enter your name.'
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value)) return 'Please enter a valid email address.'
-  if (!password.value) return 'Please enter your password.'
-  if (isSignUp.value) {
-    if (password.value.length < 8 || !/[a-z]/i.test(password.value) || !/\d/.test(password.value))
-      return 'Password must be at least 8 characters, with a letter and a number.'
-    if (password.value !== confirmPassword.value) return 'Passwords do not match.'
-  }
-  return ''
-}
-
-const submit = async () => {
-  error.value = validate()
-  if (error.value) return
-
-  loading.value = true
-  try {
-    const credentials = { email: email.value.trim(), password: password.value }
-    if (isSignUp.value) {
-      await auth.register({ ...credentials, name: name.value.trim() })
-    } else {
-      await auth.login(credentials)
-    }
-    router.push({ name: 'guest.home' })
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Something went wrong, please try again.'
-  } finally {
-    loading.value = false
-  }
-}
-
-const tabClass = (tab: Mode) =>
+const tabClass = (tab: AuthMode) =>
   mode.value === tab
     ? 'custom-header text-(--colour-accents) shadow-xs'
     : 'text-(--colour-text) hover:text-(--colour-accents)'

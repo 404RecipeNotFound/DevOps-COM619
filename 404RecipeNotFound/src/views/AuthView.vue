@@ -2,7 +2,6 @@
 import layout from '@/components/layouts/auth-layout.vue'
 import authForm from '@/components/forms/auth-form.vue'
 import headingText from '@/components/text/heading-text.vue'
-//TODO: swap for the scones image from Figma once it's exported into assets/images
 import authImage from '@/assets/images/cake-hero.jpg'
 </script>
 
