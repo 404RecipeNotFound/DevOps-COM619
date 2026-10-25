@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import headingText from '@/components/text/heading-text.vue'
-import passwordInput from '@/components/forms/password-input.vue'
+import passwordInput from '@/components/forms/authentication/auth-form.vue'
 import { useAuthForm, type AuthMode } from '@/composables/use-auth-form'
 
 const {
@@ -97,6 +97,7 @@ const tabClass = (tab: AuthMode) =>
           v-model="confirmPassword"
           placeholder="Re-enter your password"
           autocomplete="new-password"
+          key="sign-up-conf-pass"
         />
       </label>
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import layout from '@/components/layouts/auth-layout.vue'
-import authForm from '@/components/forms/auth-form.vue'
+import authForm from '@/components/forms/authentication/auth-form.vue'
 import headingText from '@/components/text/heading-text.vue'
 import authImage from '@/assets/images/cake-hero.jpg'
 </script>
