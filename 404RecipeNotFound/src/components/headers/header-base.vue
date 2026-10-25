@@ -2,11 +2,21 @@
 import { ref } from 'vue'
 import logoWithName from '@/components/icons/app-logo-with-name.vue'
 import hamburger from '@/components/buttons/hamburger-button.vue'
+import NavButton from '@/components/buttons/nav-button.vue'
 
 const isMenuOpen = ref(false)
 const toggleMenu = () => {
   isMenuOpen.value = !isMenuOpen.value
 }
+
+defineProps({
+  automaticallyShowHome: {
+    type: Boolean,
+    default: true,
+  },
+})
+
+const homeRoute = 'guest.home'
 </script>
 
 <template>
@@ -17,6 +27,11 @@ const toggleMenu = () => {
       <!-- Desktop Links -->
       <div class="hidden md:flex md:items-center md:gap-4">
         <slot />
+        <NavButton
+          v-if="automaticallyShowHome && $route.name != homeRoute"
+          label="Back to Home"
+          routeName="guest.home"
+        />
       </div>
 
       <!-- Hamburger Button -->
@@ -27,8 +42,13 @@ const toggleMenu = () => {
   <!-- Mobile Full-Screen Menu, does not obscure the header -->
   <div
     v-if="isMenuOpen"
-    class="md:hidden fixed top-(--header-height,73px) left-0 w-screen h-[calc(100vh-73px)] custom-background z-40 p-6 flex flex-col gap-6 shadow-lg overflow-y-auto"
+    class="md:hidden flex flex-col fixed top-(--header-height,73px) left-0 w-screen h-[calc(100vh-73px)] custom-background z-40 py-6 px-2 gap-y-1 shadow-lg overflow-y-auto"
   >
     <slot />
+    <NavButton
+      v-if="automaticallyShowHome && $route.name != homeRoute"
+      label="Back to Home"
+      routeName="guest.home"
+    />
   </div>
 </template>
