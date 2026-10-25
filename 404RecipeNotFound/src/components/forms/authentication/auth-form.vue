@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import headingText from '@/components/text/heading-text.vue'
-import passwordInput from '@/components/forms/authentication/auth-form.vue'
+import passwordInput from '@/components/forms/authentication/password-input.vue'
 import { useAuthForm, type AuthMode } from '@/composables/use-auth-form'
 
 const {
@@ -85,6 +85,7 @@ const tabClass = (tab: AuthMode) =>
           v-model="password"
           :placeholder="isSignUp ? 'Create a password' : 'Enter your password'"
           :autocomplete="isSignUp ? 'new-password' : 'current-password'"
+          :key="isSignUp ? 'new-password' : 'current-password'"
         />
         <span v-if="isSignUp" class="font-body text-[0.65rem] text-(--colour-text-muted)">
           Use at least 8 characters, with a letter and a number.
@@ -97,7 +98,6 @@ const tabClass = (tab: AuthMode) =>
           v-model="confirmPassword"
           placeholder="Re-enter your password"
           autocomplete="new-password"
-          key="sign-up-conf-pass"
         />
       </label>
 
