@@ -9,6 +9,7 @@ import viteSvgLoader from 'vite-svg-loader'
 import tailwindcss from '@tailwindcss/vite'
 import Icons from 'unplugin-icons/vite'
 import IconsResolver from 'unplugin-icons/resolver'
+import Components from 'unplugin-vue-components/vite'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -27,6 +28,7 @@ export default defineConfig({
           enabledCollections: ['lucide', 'mdi'],
         }),
       ],
+      dts: true,
     }),
 
     // Enable unplugin-icons
