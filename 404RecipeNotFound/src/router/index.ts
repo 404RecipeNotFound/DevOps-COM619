@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
+import AuthView from '../views/AuthView.vue'
 import { CONFIG } from '../config/app.ts'
 
 const router = createRouter({
@@ -10,6 +11,12 @@ const router = createRouter({
       name: 'guest.home',
       component: HomeView,
       meta: { title: 'Home' },
+    },
+    {
+      path: '/auth',
+      name: 'guest.auth',
+      component: AuthView,
+      meta: { title: 'Sign in' },
     },
   ],
 })
