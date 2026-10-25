@@ -22,6 +22,9 @@ export const useAuthForm = () => {
   const switchMode = (newMode: AuthMode) => {
     mode.value = newMode
     error.value = ''
+    name.value = ''
+    email.value = ''
+    password.value = ''
     confirmPassword.value = ''
   }
 
