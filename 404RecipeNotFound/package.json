@@ -26,6 +26,7 @@
   },
   "devDependencies": {
     "@iconify-json/lucide": "^1.2.147",
+    "@iconify-json/mdi": "^1.2.3",
     "@playwright/test": "^1.63.0",
     "@tsconfig/node24": "^24.0.5",
     "@types/jsdom": "^30.0.0",
@@ -51,6 +52,7 @@
     "typescript": "~6.0.0",
     "typescript-eslint": "^8.0.0",
     "unplugin-icons": "^24.0.0",
+    "unplugin-vue-components": "^32.1.0",
     "vite": "^8.2.2",
     "vite-plugin-vue-devtools": "^8.2.1",
     "vitest": "^4.1.11",
