@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import logoWithName from '@/components/icons/app-logo-with-name.vue'
-import hamburger from '@/components/headers/support/header-hamburger-menu.vue'
+import hamburger from '@/components/buttons/hamburger-button.vue'
 
 const isMenuOpen = ref(false)
 const toggleMenu = () => {
@@ -10,7 +10,7 @@ const toggleMenu = () => {
 </script>
 
 <template>
-  <header class="relative flex flex-row border-b px-2.5 py-4 shadow-xs custom-header bg-white z-50">
+  <header class="relative flex flex-row border-b px-2.5 py-4 shadow-xs custom-header z-50">
     <nav class="flex flex-row items-center w-full h-full justify-between">
       <logoWithName class="text-(--colour-accents)" />
 
@@ -24,10 +24,10 @@ const toggleMenu = () => {
     </nav>
   </header>
 
-  <!-- Mobile Full-Screen Menu (Takes up screen *except* the header) -->
+  <!-- Mobile Full-Screen Menu, does not obscure the header -->
   <div
     v-if="isMenuOpen"
-    class="md:hidden fixed top-[length:var(--header-height,73px)] left-0 w-screen h-[calc(100vh-73px)] bg-white z-40 p-6 flex flex-col gap-6 shadow-lg overflow-y-auto"
+    class="md:hidden fixed top-(--header-height,73px) left-0 w-screen h-[calc(100vh-73px)] custom-background z-40 p-6 flex flex-col gap-6 shadow-lg overflow-y-auto"
   >
     <slot />
   </div>
