@@ -1,0 +1,50 @@
+<script setup lang="ts">
+import foodImage from '@/assets/images/cake-hero.jpg'
+import HeadingText from '@/components/text/heading-text.vue'
+import favouriteCount from '@/components/icons/interactions/favourite-count-icon.vue'
+import commentCount from '@/components/icons/interactions/comment-count-icon.vue'
+import likeCount from '@/components/icons/interactions/like-count-icon.vue'
+
+defineProps({
+  title: {
+    type: String,
+    required: true,
+  },
+  description: {
+    type: String,
+    required: true,
+  },
+  creator: {
+    type: String,
+    required: true,
+  },
+  likes: {
+    type: Number,
+    required: true,
+  },
+  favourites: {
+    type: Number,
+    required: true,
+  },
+  comments: {
+    type: Number,
+    required: true,
+  },
+})
+</script>
+<template>
+  <article class="flex flex-col w-lg h-96 bg-(--tile-colour) rounded-2xl overflow-hidden">
+    <img :src="foodImage" alt="Food hero image" class="w-full h-48 object-center" />
+    <div class="flex flex-col w-full h-full justify-between">
+      <HeadingText :heading-text="title" :heading-number="3" />
+      <p class="text-overflow">
+        {{ description }}
+      </p>
+      <div class="flex flex-row h-12">
+        <likeCount class="h-8" :count="likes" />
+        <commentCount class="h-8" :count="comments" />
+        <favouriteCount class="h-8" :count="favourites" />
+      </div>
+    </div>
+  </article>
+</template>

@@ -12,6 +12,7 @@
 
   --accent-text-colour: #f3e7d8; /* This should only be used where the it appears on top of the accent colour (like buttons) */
   --colour-background: #f3e7d8;
+  --tile-colour: #f7f3e8;
 
   --colour-text: #3b2a1f;
   --colour-text-muted: #7a6656;
