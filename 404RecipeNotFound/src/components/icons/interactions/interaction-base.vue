@@ -7,8 +7,8 @@ defineProps({
 </script>
 
 <template>
-  <div class="flex flex-row gap-x-1">
-    <slot />>
-    <p>{{ countOfInteractions ?? 0 }}</p>
+  <div class="flex flex-row items-center gap-x-1">
+    <slot />
+    <span>{{ countOfInteractions ?? 0 }}</span>
   </div>
 </template>

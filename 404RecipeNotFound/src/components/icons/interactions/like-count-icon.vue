@@ -10,5 +10,10 @@ defineProps({
 </script>
 
 <template>
-  <interactionBase :count-of-interactions="count"><i-lucide-heart /></interactionBase>
+  <interactionBase :count-of-interactions="count">
+    <div class="group flex items-center cursor-pointer transition-colors">
+      <i-mdi-heart-outline class="text-(--colour-accents) group-hover:hidden" />
+      <i-mdi-heart class="hidden text-red-500 group-hover:block" />
+    </div>
+  </interactionBase>
 </template>

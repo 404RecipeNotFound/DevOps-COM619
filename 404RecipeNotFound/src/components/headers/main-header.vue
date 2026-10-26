@@ -5,7 +5,7 @@ import headerBase from '@/components/headers/header-base.vue'
 
 <template>
   <headerBase>
-    <div class="flex flex-row gap-x-2">
+    <div class="flex flex-row gap-x-2 sticky">
       <navButton label="Sign in" route-name="guest.auth" />
     </div>
   </headerBase>
