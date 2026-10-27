@@ -35,15 +35,18 @@ defineProps({
 <template>
   <article class="flex flex-col w-lg h-96 bg-(--tile-colour) rounded-2xl overflow-hidden">
     <img :src="foodImage" alt="Food hero image" class="w-full h-48 object-center object-cover" />
-    <div class="flex flex-col w-full h-full justify-between px-4 py-2">
-      <HeadingText :heading-text="title" :heading-number="3" />
-      <p class="text-overflow">
+    <div class="flex flex-col w-full h-full px-4 py-2 gap-y-3">
+      <div class="flex flex-col h-12 text-(--text-recipe-heading)">
+        <HeadingText :heading-text="title" :heading-number="3" class="text-lg" />
+        <span class="font-meta text-xs">{{ creator }}</span>
+      </div>
+      <p class="flex line-clamp-3 text-xs font-body text-(--text-recipe-body) grow">
         {{ description }}
       </p>
-      <div class="flex flex-row items-center gap-x-3">
+      <div class="flex flex-row items-center gap-x-5 h-12">
         <likeCount class="h-8" :count="likes" />
-        <favouriteCount class="h-8" :count="favourites" />
-        <commentCount class="h-8" :count="comments" />
+        <favouriteCount class="h-5" :count="favourites" />
+        <commentCount class="h-5" :count="comments" />
       </div>
     </div>
   </article>
