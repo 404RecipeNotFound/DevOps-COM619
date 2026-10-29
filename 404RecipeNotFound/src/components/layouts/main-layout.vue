@@ -5,7 +5,7 @@ import mainHeader from '@/components/headers/main-header.vue'
 
 <template>
   <div
-    class="flex flex-col size-full min-h-screen min-w-screen max-w-screen overflow-x-hidden overflow-y-scroll"
+    class="flex flex-col size-full min-h-screen min-w-screen max-w-screen overflow-x-clip"
   >
     <mainHeader />
     <main class="flex flex-col flex-1 size-full custom-background-soft">
