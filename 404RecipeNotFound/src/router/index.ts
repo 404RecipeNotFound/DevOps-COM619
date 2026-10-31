@@ -1,10 +1,11 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { CONFIG } from '../config/app.ts'
 import { guestRoutes } from './guest.routes'
+import { recipeRoutes } from '@/router/recipe.routes.ts'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
-  routes: [...guestRoutes],
+  routes: [...guestRoutes, ...recipeRoutes],
 })
 
 //this allows us to manipulate page metadata, do not delete this - Harry [19/10/2026]

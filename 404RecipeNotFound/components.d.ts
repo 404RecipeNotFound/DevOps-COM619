@@ -24,6 +24,7 @@ declare module 'vue' {
     HeaderHamburgerMenu: typeof import('./src/components/headers/support/header-hamburger-menu.vue')['default']
     HeadingText: typeof import('./src/components/text/heading-text.vue')['default']
     ILucideChefHat: typeof import('~icons/lucide/chef-hat')['default']
+    ILucideCookingPot: typeof import('~icons/lucide/cooking-pot')['default']
     ILucideMenu: typeof import('~icons/lucide/menu')['default']
     ILucideX: typeof import('~icons/lucide/x')['default']
     MainHeader: typeof import('./src/components/headers/main-header.vue')['default']
