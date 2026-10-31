@@ -2,6 +2,7 @@
 import layout from '@/components/layouts/main-layout.vue'
 import hero from '@/components/heros/recipe-hero.vue'
 import textContainer from '@/components/containers/custom-description-container.vue'
+import recipeMetaValue from '@/components/recipes/recipe-meta-value.vue'
 </script>
 
 <template>
@@ -37,9 +38,13 @@ import textContainer from '@/components/containers/custom-description-container.
         </section>
         <hr class="w-full text-(--colour-accents)" />
         <!--recipe metadata section-->
-        <section class="flex flex-row w-full h-32 items-center justify-between">
-          <div></div>
+        <section class="flex flex-row w-full h-24 items-center justify-between">
+          <recipeMetaValue meta-heading="Yield" value="8 Cookies" />
+          <recipeMetaValue meta-heading="Prep" value="20" />
+          <recipeMetaValue meta-heading="Cook" value="20" />
+          <recipeMetaValue meta-heading="Total" value="40" />
         </section>
+        <hr class="w-full text-(--colour-accents)" />
       </article>
     </template>
   </layout>

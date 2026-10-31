@@ -37,6 +37,7 @@ declare module 'vue' {
     NavButton: typeof import('./src/components/buttons/nav-button.vue')['default']
     PasswordInput: typeof import('./src/components/forms/authentication/password-input.vue')['default']
     RecipeHero: typeof import('./src/components/heros/recipe-hero.vue')['default']
+    RecipeMetaValue: typeof import('./src/components/recipes/recipe-meta-value.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
   }
