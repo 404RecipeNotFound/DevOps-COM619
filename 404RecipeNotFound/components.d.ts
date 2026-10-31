@@ -40,5 +40,8 @@ declare module 'vue' {
     RecipeMetaValue: typeof import('./src/components/recipes/recipe-meta-value.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    Tab: typeof import('./src/components/tab-nav/tab.vue')['default']
+    TabNavBar: typeof import('./src/components/tab-nav/tab-nav-bar.vue')['default']
+    TabNavLink: typeof import('./src/components/tab-nav/tab-nav-link.vue')['default']
   }
 }

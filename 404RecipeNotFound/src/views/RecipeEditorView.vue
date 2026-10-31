@@ -1,8 +1,18 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
 import layout from '@/components/layouts/main-layout.vue'
 import hero from '@/components/heros/recipe-hero.vue'
 import textContainer from '@/components/containers/custom-description-container.vue'
 import recipeMetaValue from '@/components/recipes/recipe-meta-value.vue'
+import NavButton from '@/components/buttons/nav-button.vue'
+
+const route = useRoute()
+
+// Read the 'section' query param, defaulting to 'instructions' if not present
+const currentSection = computed(() => {
+  return (route.query.section as string) || 'instructions'
+})
 </script>
 
 <template>
@@ -38,13 +48,27 @@ import recipeMetaValue from '@/components/recipes/recipe-meta-value.vue'
         </section>
         <hr class="w-full text-(--colour-accents)" />
         <!--recipe metadata section-->
-        <section class="flex flex-row w-full h-24 items-center justify-between">
+        <section class="flex flex-row w-full h-auto py-2 items-center justify-between">
           <recipeMetaValue meta-heading="Yield" value="8 Cookies" />
           <recipeMetaValue meta-heading="Prep" value="20" />
           <recipeMetaValue meta-heading="Cook" value="20" />
           <recipeMetaValue meta-heading="Total" value="40" />
         </section>
         <hr class="w-full text-(--colour-accents)" />
+        <section class="flex flex-col w-full h-grow items-center justify-between">
+          <nav class="flex flex-row w-full h-16 items-end justify-start gap-x-3">
+            <NavButton label="Instructions" :query="{ section: 'instructions' }" />
+            <NavButton label="Ingrediants" :query="{ section: 'ingrediants' }" />
+            <NavButton label="Gallery" :query="{ section: 'gallery' }" />
+          </nav>
+          <hr class="w-full text-(--colour-accents)" />
+          <div class="flex flex-col">
+            <div v-if="currentSection == 'instructions'">instructions</div>
+            <div v-else-if="currentSection == 'ingrediants'">ingrediants</div>
+            <div v-else-if="currentSection == 'gallery'">gallery</div>
+            <div v-else>No data available</div>
+          </div>
+        </section>
       </article>
     </template>
   </layout>
