@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import layout from '@/components/layouts/main-layout.vue'
 import hero from '@/components/heros/main-page-hero.vue'
-import recipeTile from '@/components/tiles/recipes/recipe-tile.vue'
+import recipeTileContainer from '@/components/tiles/recipes/recipe-tile-container.vue'
 import headingText from '@/components/text/heading-text.vue'
 </script>
 
@@ -17,14 +17,7 @@ import headingText from '@/components/text/heading-text.vue'
             class="text-2xl text-(--colour-text)"
           />
         </div>
-        <recipeTile
-          title="Danish Pastry"
-          description="A delicious treat for the whole family"
-          creator="Harvey Whyte"
-          :favourites="5"
-          :likes="14"
-          :comments="2"
-        />
+        <recipeTileContainer />
       </section>
     </template>
   </layout>
