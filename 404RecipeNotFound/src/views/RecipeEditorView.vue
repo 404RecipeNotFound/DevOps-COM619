@@ -6,6 +6,9 @@ import hero from '@/components/heros/recipe-hero.vue'
 import textContainer from '@/components/containers/custom-description-container.vue'
 import recipeMetaValue from '@/components/recipes/recipe-meta-value.vue'
 import NavButton from '@/components/buttons/nav-button.vue'
+import horizontalBorderDivider from '@/components/dividers/horizontal-border-divider.vue'
+import recipeDetailedMetaValue from '@/components/recipes/recipe-detailed-meta-value.vue'
+import recipeMetaValueContainer from '@/components/recipes/recipe-section-details-container.vue'
 
 const route = useRoute()
 
@@ -46,7 +49,7 @@ const currentSection = computed(() => {
             distinctio excepturi.
           </textContainer>
         </section>
-        <hr class="w-full text-(--colour-accents)" />
+        <horizontalBorderDivider />
         <!--recipe metadata section-->
         <section class="flex flex-row w-full h-auto py-2 items-center justify-between">
           <recipeMetaValue meta-heading="Yield" value="8 Cookies" />
@@ -54,17 +57,75 @@ const currentSection = computed(() => {
           <recipeMetaValue meta-heading="Cook" value="20" />
           <recipeMetaValue meta-heading="Total" value="40" />
         </section>
-        <hr class="w-full text-(--colour-accents)" />
+        <horizontalBorderDivider />
         <section class="flex flex-col w-full h-grow items-center justify-between">
           <nav class="flex flex-row w-full h-16 items-end justify-start gap-x-3">
             <NavButton label="Instructions" :query="{ section: 'instructions' }" />
             <NavButton label="Ingrediants" :query="{ section: 'ingrediants' }" />
             <NavButton label="Gallery" :query="{ section: 'gallery' }" />
           </nav>
-          <hr class="w-full text-(--colour-accents)" />
+          <horizontalBorderDivider />
           <div class="flex flex-col">
-            <div v-if="currentSection == 'instructions'">instructions</div>
-            <div v-else-if="currentSection == 'ingrediants'">ingrediants</div>
+            <recipeMetaValueContainer
+              header="Let's get baking!"
+              helper="Here are the ordered instructions for our recipe"
+              v-if="currentSection == 'instructions'"
+            >
+              <recipeDetailedMetaValue
+                meta="1"
+                header="hdsashd"
+                body="Lorem ipsum dolor sit amet consectetur adipisicing elit. Dolore cupiditate adipisci
+            dolorem rerum animi commodi eveniet fuga maxime quis ipsum itaque, voluptatum cumque rem
+            dolorum vero eius mollitia? Accusantium, itaque? Lorem ipsum dolor sit amet, consectetur
+            adipisicing elit. Dolorum consectetur ea sed repellendus est totam nihil dolor. Est"
+              />
+              <recipeDetailedMetaValue
+                meta="2"
+                header="hdsashd"
+                body="Lorem ipsum dolor sit amet consectetur adipisicing elit. Dolore cupiditate adipisci
+            dolorem rerum animi commodi eveniet fuga maxime quis ipsum itaque, voluptatum cumque rem
+            dolorum vero eius mollitia? Accusantium, itaque? Lorem ipsum dolor sit amet, consectetur
+            adipisicing elit. Dolorum consectetur ea sed repellendus est totam nihil dolor. Est"
+              />
+              <recipeDetailedMetaValue
+                meta="3"
+                header="hdsashd"
+                body="Lorem ipsum dolor sit amet consectetur adipisicing elit. Dolore cupiditate adipisci
+            dolorem rerum animi commodi eveniet fuga maxime quis ipsum itaque, voluptatum cumque rem
+            dolorum vero eius mollitia? Accusantium, itaque? Lorem ipsum dolor sit amet, consectetur
+            adipisicing elit. Dolorum consectetur ea sed repellendus est totam nihil dolor. Est"
+              />
+            </recipeMetaValueContainer>
+            <recipeMetaValueContainer
+              header="What you'll need!"
+              helper="Here are the ingrediants this recipe requires."
+              v-else-if="currentSection == 'ingrediants'"
+            >
+              <recipeDetailedMetaValue
+                meta="1"
+                header="hdsashd"
+                body="Lorem ipsum dolor sit amet consectetur adipisicing elit. Dolore cupiditate adipisci
+            dolorem rerum animi commodi eveniet fuga maxime quis ipsum itaque, voluptatum cumque rem
+            dolorum vero eius mollitia? Accusantium, itaque? Lorem ipsum dolor sit amet, consectetur
+            adipisicing elit. Dolorum consectetur ea sed repellendus est totam nihil dolor. Est"
+              />
+              <recipeDetailedMetaValue
+                meta="2"
+                header="hdsashd"
+                body="Lorem ipsum dolor sit amet consectetur adipisicing elit. Dolore cupiditate adipisci
+            dolorem rerum animi commodi eveniet fuga maxime quis ipsum itaque, voluptatum cumque rem
+            dolorum vero eius mollitia? Accusantium, itaque? Lorem ipsum dolor sit amet, consectetur
+            adipisicing elit. Dolorum consectetur ea sed repellendus est totam nihil dolor. Est"
+              />
+              <recipeDetailedMetaValue
+                meta="3"
+                header="hdsashd"
+                body="Lorem ipsum dolor sit amet consectetur adipisicing elit. Dolore cupiditate adipisci
+            dolorem rerum animi commodi eveniet fuga maxime quis ipsum itaque, voluptatum cumque rem
+            dolorum vero eius mollitia? Accusantium, itaque? Lorem ipsum dolor sit amet, consectetur
+            adipisicing elit. Dolorum consectetur ea sed repellendus est totam nihil dolor. Est"
+              />
+            </recipeMetaValueContainer>
             <div v-else-if="currentSection == 'gallery'">gallery</div>
             <div v-else>No data available</div>
           </div>
