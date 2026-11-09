@@ -1,9 +1,15 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import logoWithName from '@/components/icons/app-logo-with-name.vue'
 import hamburger from '@/components/buttons/hamburger-button.vue'
 import NavButton from '@/components/buttons/nav-button.vue'
+import ActionButton from '@/components/buttons/action-button.vue'
+import UserProfileBadge from '@/components/user/user-profile-badge.vue'
+import { isLoggedIn, currentUser, executeLogout } from '@/auth'
 
+const router = useRouter()
+const route = useRoute()
 const isMenuOpen = ref(false)
 const toggleMenu = () => {
   isMenuOpen.value = !isMenuOpen.value
@@ -17,6 +23,7 @@ defineProps({
 })
 
 const homeRoute = 'guest.home'
+const handleLogout = () => executeLogout(router, route)
 </script>
 
 <template>
@@ -24,9 +31,25 @@ const homeRoute = 'guest.home'
     <nav class="flex flex-row items-center w-full h-full justify-between">
       <logoWithName class="text-(--colour-accents)" />
 
-      <!-- Desktop Links -->
+      <!-- Desktop Links & Auth -->
       <div class="hidden md:flex md:items-center md:gap-4">
+        <!-- Page-specific buttons/links go here -->
         <slot />
+
+        <!-- Global Auth (Desktop) -->
+        <template v-if="isLoggedIn">
+          <div class="flex items-center gap-2">
+            <UserProfileBadge
+              :name="currentUser?.name || currentUser?.email || 'User'"
+              layout="horizontal"
+            />
+            <ActionButton label="Sign out" :action="handleLogout" />
+          </div>
+        </template>
+        <template v-else>
+          <NavButton label="Sign in" route-name="guest.auth" />
+        </template>
+
         <NavButton
           v-if="automaticallyShowHome && $route.name != homeRoute"
           label="Back to Home"
@@ -39,16 +62,28 @@ const homeRoute = 'guest.home'
     </nav>
   </header>
 
-  <!-- Mobile Full-Screen Menu, does not obscure the header -->
+  <!-- Mobile Full-Screen Menu -->
   <div
     v-if="isMenuOpen"
-    class="md:hidden flex flex-col fixed top-(--header-height,73px) left-0 w-screen h-[calc(100vh-73px)] custom-background z-40 py-6 px-2 gap-y-1 shadow-lg overflow-y-auto"
+    class="md:hidden flex flex-col fixed top-(--header-height,73px) left-0 w-screen h-[calc(100vh-73px)] custom-background z-40 py-6 px-4 gap-y-4 shadow-lg overflow-y-auto"
   >
-    <slot />
-    <NavButton
-      v-if="automaticallyShowHome && $route.name != homeRoute"
-      label="Back to Home"
-      routeName="guest.home"
-    />
+    <!-- Global Auth (Mobile Drawer) -->
+    <template v-if="isLoggedIn">
+      <UserProfileBadge :name="currentUser?.name || currentUser?.email || 'User'" layout="mobile" />
+      <ActionButton label="Sign out" :action="handleLogout" />
+    </template>
+    <template v-else>
+      <NavButton label="Sign in" route-name="guest.auth" />
+    </template>
+
+    <div class="flex flex-col gap-y-1 pt-2 border-t border-(--colour-header-border)">
+      <!-- Page-specific mobile links go here -->
+      <slot />
+      <NavButton
+        v-if="automaticallyShowHome && $route.name != homeRoute"
+        label="Back to Home"
+        routeName="guest.home"
+      />
+    </div>
   </div>
 </template>

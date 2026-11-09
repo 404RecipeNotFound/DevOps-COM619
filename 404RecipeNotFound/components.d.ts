@@ -53,5 +53,8 @@ declare module 'vue' {
     SignInForm: typeof import('./src/components/forms/authentication/sign-in-form.vue')['default']
     SignOutButton: typeof import('./src/components/buttons/sign-out-button.vue')['default']
     SignUpForm: typeof import('./src/components/forms/authentication/sign-up-form.vue')['default']
+    Test: typeof import('./src/components/user/test.vue')['default']
+    UserProfileAvatar: typeof import('./src/components/user/user-profile-avatar.vue')['default']
+    UserProfileBadge: typeof import('./src/components/user/user-profile-badge.vue')['default']
   }
 }
