@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@600&family=Inter:wght@600&family=Lora:ital,wght@0,600;1,600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@600&family=Inter:wght@400;600&family=Lora:ital,wght@0,600;1,600&display=swap');
 @import 'tailwindcss';
 
 @theme {
@@ -12,6 +12,7 @@
 
   --accent-text-colour: #f3e7d8; /* This should only be used where the it appears on top of the accent colour (like buttons) */
   --colour-background: #f3e7d8;
+  --colour-sidebar: #e9d7c2;
 
   --colour-text: #3b2a1f;
   --colour-text-muted: #7a6656;
