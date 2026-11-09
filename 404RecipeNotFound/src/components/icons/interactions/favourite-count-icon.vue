@@ -20,12 +20,10 @@ const { count, isActive, toggle } = useInteraction(props.count)
   >
     <interactionBase :count-of-interactions="count">
       <div class="flex items-center transition-colors">
-        <!-- Outline icon: visible when inactive, hides on hover or when active -->
         <i-mdi-star-outline
           class="text-(--colour-accents)"
           :class="isActive ? 'hidden' : 'group-hover:hidden'"
         />
-        <!-- Filled icon: hidden when inactive (except on hover), always visible when active -->
         <i-mdi-star
           class="text-blue-600"
           :class="isActive ? 'block' : 'hidden group-hover:block'"
