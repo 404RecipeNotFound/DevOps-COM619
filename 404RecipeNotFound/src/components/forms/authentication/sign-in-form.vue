@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import headingText from '@/components/text/heading-text.vue'
-import passwordInput from '@/components/forms/authentication/password-input.vue'
+import emailInput from '@/components/forms/inputs/email-input.vue'
+import labelledPasswordInput from '@/components/forms/inputs/labelled-password-input.vue'
+import formSubmitButton from '@/components/forms/buttons/form-submit-button.vue'
+import formError from '@/components/forms/alerts/form-error.vue'
+import formSwitchPrompt from '@/components/forms/navigation/form-switch-prompt.vue'
 import { useSignIn } from '@/composables/use-sign-in'
 
 defineEmits<{
@@ -12,7 +16,7 @@ const { email, password, error, loading, submit } = useSignIn()
 
 <template>
   <div class="flex flex-col w-full">
-    <heading-text
+    <headingText
       heading-text="Welcome back"
       class="text-3xl text-(--colour-accents) mb-2"
     />
@@ -21,48 +25,23 @@ const { email, password, error, loading, submit } = useSignIn()
     </p>
 
     <form class="flex flex-col gap-y-4" novalidate @submit.prevent="submit">
-      <label class="flex flex-col gap-y-1.5">
-        <span class="auth-label">Email address</span>
-        <input
-          v-model="email"
-          type="email"
-          autocomplete="email"
-          placeholder="you@example.com"
-          class="auth-input"
-        />
-      </label>
+      <emailInput v-model="email" />
 
-      <label class="flex flex-col gap-y-1.5">
-        <span class="auth-label">Password</span>
-        <password-input
-          v-model="password"
-          placeholder="Enter your password"
-          autocomplete="current-password"
-        />
-      </label>
+      <labelledPasswordInput
+        v-model="password"
+        placeholder="Enter your password"
+        autocomplete="current-password"
+      />
 
-      <p v-if="error" role="alert" class="font-body text-xs text-red-700">{{ error }}</p>
+      <formError :error="error" />
 
-      <button
-        type="submit"
-        :disabled="loading"
-        class="mt-2 py-2.5 px-3 rounded-lg bg-(--colour-accents) text-(--accent-text-colour) font-body text-xs hover:cursor-pointer disabled:opacity-60"
-      >
-        {{ loading ? 'Please wait...' : 'Sign in' }}
-      </button>
+      <formSubmitButton label="Sign in" :loading="loading" />
     </form>
 
-    <div
-      class="mt-6 pt-5 border-t border-(--colour-header-border) font-body text-xs text-center text-(--colour-text-muted)"
-    >
-      New here?
-      <button
-        type="button"
-        class="text-(--colour-accents) underline hover:cursor-pointer"
-        @click="$emit('switch-to-sign-up')"
-      >
-        Sign up
-      </button>
-    </div>
+    <formSwitchPrompt
+      prompt="New here?"
+      action-text="Sign up"
+      @switch="$emit('switch-to-sign-up')"
+    />
   </div>
 </template>
