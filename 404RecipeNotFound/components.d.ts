@@ -56,5 +56,6 @@ declare module 'vue' {
     Test: typeof import('./src/components/user/test.vue')['default']
     UserProfileAvatar: typeof import('./src/components/user/user-profile-avatar.vue')['default']
     UserProfileBadge: typeof import('./src/components/user/user-profile-badge.vue')['default']
+    UserProfileHamburgerBadge: typeof import('./src/components/user/user-profile-hamburger-badge.vue')['default']
   }
 }

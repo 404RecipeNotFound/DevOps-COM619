@@ -6,6 +6,7 @@ import hamburger from '@/components/buttons/hamburger-button.vue'
 import NavButton from '@/components/buttons/nav-button.vue'
 import ActionButton from '@/components/buttons/action-button.vue'
 import UserProfileBadge from '@/components/user/user-profile-badge.vue'
+import HamburgerAvatarBadge from '@/components/user/user-profile-hamburger-badge.vue'
 import { isLoggedIn, currentUser, executeLogout } from '@/auth'
 
 const router = useRouter()
@@ -33,16 +34,13 @@ const handleLogout = () => executeLogout(router, route)
 
       <!-- Desktop Links & Auth -->
       <div class="hidden md:flex md:items-center md:gap-4">
-        <!-- Page-specific buttons/links go here -->
+        <!-- Page-specific links go here -->
         <slot />
 
-        <!-- Global Auth (Desktop) -->
+        <!-- Desktop Badge & Sign out -->
         <template v-if="isLoggedIn">
-          <div class="flex items-center gap-2">
-            <UserProfileBadge
-              :name="currentUser?.name || currentUser?.email || 'User'"
-              layout="horizontal"
-            />
+          <div class="flex items-center gap-3">
+            <UserProfileBadge :name="currentUser?.name || 'User'" />
             <ActionButton label="Sign out" :action="handleLogout" />
           </div>
         </template>
@@ -67,9 +65,9 @@ const handleLogout = () => executeLogout(router, route)
     v-if="isMenuOpen"
     class="md:hidden flex flex-col fixed top-(--header-height,73px) left-0 w-screen h-[calc(100vh-73px)] custom-background z-40 py-6 px-4 gap-y-4 shadow-lg overflow-y-auto"
   >
-    <!-- Global Auth (Mobile Drawer) -->
+    <!-- Hamburger Avatar Badge (Picture on top, name/email underneath) -->
     <template v-if="isLoggedIn">
-      <UserProfileBadge :name="currentUser?.name || currentUser?.email || 'User'" layout="mobile" />
+      <HamburgerAvatarBadge :name="currentUser?.name || 'User'" :email="currentUser?.email" />
       <ActionButton label="Sign out" :action="handleLogout" />
     </template>
     <template v-else>
