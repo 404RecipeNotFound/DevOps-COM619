@@ -34,8 +34,11 @@ const homeRoute = 'guest.home'
         />
       </div>
 
-      <!-- Hamburger Button -->
-      <hamburger :is-menu-open="isMenuOpen" @toggle="toggleMenu" />
+      <!-- Hamburger Button, with room beside it for anything that should always show on mobile -->
+      <div class="flex flex-row items-center gap-x-2 md:hidden">
+        <slot name="mobile" />
+        <hamburger :is-menu-open="isMenuOpen" @toggle="toggleMenu" />
+      </div>
     </nav>
   </header>
 

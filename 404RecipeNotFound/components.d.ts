@@ -11,6 +11,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AccountLayout: typeof import('./src/components/layouts/account-layout.vue')['default']
     AppLogo: typeof import('./src/components/icons/app-logo.vue')['default']
     AppLogoWithName: typeof import('./src/components/icons/app-logo-with-name.vue')['default']
     AuthForm: typeof import('./src/components/forms/authentication/auth-form.vue')['default']
@@ -22,8 +23,12 @@ declare module 'vue' {
     HeaderHamburger: typeof import('./src/components/headers/support/header-hamburger.vue')['default']
     HeaderHamburgerMenu: typeof import('./src/components/headers/support/header-hamburger-menu.vue')['default']
     HeadingText: typeof import('./src/components/text/heading-text.vue')['default']
+    ILucideBookOpen: typeof import('~icons/lucide/book-open')['default']
+    ILucideCamera: typeof import('~icons/lucide/camera')['default']
     ILucideChefHat: typeof import('~icons/lucide/chef-hat')['default']
     ILucideMenu: typeof import('~icons/lucide/menu')['default']
+    ILucideSettings: typeof import('~icons/lucide/settings')['default']
+    ILucideUser: typeof import('~icons/lucide/user')['default']
     ILucideX: typeof import('~icons/lucide/x')['default']
     MainHeader: typeof import('./src/components/headers/main-header.vue')['default']
     MainLayout: typeof import('./src/components/layouts/main-layout.vue')['default']
@@ -31,7 +36,9 @@ declare module 'vue' {
     MetaText: typeof import('./src/components/text/meta-text.vue')['default']
     NavButton: typeof import('./src/components/buttons/nav-button.vue')['default']
     PasswordInput: typeof import('./src/components/forms/authentication/password-input.vue')['default']
+    ProfileForm: typeof import('./src/components/forms/profile/profile-form.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    UserAvatar: typeof import('./src/components/icons/user-avatar.vue')['default']
   }
 }
