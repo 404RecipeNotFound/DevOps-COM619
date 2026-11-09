@@ -33,7 +33,7 @@ defineProps({
 })
 </script>
 <template>
-  <article class="flex flex-col w-full md:w-lg h-96 bg-(--tile-colour) rounded-2xl overflow-hidden">
+  <article class="flex flex-col w-full md:w-xl h-96 bg-(--tile-colour) rounded-2xl overflow-hidden">
     <img :src="foodImage" alt="Food hero image" class="w-full h-48 object-center object-cover" />
     <div class="flex flex-col w-full h-full px-4 py-2 gap-y-3">
       <div class="flex flex-col h-12 text-(--text-recipe-heading)">

@@ -9,7 +9,7 @@ import headingText from '@/components/text/heading-text.vue'
   <layout>
     <template #content>
       <hero />
-      <section class="flex flex-col py-6 px-12 gap-y-5">
+      <section class="flex flex-col py-6 px-3 md:px-12 gap-y-5">
         <div class="flex w-full grow font-heading text-(--colour-text)">
           <headingText
             headingText="Recipes"
