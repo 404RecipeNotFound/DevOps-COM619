@@ -32,8 +32,5 @@ const sizeClasses = computed(() => {
     :class="sizeClasses"
   >
     <img :src="image" :alt="name" class="w-full h-full object-cover object-center" />
-    <span class="font-meta font-bold text-(--colour-text)">
-      {{ name }}
-    </span>
   </div>
 </template>

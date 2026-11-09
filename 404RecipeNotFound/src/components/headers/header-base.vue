@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import logoWithName from '@/components/icons/app-logo-with-name.vue'
 import hamburger from '@/components/buttons/hamburger-button.vue'
@@ -12,9 +12,26 @@ import { isLoggedIn, currentUser, executeLogout } from '@/auth'
 const router = useRouter()
 const route = useRoute()
 const isMenuOpen = ref(false)
+const isDropdownOpen = ref(false)
+const dropdownRef = ref<HTMLElement | null>(null)
+
 const toggleMenu = () => {
   isMenuOpen.value = !isMenuOpen.value
 }
+
+const toggleDropdown = () => {
+  isDropdownOpen.value = !isDropdownOpen.value
+}
+
+// Close dropdown when clicking outside
+const handleClickOutside = (event: MouseEvent) => {
+  if (dropdownRef.value && !dropdownRef.value.contains(event.target as Node)) {
+    isDropdownOpen.value = false
+  }
+}
+
+onMounted(() => document.addEventListener('click', handleClickOutside))
+onUnmounted(() => document.removeEventListener('click', handleClickOutside))
 
 defineProps({
   automaticallyShowHome: {
@@ -24,7 +41,10 @@ defineProps({
 })
 
 const homeRoute = 'guest.home'
-const handleLogout = () => executeLogout(router, route)
+const handleLogout = () => {
+  isDropdownOpen.value = false
+  executeLogout(router, route)
+}
 </script>
 
 <template>
@@ -37,11 +57,29 @@ const handleLogout = () => executeLogout(router, route)
         <!-- Page-specific links go here -->
         <slot />
 
-        <!-- Desktop Badge & Sign out -->
+        <!-- Desktop Badge with Clickable Dropdown -->
         <template v-if="isLoggedIn">
-          <div class="flex items-center gap-3">
-            <UserProfileBadge :name="currentUser?.name || 'User'" />
-            <ActionButton label="Sign out" :action="handleLogout" />
+          <div class="relative" ref="dropdownRef">
+            <button
+              type="button"
+              @click="toggleDropdown"
+              class="cursor-pointer focus:outline-hidden"
+            >
+              <UserProfileBadge :name="currentUser?.name || 'User'" />
+            </button>
+
+            <!-- Dropdown Menu -->
+            <div
+              v-if="isDropdownOpen"
+              class="absolute right-0 mt-2 w-44 rounded-xl bg-(--colour-header) border border-(--colour-header-border) shadow-lg py-1.5 z-50 flex flex-col"
+            >
+              <button
+                @click="handleLogout"
+                class="w-full text-left px-4 py-2 text-xs font-body text-(--colour-text) hover:bg-(--colour-background) transition-colors cursor-pointer"
+              >
+                Sign out
+              </button>
+            </div>
           </div>
         </template>
         <template v-else>
