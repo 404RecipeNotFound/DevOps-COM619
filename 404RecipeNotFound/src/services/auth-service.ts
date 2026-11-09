@@ -8,6 +8,9 @@ export interface AuthUser {
   id: string
   email: string
   name?: string
+  avatarUrl?: string
+  //ISO date string of when the account was made, e.g. "2024-10-01T12:00:00Z"
+  createdAt?: string
 }
 
 export interface AuthResponse {
@@ -54,6 +57,7 @@ const mockAuth = async (credentials: AuthCredentials | RegisterDetails): Promise
       id: 'mock-user',
       email: credentials.email,
       name: 'name' in credentials ? credentials.name : undefined,
+      createdAt: new Date().toISOString(),
     },
   }
 }
