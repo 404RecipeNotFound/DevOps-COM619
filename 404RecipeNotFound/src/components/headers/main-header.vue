@@ -16,15 +16,12 @@ const logout = () => {
 
 <template>
   <headerBase>
-<<<<<<< HEAD
-    <div class="flex flex-row gap-x-2 sticky">
-=======
     <div v-if="auth.isLoggedIn && auth.user" class="flex max-md:flex-col md:flex-row gap-2">
       <RouterLink
         :to="{ name: 'user.profile' }"
         class="flex flex-row items-center gap-x-2 rounded-full py-1 pl-1 pr-3 custom-background font-body text-xs text-(--colour-text) hover:underline"
       >
-        <user-avatar
+        <userAvatar
           :src="auth.user.avatarUrl"
           :name="auth.user.name || auth.user.email"
           alt=""
@@ -41,13 +38,12 @@ const logout = () => {
       </button>
     </div>
     <div v-else class="flex flex-row gap-x-2">
->>>>>>> development
       <navButton label="Sign in" route-name="guest.auth" />
     </div>
 
     <template v-if="auth.isLoggedIn && auth.user" #mobile>
       <RouterLink :to="{ name: 'user.profile' }" aria-label="Your profile">
-        <user-avatar
+        <userAvatar
           :src="auth.user.avatarUrl"
           :name="auth.user.name || auth.user.email"
           alt=""
