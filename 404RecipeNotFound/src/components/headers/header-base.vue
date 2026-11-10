@@ -20,7 +20,7 @@ const homeRoute = 'guest.home'
 </script>
 
 <template>
-  <header class="relative flex flex-row border-b px-2.5 py-4 shadow-xs custom-header z-50">
+  <header class="sticky top-0 flex flex-row border-b px-2.5 py-4 shadow-xs custom-header z-50">
     <nav class="flex flex-row items-center w-full h-full justify-between">
       <logoWithName class="text-(--colour-accents)" />
 
@@ -34,8 +34,11 @@ const homeRoute = 'guest.home'
         />
       </div>
 
-      <!-- Hamburger Button -->
-      <hamburger :is-menu-open="isMenuOpen" @toggle="toggleMenu" />
+      <!-- Hamburger Button, with room beside it for anything that should always show on mobile -->
+      <div class="flex flex-row items-center gap-x-2 md:hidden">
+        <slot name="mobile" />
+        <hamburger :is-menu-open="isMenuOpen" @toggle="toggleMenu" />
+      </div>
     </nav>
   </header>
 
