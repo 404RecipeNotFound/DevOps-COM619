@@ -30,6 +30,7 @@ jobs:
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
 
       - name: Retrieve SonarQube Issues
+        id: retrieve_sonar
         if: always()
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -61,30 +62,36 @@ jobs:
 
           echo "Retrieved $(jq '.issues | length' sonar-issues.json) issues."
 
-      - name: Create GitHub Issues
-        if: always()
+
+      - name: Create or Reopen GitHub Issues
+        if: always() && steps.retrieve_sonar.outcome == 'success'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
         run: |
+          set -euo pipefail
+
           jq -c '.issues[]' sonar-issues.json | while IFS= read -r issue; do
-          
-              echo "DEBUG: Processing issue JSON:"
-              printf '%s\n' "$issue"
-          
-              SONAR_KEY=$(jq -r '.key' <<< "$issue")
-              MESSAGE=$(jq -r '.message' <<< "$issue")
-              SEVERITY=$(jq -r '.severity' <<< "$issue")
-              RULE=$(jq -r '.rule' <<< "$issue")
-              COMPONENT=$(jq -r '.component' <<< "$issue")
-              LINE=$(jq -r '.line // "Unknown"' <<< "$issue")
 
-            EXISTS=$(gh issue list \
+            SONAR_KEY=$(jq -r '.key' <<< "$issue")
+            MESSAGE=$(jq -r '.message' <<< "$issue")
+            SEVERITY=$(jq -r '.severity' <<< "$issue")
+            RULE=$(jq -r '.rule' <<< "$issue")
+            COMPONENT=$(jq -r '.component' <<< "$issue")
+            LINE=$(jq -r '.line // "Unknown"' <<< "$issue")
+
+            # Find an existing GitHub issue, including closed issues
+            EXISTING=$(gh issue list \
               --state all \
-              --search "$SONAR_KEY in:title" \
-              --json number \
-              --jq 'length')
+              --search "\"[SONAR:$SONAR_KEY]\" in:title" \
+              --json number,state,title \
+              --limit 1000 |
+              jq -c --arg key "$SONAR_KEY" \
+              '[.[] | select(.title | startswith("[SONAR:" + $key + "]"))] | first // empty')
 
-            if [ "$EXISTS" -eq 0 ]; then
+            if [[ -z "$EXISTING" ]]; then
+
+              # Create a new GitHub issue
               gh issue create \
                 --title "[SONAR:$SONAR_KEY] $MESSAGE" \
                 --label "sonarqube" \
@@ -112,8 +119,76 @@ jobs:
           )"
 
               echo "Created GitHub issue for SonarQube issue $SONAR_KEY"
+
             else
-              echo "GitHub issue already exists for SonarQube issue $SONAR_KEY"
+
+              ISSUE_NUMBER=$(jq -r '.number' <<< "$EXISTING")
+              ISSUE_STATE=$(jq -r '.state' <<< "$EXISTING")
+
+              if [[ "$ISSUE_STATE" == "CLOSED" ]]; then
+
+                echo "SonarQube issue $SONAR_KEY has reappeared."
+                echo "Reopening GitHub issue #$ISSUE_NUMBER..."
+
+                gh issue reopen "$ISSUE_NUMBER" \
+                  --comment "Automatically reopened because SonarQube has detected this issue again."
+
+              else
+
+                echo "GitHub issue #$ISSUE_NUMBER already exists and is open."
+
+              fi
+
+            fi
+
+          done
+
+
+
+      - name: Close Resolved GitHub Issues
+        if: always() && steps.retrieve_sonar.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          echo "Checking existing GitHub SonarQube issues..."
+
+          gh issue list \
+            --state open \
+            --label "sonarqube" \
+            --limit 1000 \
+            --json number,title |
+          jq -c '.[]' |
+          while IFS= read -r github_issue; do
+
+            ISSUE_NUMBER=$(jq -r '.number' <<< "$github_issue")
+            TITLE=$(jq -r '.title' <<< "$github_issue")
+
+            # Extract SonarQube issue key from the GitHub title
+            SONAR_KEY=$(echo "$TITLE" | sed -n 's/^\[SONAR:\([^]]*\)\].*/\1/p')
+
+            if [[ -z "$SONAR_KEY" ]]; then
+              echo "Skipping issue #$ISSUE_NUMBER: No SonarQube key found."
+              continue
+            fi
+
+            # Check whether this issue still exists in SonarQube
+            if jq -e --arg key "$SONAR_KEY" \
+              '.issues | any(.key == $key)' sonar-issues.json >/dev/null; then
+
+              echo "SonarQube issue $SONAR_KEY still exists. Leaving GitHub issue #$ISSUE_NUMBER open."
+
+            else
+
+              echo "SonarQube issue $SONAR_KEY no longer exists."
+              echo "Closing GitHub issue #$ISSUE_NUMBER..."
+
+              gh issue close "$ISSUE_NUMBER" \
+                --reason completed \
+                --comment "Automatically closed because the corresponding SonarQube issue ($SONAR_KEY) is no longer present in the unresolved SonarQube issues."
+
             fi
 
           done
