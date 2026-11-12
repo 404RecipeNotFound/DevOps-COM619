@@ -25,3 +25,91 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
+      - name: Retrieve SonarQube Issues
+        if: always()
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          HTTP_CODE=$(curl -sS \
+            -o sonar-issues.json \
+            -w "%{http_code}" \
+            -u "${SONAR_TOKEN}:" \
+            "${SONAR_HOST_URL}/api/issues/search?componentKeys=${PROJECT_KEY}&resolved=false&ps=500")
+
+          echo "SonarQube HTTP status: $HTTP_CODE"
+
+          if [[ "$HTTP_CODE" != "200" ]]; then
+            echo "ERROR: SonarQube returned HTTP $HTTP_CODE"
+            head -c 1000 sonar-issues.json
+            exit 1
+          fi
+
+          if ! jq -e '.issues | type == "array"' sonar-issues.json >/dev/null; then
+            echo "ERROR: SonarQube response is not valid issue JSON"
+            head -c 1000 sonar-issues.json
+            exit 1
+          fi
+
+          echo "Retrieved $(jq '.issues | length' sonar-issues.json) issues."
+
+      - name: Create GitHub Issues
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          jq -c '.issues[]' sonar-issues.json | while IFS= read -r issue; do
+          
+              echo "DEBUG: Processing issue JSON:"
+              printf '%s\n' "$issue"
+          
+              SONAR_KEY=$(jq -r '.key' <<< "$issue")
+              MESSAGE=$(jq -r '.message' <<< "$issue")
+              SEVERITY=$(jq -r '.severity' <<< "$issue")
+              RULE=$(jq -r '.rule' <<< "$issue")
+              COMPONENT=$(jq -r '.component' <<< "$issue")
+              LINE=$(jq -r '.line // "Unknown"' <<< "$issue")
+
+            EXISTS=$(gh issue list \
+              --state all \
+              --search "$SONAR_KEY in:title" \
+              --json number \
+              --jq 'length')
+
+            if [ "$EXISTS" -eq 0 ]; then
+              gh issue create \
+                --title "[SONAR:$SONAR_KEY] $MESSAGE" \
+                --label "sonarqube" \
+                --body "$(cat <<EOF
+          SonarQube detected a code issue.
+
+          **Issue Key**
+          $SONAR_KEY
+
+          **Severity**
+          $SEVERITY
+
+          **Rule**
+          $RULE
+
+          **Component**
+          $COMPONENT
+
+          **Line**
+          $LINE
+
+          ---
+          This issue was automatically generated from SonarQube.
+          EOF
+          )"
+
+              echo "Created GitHub issue for SonarQube issue $SONAR_KEY"
+            else
+              echo "GitHub issue already exists for SonarQube issue $SONAR_KEY"
+            fi
+
+          done
