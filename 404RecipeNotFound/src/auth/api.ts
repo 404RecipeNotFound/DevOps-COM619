@@ -30,6 +30,7 @@ export const mockAuth = async (
       id: 'mock-user',
       email: credentials.email,
       name: 'name' in credentials ? credentials.name : undefined,
+      createdAt: new Date().toISOString(),
     },
   }
 }

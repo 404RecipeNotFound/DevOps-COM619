@@ -65,7 +65,10 @@ const handleLogout = () => {
               @click="toggleDropdown"
               class="cursor-pointer focus:outline-hidden"
             >
-              <UserProfileBadge :name="currentUser?.name || 'User'" />
+              <UserProfileBadge
+                :name="currentUser?.name || currentUser?.email || 'User'"
+                :avatar-url="currentUser?.avatarUrl"
+              />
             </button>
 
             <!-- Dropdown Menu -->
@@ -73,6 +76,13 @@ const handleLogout = () => {
               v-if="isDropdownOpen"
               class="absolute right-0 mt-2 w-44 rounded-xl bg-(--colour-header) border border-(--colour-header-border) shadow-lg py-1.5 z-50 flex flex-col"
             >
+              <RouterLink
+                :to="{ name: 'user.profile' }"
+                class="w-full text-left px-4 py-2 text-xs font-body text-(--colour-text) hover:bg-(--colour-background) transition-colors"
+                @click="isDropdownOpen = false"
+              >
+                My profile
+              </RouterLink>
               <button
                 @click="handleLogout"
                 class="w-full text-left px-4 py-2 text-xs font-body text-(--colour-text) hover:bg-(--colour-background) transition-colors cursor-pointer"
@@ -93,8 +103,11 @@ const handleLogout = () => {
         />
       </div>
 
-      <!-- Hamburger Button -->
-      <hamburger :is-menu-open="isMenuOpen" @toggle="toggleMenu" />
+      <!-- Hamburger Button, with room beside it for anything that should always show on mobile -->
+      <div class="flex flex-row items-center gap-x-2 md:hidden">
+        <slot name="mobile" />
+        <hamburger :is-menu-open="isMenuOpen" @toggle="toggleMenu" />
+      </div>
     </nav>
   </header>
 
@@ -105,7 +118,12 @@ const handleLogout = () => {
   >
     <!-- Hamburger Avatar Badge (Picture on top, name/email underneath) -->
     <template v-if="isLoggedIn">
-      <HamburgerAvatarBadge :name="currentUser?.name || 'User'" :email="currentUser?.email" />
+      <HamburgerAvatarBadge
+        :name="currentUser?.name || currentUser?.email || 'User'"
+        :email="currentUser?.email"
+        :avatar-url="currentUser?.avatarUrl"
+      />
+      <NavButton label="My profile" route-name="user.profile" />
       <ActionButton label="Sign out" :action="handleLogout" />
     </template>
     <template v-else>

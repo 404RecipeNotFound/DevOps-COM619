@@ -6,6 +6,10 @@ defineProps({
     type: String,
     required: true,
   },
+  avatarUrl: {
+    type: String,
+    default: '',
+  },
 })
 </script>
 
@@ -13,7 +17,7 @@ defineProps({
   <div
     class="flex items-center gap-2.5 px-3 py-1 rounded-full transition-colors bg-(--colour-background)"
   >
-    <UserProfileAvatar :name="name" size="sm" />
+    <UserProfileAvatar :name="name" :src="avatarUrl" size="sm" />
     <span class="font-body text-xs font-semibold text-(--colour-text) truncate max-w-35">
       {{ name }}
     </span>

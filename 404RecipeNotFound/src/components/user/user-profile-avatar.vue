@@ -7,6 +7,10 @@ const props = defineProps({
     type: String,
     required: true,
   },
+  src: {
+    type: String,
+    default: '',
+  },
   size: {
     type: String,
     default: 'md', // 'sm', 'md', 'lg'
@@ -31,6 +35,6 @@ const sizeClasses = computed(() => {
     class="relative inline-flex items-center justify-center shrink-0 rounded-full overflow-hidden border border-(--colour-header-border) bg-(--colour-background)"
     :class="sizeClasses"
   >
-    <img :src="image" :alt="name" class="w-full h-full object-cover object-center" />
+    <img :src="src || image" :alt="name" class="w-full h-full object-cover object-center" />
   </div>
 </template>

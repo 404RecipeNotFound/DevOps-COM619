@@ -6,6 +6,10 @@ defineProps({
     type: String,
     required: true,
   },
+  avatarUrl: {
+    type: String,
+    default: '',
+  },
   email: {
     type: String,
     default: '',
@@ -17,7 +21,7 @@ defineProps({
   <div
     class="flex flex-col items-center justify-center p-4 rounded-xl bg-(--colour-header) border border-(--colour-header-border) shadow-xs text-center gap-2"
   >
-    <UserProfileAvatar :name="name" size="lg" />
+    <UserProfileAvatar :name="name" :src="avatarUrl" size="lg" />
     <div class="flex flex-col items-center min-w-0">
       <span class="font-body text-sm font-semibold text-(--colour-text) truncate max-w-full">
         {{ name }}
