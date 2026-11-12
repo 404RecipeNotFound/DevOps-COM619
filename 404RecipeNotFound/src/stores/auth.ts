@@ -2,6 +2,8 @@ import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import * as authService from '@/services/auth-service'
 import type { AuthCredentials, AuthUser, RegisterDetails } from '@/services/auth-service'
+import * as userService from '@/services/user-service'
+import type { ProfileChanges } from '@/services/user-service'
 
 const TOKEN_KEY = 'auth.token'
 const USER_KEY = 'auth.user'
@@ -32,6 +34,13 @@ export const useAuthStore = defineStore('auth', () => {
     setSession(response.token, response.user)
   }
 
+  async function updateProfile(changes: ProfileChanges) {
+    if (!token.value || !user.value) throw new Error('You need to be signed in to do that.')
+
+    const updated = await userService.updateProfile(token.value, changes)
+    setSession(token.value, { ...user.value, ...updated })
+  }
+
   function logout() {
     token.value = null
     user.value = null
@@ -39,5 +48,5 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem(USER_KEY)
   }
 
-  return { token, user, isLoggedIn, login, register, logout }
+  return { token, user, isLoggedIn, login, register, updateProfile, logout }
 })

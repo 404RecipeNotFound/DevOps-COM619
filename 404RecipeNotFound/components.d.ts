@@ -11,6 +11,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AccountLayout: typeof import('./src/components/layouts/account-layout.vue')['default']
     AppLogo: typeof import('./src/components/icons/app-logo.vue')['default']
     AppLogoWithName: typeof import('./src/components/icons/app-logo-with-name.vue')['default']
     AuthForm: typeof import('./src/components/forms/authentication/auth-form.vue')['default']
@@ -35,7 +36,9 @@ declare module 'vue' {
     MetaText: typeof import('./src/components/text/meta-text.vue')['default']
     NavButton: typeof import('./src/components/buttons/nav-button.vue')['default']
     PasswordInput: typeof import('./src/components/forms/authentication/password-input.vue')['default']
+    ProfileForm: typeof import('./src/components/forms/profile/profile-form.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    UserAvatar: typeof import('./src/components/icons/user-avatar.vue')['default']
   }
 }

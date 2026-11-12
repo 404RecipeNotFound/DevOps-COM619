@@ -1,0 +1,54 @@
+name: Playwright Tests
+
+# runs on every push to any branch, and on every pull request whatever branch it targets
+on:
+  push:
+  pull_request:
+
+# if you push again before a run finishes, cancel the old run on that branch
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build and e2e tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # the app lives in a subfolder of the repo, so run every command from there
+    defaults:
+      run:
+        working-directory: 404RecipeNotFound
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: 404RecipeNotFound/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # type-checks and builds into dist/, which playwright serves with `npm run preview`
+      - name: Build app
+        run: npm run build
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright tests
+        run: npx playwright test
+
+      # the html report is downloadable from the run's summary page on GitHub
+      - name: Upload test report
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: 404RecipeNotFound/playwright-report/
+          retention-days: 14
