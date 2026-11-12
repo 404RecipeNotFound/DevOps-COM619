@@ -44,9 +44,11 @@ test.describe('profile page', () => {
 
     test('header shows the user and can log out', async ({ page }) => {
       const header = page.getByRole('banner')
-      await expect(header.getByRole('link', { name: 'test@example.com' })).toBeVisible()
+      const badge = header.getByRole('button', { name: 'test@example.com' })
+      await expect(badge).toBeVisible()
 
-      await header.getByRole('button', { name: 'Log out' }).click()
+      await badge.click()
+      await header.getByRole('button', { name: 'Sign out' }).click()
       await expect(page).toHaveURL('/')
       await expect(header.getByRole('link', { name: 'Sign in' })).toBeVisible()
     })
