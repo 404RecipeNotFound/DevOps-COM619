@@ -1,64 +1,74 @@
 import { ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
-import { useAuthStore } from '@/stores/auth'
+import { useSignIn } from './use-sign-in'
+import { useSignUp } from './use-sign-up'
 
 export type AuthMode = 'signIn' | 'signUp'
 
-//all the state and logic behind the sign in / sign up form, so the component only has to worry about the template
+// Backwards-compatible wrapper that delegates to the separate useSignIn and useSignUp composables
 export const useAuthForm = () => {
-  const router = useRouter()
-  const auth = useAuthStore()
-
   const mode = ref<AuthMode>('signIn')
-  const name = ref('')
-  const email = ref('')
-  const password = ref('')
-  const confirmPassword = ref('')
-  const error = ref('')
-  const loading = ref(false)
+  const signIn = useSignIn()
+  const signUp = useSignUp()
 
   const isSignUp = computed(() => mode.value === 'signUp')
 
   const switchMode = (newMode: AuthMode) => {
     mode.value = newMode
-    error.value = ''
-    name.value = ''
-    email.value = ''
-    password.value = ''
-    confirmPassword.value = ''
+    signIn.email.value = ''
+    signIn.password.value = ''
+    signIn.error.value = ''
+    signUp.name.value = ''
+    signUp.email.value = ''
+    signUp.password.value = ''
+    signUp.confirmPassword.value = ''
+    signUp.error.value = ''
   }
 
-  //returns an error message if the form is invalid, otherwise an empty string
-  const validate = () => {
-    if (isSignUp.value && !name.value.trim()) return 'Please enter your name.'
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value))
-      return 'Please enter a valid email address.'
-    if (!password.value) return 'Please enter your password.'
-    if (isSignUp.value) {
-      if (password.value.length < 8 || !/[a-z]/i.test(password.value) || !/\d/.test(password.value))
-        return 'Password must be at least 8 characters, with a letter and a number.'
-      if (password.value !== confirmPassword.value) return 'Passwords do not match.'
-    }
-    return ''
-  }
+  const name = computed({
+    get: () => signUp.name.value,
+    set: (val) => {
+      signUp.name.value = val
+    },
+  })
+
+  const email = computed({
+    get: () => (isSignUp.value ? signUp.email.value : signIn.email.value),
+    set: (val) => {
+      signIn.email.value = val
+      signUp.email.value = val
+    },
+  })
+
+  const password = computed({
+    get: () => (isSignUp.value ? signUp.password.value : signIn.password.value),
+    set: (val) => {
+      signIn.password.value = val
+      signUp.password.value = val
+    },
+  })
+
+  const confirmPassword = computed({
+    get: () => signUp.confirmPassword.value,
+    set: (val) => {
+      signUp.confirmPassword.value = val
+    },
+  })
+
+  const error = computed({
+    get: () => (isSignUp.value ? signUp.error.value : signIn.error.value),
+    set: (val) => {
+      if (isSignUp.value) signUp.error.value = val
+      else signIn.error.value = val
+    },
+  })
+
+  const loading = computed(() => (isSignUp.value ? signUp.loading.value : signIn.loading.value))
 
   const submit = async () => {
-    error.value = validate()
-    if (error.value) return
-
-    loading.value = true
-    try {
-      const credentials = { email: email.value.trim(), password: password.value }
-      if (isSignUp.value) {
-        await auth.register({ ...credentials, name: name.value.trim() })
-      } else {
-        await auth.login(credentials)
-      }
-      router.push({ name: 'guest.home' })
-    } catch (e) {
-      error.value = e instanceof Error ? e.message : 'Something went wrong, please try again.'
-    } finally {
-      loading.value = false
+    if (isSignUp.value) {
+      await signUp.submit()
+    } else {
+      await signIn.submit()
     }
   }
 
