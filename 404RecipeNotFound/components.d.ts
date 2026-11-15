@@ -12,6 +12,7 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AccountLayout: typeof import('./src/components/layouts/account-layout.vue')['default']
+    ActionButton: typeof import('./src/components/buttons/action-button.vue')['default']
     AppLogo: typeof import('./src/components/icons/app-logo.vue')['default']
     AppLogoWithName: typeof import('./src/components/icons/app-logo-with-name.vue')['default']
     AuthForm: typeof import('./src/components/forms/authentication/auth-form.vue')['default']
@@ -19,7 +20,11 @@ declare module 'vue' {
     AuthLayout: typeof import('./src/components/layouts/auth-layout.vue')['default']
     BodyText: typeof import('./src/components/text/body-text.vue')['default']
     CommentCountIcon: typeof import('./src/components/icons/interactions/comment-count-icon.vue')['default']
+    EmailInput: typeof import('./src/components/forms/inputs/email-input.vue')['default']
     FavouriteCountIcon: typeof import('./src/components/icons/interactions/favourite-count-icon.vue')['default']
+    FormError: typeof import('./src/components/forms/alerts/form-error.vue')['default']
+    FormSubmitButton: typeof import('./src/components/forms/buttons/form-submit-button.vue')['default']
+    FormSwitchPrompt: typeof import('./src/components/forms/navigation/form-switch-prompt.vue')['default']
     HamburgerButton: typeof import('./src/components/buttons/hamburger-button.vue')['default']
     HeaderBase: typeof import('./src/components/headers/header-base.vue')['default']
     HeaderHamburger: typeof import('./src/components/headers/support/header-hamburger.vue')['default']
@@ -47,6 +52,8 @@ declare module 'vue' {
     IMdiStar: typeof import('~icons/mdi/star')['default']
     IMdiStarOutline: typeof import('~icons/mdi/star-outline')['default']
     InteractionBase: typeof import('./src/components/icons/interactions/interaction-base.vue')['default']
+    LabelledInput: typeof import('./src/components/forms/inputs/labelled-input.vue')['default']
+    LabelledPasswordInput: typeof import('./src/components/forms/inputs/labelled-password-input.vue')['default']
     LikeCountIcon: typeof import('./src/components/icons/interactions/like-count-icon.vue')['default']
     MainHeader: typeof import('./src/components/headers/main-header.vue')['default']
     MainLayout: typeof import('./src/components/layouts/main-layout.vue')['default']
@@ -59,6 +66,11 @@ declare module 'vue' {
     RecipeTileContainer: typeof import('./src/components/tiles/recipes/recipe-tile-container.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    SignInForm: typeof import('./src/components/forms/authentication/sign-in-form.vue')['default']
+    SignUpForm: typeof import('./src/components/forms/authentication/sign-up-form.vue')['default']
     UserAvatar: typeof import('./src/components/icons/user-avatar.vue')['default']
+    UserProfileAvatar: typeof import('./src/components/user/user-profile-avatar.vue')['default']
+    UserProfileBadge: typeof import('./src/components/user/user-profile-badge.vue')['default']
+    UserProfileHamburgerBadge: typeof import('./src/components/user/user-profile-hamburger-badge.vue')['default']
   }
 }
