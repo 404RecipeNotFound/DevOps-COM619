@@ -20,8 +20,6 @@ declare module 'vue' {
     BodyText: typeof import('./src/components/text/body-text.vue')['default']
     HamburgerButton: typeof import('./src/components/buttons/hamburger-button.vue')['default']
     HeaderBase: typeof import('./src/components/headers/header-base.vue')['default']
-    HeaderHamburger: typeof import('./src/components/headers/support/header-hamburger.vue')['default']
-    HeaderHamburgerMenu: typeof import('./src/components/headers/support/header-hamburger-menu.vue')['default']
     HeadingText: typeof import('./src/components/text/heading-text.vue')['default']
     ILucideBookOpen: typeof import('~icons/lucide/book-open')['default']
     ILucideCamera: typeof import('~icons/lucide/camera')['default']
