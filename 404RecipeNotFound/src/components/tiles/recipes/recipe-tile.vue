@@ -37,7 +37,7 @@ defineProps({
   <article
     class="flex flex-col w-full h-full min-h-96 bg-(--tile-colour) rounded-2xl overflow-hidden shadow-sm"
   >
-    <img :src="foodImage" alt="Food hero image" class="w-full h-48 object-center object-cover" />
+    <img :src="foodImage" :alt="title" class="w-full h-48 object-center object-cover" />
     <div class="flex flex-col w-full h-full px-4 py-3 sm:py-4 gap-y-3">
       <div class="flex flex-col h-12 text-(--text-recipe-heading)">
         <HeadingText :heading-text="title" :heading-number="3" class="text-xl" />
