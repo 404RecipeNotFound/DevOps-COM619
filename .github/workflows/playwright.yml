@@ -2,8 +2,6 @@ name: Playwright Tests
 
 # runs on every push to any branch, and on every pull request whatever branch it targets
 on:
-  push:
-  pull_request:
   workflow_run:
     workflows:
       - Build
