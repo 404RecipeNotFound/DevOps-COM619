@@ -4,6 +4,11 @@ name: Playwright Tests
 on:
   push:
   pull_request:
+  workflow_run:
+    workflows:
+      - Build
+    types:
+      - completed
 
 # if you push again before a run finishes, cancel the old run on that branch
 concurrency:
@@ -14,6 +19,7 @@ jobs:
   test:
     name: Build and e2e tests
     runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     timeout-minutes: 20
     # the app lives in a subfolder of the repo, so run every command from there
     defaults:
