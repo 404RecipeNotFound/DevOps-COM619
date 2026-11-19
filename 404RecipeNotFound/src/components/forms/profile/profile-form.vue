@@ -92,8 +92,8 @@ const onFileChange = (event: Event) => {
         </div>
       </dl>
 
-      <p v-if="error" role="alert" class="font-body text-xs text-red-700">{{ error }}</p>
-      <p v-if="success" role="status" class="font-body text-xs text-green-700">{{ success }}</p>
+      <p v-if="error" role="alert" class="font-body text-xs text-red-700 dark:text-red-400">{{ error }}</p>
+      <p v-if="success" role="status" class="font-body text-xs text-green-700 dark:text-green-400">{{ success }}</p>
 
       <!-- save sits on top on mobile, and to the right on desktop -->
       <div
