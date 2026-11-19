@@ -2,11 +2,7 @@ name: Playwright Tests
 
 # runs on every push to any branch, and on every pull request whatever branch it targets
 on:
-  workflow_run:
-    workflows:
-      - Build
-    types:
-      - completed
+  workflow_call:
 
 # if you push again before a run finishes, cancel the old run on that branch
 concurrency:
@@ -17,7 +13,6 @@ jobs:
   test:
     name: Build and e2e tests
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
     timeout-minutes: 20
     # the app lives in a subfolder of the repo, so run every command from there
     defaults:
@@ -28,7 +23,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
 
       - name: Set up Node
         uses: actions/setup-node@v5
