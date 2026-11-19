@@ -1,43 +1,42 @@
-import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
-import * as authService from '@/services/auth-service'
-import type { AuthCredentials, AuthUser, RegisterDetails } from '@/services/auth-service'
-
-const TOKEN_KEY = 'auth.token'
-const USER_KEY = 'auth.user'
+import {
+  isLoggedIn,
+  currentUser,
+  currentToken,
+  initSession,
+  setSession,
+  clearSession,
+  executeLogin,
+  executeRegister,
+} from '@/auth'
+import type { AuthCredentials, RegisterDetails } from '@/auth'
+import * as userService from '@/services/user-service'
+import type { ProfileChanges } from '@/services/user-service'
 
 export const useAuthStore = defineStore('auth', () => {
-  //load any existing session from localStorage so a refresh doesn't log the user out
-  const token = ref<string | null>(localStorage.getItem(TOKEN_KEY))
-  const storedUser = localStorage.getItem(USER_KEY)
-  const user = ref<AuthUser | null>(storedUser ? JSON.parse(storedUser) : null)
+  initSession()
 
-  const isLoggedIn = computed(() => !!token.value)
+  return {
+    token: currentToken,
+    user: currentUser,
+    isLoggedIn,
+    setSession,
+    login: async (credentials: AuthCredentials) => {
+      return executeLogin(credentials)
+    },
+    register: async (details: RegisterDetails) => {
+      return executeRegister(details)
+    },
+    updateProfile: async (changes: ProfileChanges) => {
+      const token = currentToken.value
+      const user = currentUser.value
+      if (!token || !user) throw new Error('You need to be signed in to do that.')
 
-  function setSession(newToken: string, newUser: AuthUser) {
-    token.value = newToken
-    user.value = newUser
-    localStorage.setItem(TOKEN_KEY, newToken)
-    localStorage.setItem(USER_KEY, JSON.stringify(newUser))
+      const updated = await userService.updateProfile(token, changes)
+      setSession(token, { ...user, ...updated })
+    },
+    logout: () => {
+      clearSession()
+    },
   }
-
-  async function login(credentials: AuthCredentials) {
-    const response = await authService.login(credentials)
-    setSession(response.token, response.user)
-  }
-
-  //registering logs the user straight in
-  async function register(details: RegisterDetails) {
-    const response = await authService.register(details)
-    setSession(response.token, response.user)
-  }
-
-  function logout() {
-    token.value = null
-    user.value = null
-    localStorage.removeItem(TOKEN_KEY)
-    localStorage.removeItem(USER_KEY)
-  }
-
-  return { token, user, isLoggedIn, login, register, logout }
 })
