@@ -1,0 +1,97 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+ xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+ xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+https://maven.apache.org/xsd/maven-4.0.0.xsd"
+>
+
+ <modelVersion>4.0.0</modelVersion>
+
+ <groupId>org.example.com619</groupId>
+ <artifactId>com619-webapp</artifactId>
+ <version>1.0.0-SNAPSHOT</version>
+ <packaging>war</packaging>
+
+ <name>MyVueApplication</name>
+
+ <build>
+ <finalName>com619-webapp</finalName>
+
+ <plugins>
+
+ <!--InstallNode.jsandruntheVuebuild-->
+ <plugin>
+ <groupId>com.github.eirslett</groupId>
+ <artifactId>frontend-maven-plugin</artifactId>
+ <version>1.15.1</version>
+
+ <configuration>
+ <workingDirectory>${project.basedir}</workingDirectory>
+ <installDirectory>${project.build.directory}</installDirectory>
+ </configuration>
+
+ <executions>
+
+ <!--InstallNodeandnpm-->
+ <execution>
+ <id>install-node-and-npm</id>
+ <goals>
+ <goal>install-node-and-npm</goal>
+ </goals>
+ <configuration>
+ <nodeVersion>v24.14.1</nodeVersion>
+ </configuration>
+ </execution>
+
+ <!--Installnpmdependencies-->
+ <execution>
+ <id>npm-install</id>
+ <goals>
+ <goal>npm</goal>
+ </goals>
+ <configuration>
+ <arguments>ci</arguments>
+ </configuration>
+ </execution>
+
+ <!--BuildVueforproduction-->
+ <execution>
+ <id>npm-build</id>
+ <goals>
+ <goal>npm</goal>
+ </goals>
+ <configuration>
+ <arguments>run build</arguments>
+ </configuration>
+ </execution>
+
+ </executions>
+ </plugin>
+
+ <!--PackagetheVuebuildintoaWAR-->
+ <plugin>
+ <groupId>org.apache.maven.plugins</groupId>
+ <artifactId>maven-war-plugin</artifactId>
+ <version>3.5.1</version>
+
+ <configuration>
+ <failOnMissingWebXml>false</failOnMissingWebXml>
+
+ <webResources>
+ <resource>
+ <directory>${project.basedir}/dist</directory>
+ <targetPath>/</targetPath>
+ </resource>
+ </webResources>
+
+ </configuration>
+ </plugin>
+
+ </plugins>
+ </build>
+ <distributionManagement>
+ <repository>
+ <id>snapshots</id>
+ <url>http://100.125.94.39:8081/artifactory/com619-libs-snapshot-local</url>
+ </repository>
+ </distributionManagement>
+</project>
