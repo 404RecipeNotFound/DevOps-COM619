@@ -5,6 +5,7 @@ import logoWithName from '@/components/icons/app-logo-with-name.vue'
 import hamburger from '@/components/buttons/hamburger-button.vue'
 import NavButton from '@/components/buttons/nav-button.vue'
 import ActionButton from '@/components/buttons/action-button.vue'
+import ThemeToggle from '@/components/buttons/theme-toggle-button.vue'
 import UserProfileBadge from '@/components/user/user-profile-badge.vue'
 import HamburgerAvatarBadge from '@/components/user/user-profile-hamburger-badge.vue'
 import { isLoggedIn, currentUser, executeLogout } from '@/auth'
@@ -101,6 +102,8 @@ const handleLogout = () => {
           label="Back to Home"
           routeName="guest.home"
         />
+
+        <ThemeToggle />
       </div>
 
       <!-- Hamburger Button, with room beside it for anything that should always show on mobile -->
@@ -139,5 +142,7 @@ const handleLogout = () => {
         routeName="guest.home"
       />
     </div>
+
+    <ThemeToggle />
   </div>
 </template>

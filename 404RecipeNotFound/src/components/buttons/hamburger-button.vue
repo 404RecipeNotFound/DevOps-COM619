@@ -13,7 +13,7 @@ defineEmits<{
   <button
     @click="$emit('toggle')"
     type="button"
-    class="md:hidden p-2 text-gray-600 hover:text-gray-900 focus:outline-hidden"
+    class="md:hidden p-2 text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white focus:outline-hidden"
     aria-label="Toggle navigation menu"
     :aria-expanded="isMenuOpen"
   >
