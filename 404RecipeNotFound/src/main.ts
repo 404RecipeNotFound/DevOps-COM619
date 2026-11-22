@@ -5,7 +5,7 @@ import { createPinia } from 'pinia'
 
 import App from './App.vue'
 import router from './router'
-import i18n from './lang/I18n.ts'
+import i18n from './lang/I18n'
 
 const app = createApp(App)
 
