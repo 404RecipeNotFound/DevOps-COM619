@@ -18,7 +18,7 @@ const signIn = async (page: Page) => {
 test.describe('profile page', () => {
   test('sends signed out users to the sign in page', async ({ page }) => {
     await page.goto('/profile')
-    await expect(page).toHaveURL('/auth')
+    await expect(page).toHaveURL('/auth?redirect=/profile')
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
   })
 
@@ -44,9 +44,11 @@ test.describe('profile page', () => {
 
     test('header shows the user and can log out', async ({ page }) => {
       const header = page.getByRole('banner')
-      await expect(header.getByRole('link', { name: 'test@example.com' })).toBeVisible()
+      const badge = header.getByRole('button', { name: 'test@example.com' })
+      await expect(badge).toBeVisible()
 
-      await header.getByRole('button', { name: 'Log out' }).click()
+      await badge.click()
+      await header.getByRole('button', { name: 'Sign out' }).click()
       await expect(page).toHaveURL('/')
       await expect(header.getByRole('link', { name: 'Sign in' })).toBeVisible()
     })
