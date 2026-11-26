@@ -69,14 +69,21 @@ describe('useRecipe', () => {
 
   it('only treats the signed in user as the owner of their own recipes', async () => {
     setSession('mock-token', { id: 'me', email: 'me@example.com' })
+    localStorage.setItem('recipes.recipe-1', JSON.stringify(recipeFor('me')))
+    localStorage.setItem(
+      'recipes.recipe-2',
+      JSON.stringify({ ...recipeFor('someone-else'), id: 'recipe-2' }),
+    )
 
-    const mine = useRecipe('me', 'recipe-1')
-    const theirs = useRecipe('someone-else', 'recipe-2')
+    //only the recipe id is needed, who owns it comes back with the recipe
+    const mine = useRecipe('recipe-1')
+    const theirs = useRecipe('recipe-2')
     await flushPromises()
     await new Promise((resolve) => setTimeout(resolve, 350))
 
     expect(mine.recipe.value?.ownerId).toBe('me')
     expect(mine.isOwner.value).toBe(true)
+    expect(theirs.recipe.value?.ownerId).toBe('someone-else')
     expect(theirs.isOwner.value).toBe(false)
   })
 })

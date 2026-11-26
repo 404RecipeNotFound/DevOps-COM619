@@ -31,7 +31,7 @@ describe('creating and publishing recipes', () => {
 
   it('opens a blank public draft for a new recipe without storing anything', async () => {
     signInAs('me')
-    const { recipe, isOwner, loading } = useRecipe('', '')
+    const { recipe, isOwner, loading } = useRecipe('')
     await waitForMock()
 
     expect(recipe.value).toMatchObject({ id: '', ownerId: 'me', title: '', isDraft: true })
@@ -128,8 +128,8 @@ describe('creating and publishing recipes', () => {
     const hidden = stored('me', { isDraft: false, isPublic: false })
 
     signInAs('someone-else')
-    const theirDraft = useRecipe('me', draft.id)
-    const theirPrivate = useRecipe('me', hidden.id)
+    const theirDraft = useRecipe(draft.id)
+    const theirPrivate = useRecipe(hidden.id)
     await waitForMock()
     expect(theirDraft.recipe.value).toBeNull()
     expect(theirDraft.error.value).toBe('We could not find that recipe.')
@@ -137,7 +137,7 @@ describe('creating and publishing recipes', () => {
 
     setActivePinia(createPinia())
     signInAs('me')
-    const myDraft = useRecipe('me', draft.id)
+    const myDraft = useRecipe(draft.id)
     await waitForMock()
     expect(myDraft.recipe.value?.id).toBe(draft.id)
     expect(myDraft.isOwner.value).toBe(true)

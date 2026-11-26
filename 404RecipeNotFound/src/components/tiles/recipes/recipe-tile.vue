@@ -8,11 +8,6 @@ import commentCount from '@/components/icons/interactions/comment-count-icon.vue
 import likeCount from '@/components/icons/interactions/like-count-icon.vue'
 
 const props = defineProps({
-  //id of the user who created the recipe, part of the recipe page URL
-  ownerId: {
-    type: String,
-    required: true,
-  },
   recipeId: {
     type: String,
     required: true,
@@ -43,11 +38,8 @@ const props = defineProps({
   },
 })
 
-//both the title and the arrow icon take you to the recipe page
-const recipeRoute = computed(() => ({
-  name: 'auth.recipe.view',
-  params: { userUUID: props.ownerId, recipeUUID: props.recipeId },
-}))
+//the title and the arrow icon take you to the recipe page, the comment count jumps straight to its comments
+const recipeRoute = computed(() => ({ name: 'guest.recipe', params: { recipeId: props.recipeId } }))
 </script>
 
 <template>
@@ -69,7 +61,12 @@ const recipeRoute = computed(() => ({
       <div class="flex flex-row items-center gap-x-5 h-12">
         <likeCount class="h-5" :count="likes" />
         <favouriteCount class="h-6" :count="favourites" />
-        <commentCount class="h-5" :count="comments" />
+        <RouterLink
+          :to="{ ...recipeRoute, hash: '#comments' }"
+          :aria-label="`Comments on ${title}`"
+        >
+          <commentCount class="h-5" :count="comments" />
+        </RouterLink>
         <RouterLink
           :to="recipeRoute"
           :aria-label="`View the ${title} recipe`"

@@ -8,7 +8,7 @@ const props = defineProps<{
   recipe: Recipe
 }>()
 
-const params = computed(() => ({ userUUID: props.recipe.ownerId, recipeUUID: props.recipe.id }))
+const params = computed(() => ({ recipeId: props.recipe.id }))
 const title = computed(() => props.recipe.title || 'Untitled recipe')
 </script>
 
@@ -18,7 +18,7 @@ const title = computed(() => props.recipe.title || 'Untitled recipe')
   >
     <div class="flex flex-col gap-y-1.5 min-w-0 grow">
       <RouterLink
-        :to="{ name: 'auth.recipe.view', params }"
+        :to="{ name: 'guest.recipe', params }"
         class="w-fit font-heading text-lg text-(--text-recipe-heading) truncate max-w-full hover:underline"
       >
         {{ title }}

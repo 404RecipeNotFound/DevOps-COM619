@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import layout from '@/components/layouts/main-layout.vue'
 import hero from '@/components/heros/recipe-hero.vue'
@@ -20,14 +20,15 @@ import labelledInput from '@/components/forms/inputs/labelled-input.vue'
 import labelledTextarea from '@/components/forms/inputs/labelled-textarea.vue'
 import formError from '@/components/forms/alerts/form-error.vue'
 import formSubmitButton from '@/components/forms/buttons/form-submit-button.vue'
+import commentSection from '@/components/comments/comment-section.vue'
 import { useRecipe } from '@/composables/use-recipe'
 import { useRecipeForm } from '@/composables/use-recipe-form'
 
+//one page for reading a recipe (guest.recipe, open to anyone), editing it (auth.recipe.edit, owner only)
+//and writing a new one (auth.recipe.new, where recipeId is empty)
 const props = withDefaults(
   defineProps<{
-    userUUID: string
-    recipeUUID: string
-    //set by the auth.recipe.edit route
+    recipeId: string
     editing?: boolean
   }>(),
   { editing: false },
@@ -41,15 +42,7 @@ const currentSection = computed(() => {
   return (route.query.section as string) || 'instructions'
 })
 
-const {
-  recipe,
-  loading,
-  error: loadError,
-  isOwner,
-} = useRecipe(
-  () => props.userUUID,
-  () => props.recipeUUID,
-)
+const { recipe, loading, error: loadError, isOwner } = useRecipe(() => props.recipeId)
 const {
   draft,
   error,
@@ -66,12 +59,21 @@ const isEditing = computed(() => props.editing && isOwner.value)
 
 //built from the recipe rather than the URL, as a new recipe only gets its id (and so a page) when it's first saved
 const viewRoute = computed(() => ({
-  name: 'auth.recipe.view',
-  params: recipe.value?.id
-    ? { userUUID: recipe.value.ownerId, recipeUUID: recipe.value.id }
-    : route.params,
+  name: 'guest.recipe',
+  params: { recipeId: recipe.value?.id || props.recipeId },
   query: { section: currentSection.value },
 }))
+
+//comments only make sense on a published recipe, and stay out of the way while editing
+const showComments = computed(() => !!recipe.value && !recipe.value.isDraft && !isEditing.value)
+
+//links like a tile's comment count go to #comments, but the section only appears once the recipe has loaded,
+//which is after the router has already tried to scroll to it
+watch(showComments, async (show) => {
+  if (!show || route.hash !== '#comments') return
+  await nextTick()
+  document.getElementById('comments')?.scrollIntoView()
+})
 
 const heroText = computed(
   () =>
@@ -340,6 +342,14 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
           </div>
         </footer>
       </component>
+      <!--outside the recipe article so each comment is its own article. keyed so moving between recipes
+      loads the new recipe's comments-->
+      <commentSection
+        v-if="showComments && recipe"
+        :key="recipe.id"
+        :recipe-id="recipe.id"
+        class="px-64 p-3"
+      />
     </template>
   </layout>
 </template>

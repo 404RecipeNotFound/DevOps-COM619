@@ -5,10 +5,9 @@ import router from '@/router'
 import RecipeTile from '@/components/tiles/recipes/recipe-tile.vue'
 
 describe('RecipeTile', () => {
-  it('links the title and the arrow icon to the recipe page', () => {
+  it('links the title, arrow icon and comment count to the recipe page', () => {
     const wrapper = mount(RecipeTile, {
       props: {
-        ownerId: 'user-1',
         recipeId: 'recipe-1',
         title: 'Banana bread',
         description: 'Moist and sweet.',
@@ -21,11 +20,12 @@ describe('RecipeTile', () => {
     })
 
     const links = wrapper.findAll('a')
-    expect(links).toHaveLength(2)
-    links.forEach((link) =>
-      expect(link.attributes('href')).toBe('/recipes/user/user-1/recipe/recipe-1/view'),
-    )
+    expect(links).toHaveLength(3)
     expect(links[0]?.text()).toContain('Banana bread')
-    expect(links[1]?.attributes('aria-label')).toBe('View the Banana bread recipe')
+    expect(links[0]?.attributes('href')).toBe('/recipes/recipe-1')
+    expect(links[1]?.attributes('aria-label')).toBe('Comments on Banana bread')
+    expect(links[1]?.attributes('href')).toBe('/recipes/recipe-1#comments')
+    expect(links[2]?.attributes('aria-label')).toBe('View the Banana bread recipe')
+    expect(links[2]?.attributes('href')).toBe('/recipes/recipe-1')
   })
 })

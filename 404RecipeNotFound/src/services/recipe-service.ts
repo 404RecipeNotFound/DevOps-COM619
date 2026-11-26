@@ -169,10 +169,13 @@ const writeMockRecipe = (recipe: Recipe) => {
   }
 }
 
-//sample recipe so the page has something to show, it belongs to whoever's id is in the URL so it can be edited
-const sampleRecipe = (ownerId: string, recipeId: string): Recipe => ({
+//the id the mock sign in gives you (see auth/api.ts), so the sample recipes can be edited when signed in
+const MOCK_SAMPLE_OWNER = 'mock-user'
+
+//sample recipe so any recipe id the API doesn't know about (like the home page tiles) has something to show
+const sampleRecipe = (recipeId: string): Recipe => ({
   id: recipeId,
-  ownerId,
+  ownerId: MOCK_SAMPLE_OWNER,
   title: 'Chewy Chocolate Chip Cookies',
   description:
     'Crisp at the edges and soft in the middle. Browning the butter first gives these a deep, toffee-like flavour that keeps people coming back for one more.',
@@ -208,14 +211,10 @@ const sampleRecipe = (ownerId: string, recipeId: string): Recipe => ({
   isPublic: true,
 })
 
-const mockGetRecipe = async (
-  viewerId: string | null,
-  ownerId: string,
-  recipeId: string,
-): Promise<Recipe> => {
+const mockGetRecipe = async (viewerId: string | null, recipeId: string): Promise<Recipe> => {
   await mockDelay()
   const stored = localStorage.getItem(mockKey(recipeId))
-  if (!stored) return sampleRecipe(ownerId, recipeId)
+  if (!stored) return sampleRecipe(recipeId)
 
   const recipe = readMockRecipe(stored)
   //pretend to be the backend hiding drafts and private recipes from everyone but the owner
@@ -265,13 +264,9 @@ const mockUpdateRecipe = async (userId: string, changes: RecipeChanges): Promise
   return mockSave(changes)
 }
 
-//viewerId and ownerId are only used by the mock, the real API knows who is signed in and who owns the recipe
-export const getRecipe = (
-  token: string | null,
-  viewerId: string | null,
-  ownerId: string,
-  recipeId: string,
-) => (API_URL ? fetchRecipe(token, recipeId) : mockGetRecipe(viewerId, ownerId, recipeId))
+//viewerId is only used by the mock, the real API works out who is signed in from the token
+export const getRecipe = (token: string | null, viewerId: string | null, recipeId: string) =>
+  API_URL ? fetchRecipe(token, recipeId) : mockGetRecipe(viewerId, recipeId)
 
 //userId is only used by the mock, the real API works out who is signed in from the token
 export const getMyRecipes = (token: string, userId: string) =>

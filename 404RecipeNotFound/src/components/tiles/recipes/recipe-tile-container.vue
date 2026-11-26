@@ -5,10 +5,9 @@ import RecipeTile from '@/components/tiles/recipes/recipe-tile.vue'
 <template>
   <ul class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
     <li v-for="n in 10" :key="n" class="h-full">
-      <!--placeholder ids until tiles come from the API, mock-user is the id the mock sign in gives you-->
+      <!--placeholder ids until tiles come from the API-->
       <RecipeTile
-        owner-id="mock-user"
-        :recipe-id="`recipe-${n}`"
+        :recipe-id="String(n)"
         title="Food"
         description="Food is good"
         creator="Harvey"

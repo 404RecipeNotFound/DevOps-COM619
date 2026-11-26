@@ -57,7 +57,8 @@ test.describe('my recipes page', () => {
         page.getByText('Only you can see this draft until you publish it.'),
       ).toBeVisible()
       //saving gives it a real page, and back skips the blank editor and goes to the list
-      await expect(page).toHaveURL(/\/recipes\/user\/.+\/recipe\/.+\/view/)
+      //the recipe page is addressed by the recipe id alone
+      await expect(page).toHaveURL(/\/recipes\/[\w-]+\?section=instructions$/)
       await page.goBack()
       await expect(page).toHaveURL('/profile/recipes')
 
@@ -82,7 +83,11 @@ test.describe('my recipes page', () => {
       //and make it private while we're here
       await page.getByRole('switch', { name: 'Public recipe' }).click()
       await page.getByRole('button', { name: 'Publish' }).click()
-      await expect(page.getByRole('status')).toHaveText('Your recipe has been published.')
+      //published recipes show their comments too, which has its own loading status
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Your recipe has been published.' }),
+      ).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Comments' })).toBeVisible()
       await expect(page.getByText('Only you can see this recipe.')).toBeVisible()
 
       await page.goto('/profile/recipes')
@@ -130,12 +135,12 @@ test.describe('my recipes page', () => {
 
       //opened from the recipe page
       await page.getByRole('link', { name: 'Jam toast', exact: true }).click()
-      await expect(page).toHaveURL(/\/view$/)
+      await expect(page).toHaveURL(/\/recipes\/[\w-]+$/)
       await page.getByRole('link', { name: 'Ingredients' }).click()
       await page.getByRole('link', { name: 'Edit recipe' }).click()
-      await expect(page).toHaveURL(/\/edit\?section=ingrediants$/)
+      await expect(page).toHaveURL(/\/recipes\/[\w-]+\/edit\?section=ingrediants$/)
       await page.getByRole('button', { name: 'Cancel' }).click()
-      await expect(page).toHaveURL(/\/view\?section=ingrediants$/)
+      await expect(page).toHaveURL(/\/recipes\/[\w-]+\?section=ingrediants$/)
     })
   })
 })

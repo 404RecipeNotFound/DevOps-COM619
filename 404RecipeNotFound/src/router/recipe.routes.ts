@@ -1,30 +1,24 @@
-//This file contains all recipe realted routes routes.
-//REQUIRES AUTHENTICATION
+//This file contains the recipe routes that need the user to be signed in (anything named auth.* does).
+//Reading a recipe is open to everyone, that's guest.recipe (/recipes/:recipeId) in guest.routes.ts
 import type { RouteRecordRaw } from 'vue-router'
-import RecipeView from '@/views/RecipeEditorView.vue'
+import RecipeView from '@/views/RecipeView.vue'
 
 export const recipeRoutes: RouteRecordRaw[] = [
   {
-    //the editor with a blank recipe, which only gets stored when they press Save draft or Publish
+    //the editor with a blank recipe, which only gets stored when they press Save draft or Publish.
+    //a fixed segment beats a param, so this wins over /recipes/:recipeId
     path: '/recipes/new',
     name: 'auth.recipe.new',
     component: RecipeView,
-    props: { userUUID: '', recipeUUID: '', editing: true },
+    props: { recipeId: '', editing: true },
     meta: { title: 'New recipe' },
   },
   {
-    path: '/recipes/user/:userUUID/recipe/:recipeUUID/view',
-    name: 'auth.recipe.view',
-    component: RecipeView,
-    props: true,
-    meta: { title: 'Recipe' },
-  },
-  {
-    //same page, switched into edit mode - the view sends anyone who doesn't own the recipe back to the view route
-    path: '/recipes/user/:userUUID/recipe/:recipeUUID/edit',
+    //the recipe page switched into edit mode - anyone who doesn't own the recipe is sent back to guest.recipe
+    path: '/recipes/:recipeId/edit',
     name: 'auth.recipe.edit',
     component: RecipeView,
-    props: (route) => ({ ...route.params, editing: true }),
+    props: (route) => ({ recipeId: route.params.recipeId, editing: true }),
     meta: { title: 'Edit recipe' },
   },
 ]
