@@ -6,6 +6,10 @@ import commentCount from '@/components/icons/interactions/comment-count-icon.vue
 import likeCount from '@/components/icons/interactions/like-count-icon.vue'
 
 defineProps({
+  recipeId: {
+    type: String,
+    required: true,
+  },
   title: {
     type: String,
     required: true,
@@ -40,7 +44,9 @@ defineProps({
     <img :src="foodImage" :alt="title" class="w-full h-48 object-center object-cover" />
     <div class="flex flex-col w-full h-full px-4 py-3 sm:py-4 gap-y-3">
       <div class="flex flex-col h-12 text-(--text-recipe-heading)">
-        <HeadingText :heading-text="title" :heading-number="3" class="text-xl" />
+        <RouterLink :to="{ name: 'guest.recipe', params: { recipeId } }" class="hover:underline">
+          <HeadingText :heading-text="title" :heading-number="3" class="text-xl" />
+        </RouterLink>
         <span class="font-meta text-xs">{{ creator }}</span>
       </div>
       <p class="flex line-clamp-3 text-xs sm:text-sm font-body text-(--text-recipe-body) grow">
@@ -50,7 +56,12 @@ defineProps({
       <div class="flex flex-row items-center gap-x-5 h-12">
         <likeCount class="h-5" :count="likes" />
         <favouriteCount class="h-6" :count="favourites" />
-        <commentCount class="h-5" :count="comments" />
+        <RouterLink
+          :to="{ name: 'guest.recipe', params: { recipeId }, hash: '#comments' }"
+          :aria-label="`Comments on ${title}`"
+        >
+          <commentCount class="h-5" :count="comments" />
+        </RouterLink>
       </div>
     </div>
   </article>
