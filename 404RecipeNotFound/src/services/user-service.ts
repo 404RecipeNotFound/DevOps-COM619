@@ -5,6 +5,7 @@
 //If the backend team picks different routes or field names, this file is the only place that needs to change.
 
 import type { AuthUser } from '@/services/auth-service'
+import { readAsDataUrl } from '@/utils/read-as-data-url'
 
 export interface ProfileChanges {
   name?: string
@@ -35,14 +36,6 @@ const patchProfile = async (token: string, changes: ProfileChanges): Promise<Pro
 
   return response.json()
 }
-
-const readAsDataUrl = (file: File) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result as string)
-    reader.onerror = () => reject(new Error('Could not read that image, please try another.'))
-    reader.readAsDataURL(file)
-  })
 
 //fake response so the profile page can be used before the backend exists - remove once the API is live
 //the picture is turned into a data URL so it can be kept in localStorage instead of on a server

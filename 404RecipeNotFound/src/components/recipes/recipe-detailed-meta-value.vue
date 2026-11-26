@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import HeadingText from '../text/heading-text.vue'
+import RecipeStepNumber from './recipe-step-number.vue'
 
 defineProps<{
   meta: string | number
@@ -10,11 +11,7 @@ defineProps<{
 <template>
   <li class="flex flex-row w-full h-auto min-h-16 justify-start items-start gap-x-3">
     <!--meta data area-->
-    <div class="flex flex-col size-10 justify-center items-center bg-divider rounded-full">
-      <span class="justify-center text-center items-center text-(--colour-accents)">
-        {{ meta }}
-      </span>
-    </div>
+    <RecipeStepNumber :value="meta" />
     <!--Body area-->
     <div class="flex flex-col w-full h-auto gap-y-2">
       <HeadingText
