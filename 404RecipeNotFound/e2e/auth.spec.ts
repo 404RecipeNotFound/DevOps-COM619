@@ -8,40 +8,43 @@ test.describe('auth form', () => {
 
   test('starts on sign in', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
-    await expect(page.getByPlaceholder('Your name')).toHaveCount(0)
+    await expect(page.getByPlaceholder('Choose a username')).toHaveCount(0)
   })
 
   test('can switch to sign up and back', async ({ page }) => {
     await page.getByRole('button', { name: 'Sign up' }).first().click()
     await expect(page.getByRole('heading', { name: 'Join the table' })).toBeVisible()
-    await expect(page.getByPlaceholder('Your name')).toBeVisible()
+    await expect(page.getByPlaceholder('Choose a username')).toBeVisible()
     await expect(page.getByPlaceholder('Re-enter your password')).toBeVisible()
 
     await page.getByRole('button', { name: 'Sign in' }).first().click()
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
   })
 
-  test('rejects an invalid email', async ({ page }) => {
+  test('rejects an invalid email on signup', async ({ page }) => {
+    await page.getByRole('button', { name: 'Sign up' }).first().click()
+    await page.getByPlaceholder('Choose a username').fill('test-user')
     await page.getByPlaceholder('you@example.com').fill('not-an-email')
-    await page.getByPlaceholder('Enter your password').fill('password1')
-    await page.locator('form').getByRole('button', { name: 'Sign in' }).click()
+    await page.getByPlaceholder('Create a password').fill('ValidPass123')
+    await page.getByPlaceholder('Re-enter your password').fill('ValidPass123')
+    await page.getByRole('button', { name: 'Create account' }).click()
     await expect(page.getByRole('alert')).toHaveText('Please enter a valid email address.')
   })
 
   test('sign up rejects a weak password', async ({ page }) => {
     await page.getByRole('button', { name: 'Sign up' }).first().click()
-    await page.getByPlaceholder('Your name').fill('Test User')
+    await page.getByPlaceholder('Choose a username').fill('test-user')
     await page.getByPlaceholder('you@example.com').fill('test@example.com')
     await page.getByPlaceholder('Create a password').fill('short')
     await page.getByRole('button', { name: 'Create account' }).click()
     await expect(page.getByRole('alert')).toHaveText(
-      'Password must be at least 8 characters, with a letter and a number.',
+      'Password must be 8–25 characters and include uppercase, lowercase, and a number.',
     )
   })
 
   test('sign up rejects mismatched passwords', async ({ page }) => {
     await page.getByRole('button', { name: 'Sign up' }).first().click()
-    await page.getByPlaceholder('Your name').fill('Test User')
+    await page.getByPlaceholder('Choose a username').fill('test-user')
     await page.getByPlaceholder('you@example.com').fill('test@example.com')
     await page.getByPlaceholder('Create a password').fill('password1')
     await page.getByPlaceholder('Re-enter your password').fill('password2')

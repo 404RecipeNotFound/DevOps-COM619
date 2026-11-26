@@ -11,30 +11,30 @@ describe('useSignIn composable', () => {
     await router.push('/')
   })
 
-  it('validates email format and password presence', async () => {
-    const { email, password, error, submit } = useSignIn()
+  it('validates username and password presence', async () => {
+    const { username, password, error, submit } = useSignIn()
 
-    email.value = 'invalid-email'
+    username.value = ''
     password.value = 'secret'
     await submit()
-    expect(error.value).toBe('Please enter a valid email address.')
+    expect(error.value).toBe('Please enter your username.')
 
-    email.value = 'user@example.com'
+    username.value = 'chef'
     password.value = ''
     await submit()
     expect(error.value).toBe('Please enter your password.')
   })
 
   it('successfully logs in and redirects to home', async () => {
-    const { email, password, error, submit } = useSignIn()
+    const { username, password, error, submit } = useSignIn()
 
-    email.value = 'user@example.com'
+    username.value = 'chef'
     password.value = 'password123'
     await submit()
 
     expect(error.value).toBe('')
     expect(isLoggedIn.value).toBe(true)
-    expect(currentUser.value?.email).toBe('user@example.com')
+    expect(currentUser.value?.username).toBe('chef')
     expect(router.currentRoute.value.name).toBe('guest.home')
   })
 })

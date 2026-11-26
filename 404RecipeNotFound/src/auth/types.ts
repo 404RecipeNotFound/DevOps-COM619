@@ -1,5 +1,6 @@
 export interface AuthUser {
   id: string
+  username?: string
   email: string
   name?: string
   avatarUrl?: string
@@ -8,15 +9,14 @@ export interface AuthUser {
 }
 
 export interface AuthResponse {
-  token: string
   user: AuthUser
 }
 
 export interface AuthCredentials {
-  email: string
+  username: string
   password: string
 }
 
 export interface RegisterDetails extends AuthCredentials {
-  name: string
+  email: string
 }

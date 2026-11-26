@@ -11,15 +11,15 @@ describe('useSignUp composable', () => {
     await router.push('/')
   })
 
-  it('validates name, email, password strength and matching passwords', async () => {
-    const { name, email, password, confirmPassword, error, submit } = useSignUp()
+  it('validates username, email, password strength and matching passwords', async () => {
+    const { username, email, password, confirmPassword, error, submit } = useSignUp()
 
-    // 1. Missing name
+    // 1. Missing username
     await submit()
-    expect(error.value).toBe('Please enter your name.')
+    expect(error.value).toBe('Please choose a username.')
 
     // 2. Invalid email
-    name.value = 'Chef Gordon'
+    username.value = 'chef-gordon'
     email.value = 'bad-email'
     await submit()
     expect(error.value).toBe('Please enter a valid email address.')
@@ -33,7 +33,9 @@ describe('useSignUp composable', () => {
     password.value = 'short'
     confirmPassword.value = 'short'
     await submit()
-    expect(error.value).toBe('Password must be at least 8 characters, with a letter and a number.')
+    expect(error.value).toBe(
+      'Password must be 8–25 characters and include uppercase, lowercase, and a number.',
+    )
 
     // 5. Mismatched passwords
     password.value = 'validPass123'
@@ -43,9 +45,9 @@ describe('useSignUp composable', () => {
   })
 
   it('registers and automatically logs the user in', async () => {
-    const { name, email, password, confirmPassword, error, submit } = useSignUp()
+    const { username, email, password, confirmPassword, error, submit } = useSignUp()
 
-    name.value = 'Chef Gordon'
+    username.value = 'chef-gordon'
     email.value = 'gordon@example.com'
     password.value = 'ValidPass123'
     confirmPassword.value = 'ValidPass123'
@@ -54,7 +56,7 @@ describe('useSignUp composable', () => {
 
     expect(error.value).toBe('')
     expect(isLoggedIn.value).toBe(true)
-    expect(currentUser.value?.name).toBe('Chef Gordon')
+    expect(currentUser.value?.username).toBe('chef-gordon')
     expect(currentUser.value?.email).toBe('gordon@example.com')
     expect(router.currentRoute.value.name).toBe('guest.home')
   })

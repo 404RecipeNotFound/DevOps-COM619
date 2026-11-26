@@ -1,12 +1,10 @@
 import type { AuthCredentials, AuthResponse } from './types'
-import { postAuth, mockAuth } from './api'
+import { getCurrentUser, mockAuth, postAuth, USE_MOCK_AUTH } from './api'
 import { setSession } from './session'
 
-const API_URL = import.meta.env.VITE_API_URL as string | undefined
-
 export const validateLogin = (credentials: AuthCredentials): string => {
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(credentials.email)) {
-    return 'Please enter a valid email address.'
+  if (!credentials.username.trim()) {
+    return 'Please enter your username.'
   }
   if (!credentials.password) {
     return 'Please enter your password.'
@@ -15,10 +13,21 @@ export const validateLogin = (credentials: AuthCredentials): string => {
 }
 
 export const executeLogin = async (credentials: AuthCredentials): Promise<AuthResponse> => {
-  const response = API_URL
-    ? await postAuth('/api/auth/login', credentials)
-    : await mockAuth(credentials)
+  if (USE_MOCK_AUTH) {
+    const response = await mockAuth(credentials)
+    setSession(response.user)
+    return response
+  }
 
-  setSession(response.token, response.user)
-  return response
+  await postAuth('/recipe/login', {
+    username: credentials.username.trim(),
+    password: credentials.password,
+  })
+  const user = await getCurrentUser()
+  if (!user) {
+    throw new Error('Sign-in succeeded, but the server did not recognize the session.')
+  }
+
+  setSession(user)
+  return { user }
 }

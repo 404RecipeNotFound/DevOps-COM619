@@ -111,5 +111,8 @@ export default defineConfig({
     command: process.env.CI ? 'npm run preview' : 'npm run dev',
     port: process.env.CI ? 4173 : 5173,
     reuseExistingServer: !process.env.CI,
+    env: {
+      VITE_USE_MOCK_AUTH: 'true',
+    },
   },
 })

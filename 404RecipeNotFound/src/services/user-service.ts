@@ -1,10 +1,10 @@
-//TODO: the backend isn't built yet. Like auth-service.ts, setting VITE_API_URL in a .env.local file switches these
-//functions over to the real endpoints, and leaving it unset uses the mock below.
-//Expected API (requires the auth token as a Bearer header):
+//The backend profile endpoint is not available yet. Setting VITE_API_URL enables the
+//expected endpoint; authenticated requests use the HttpOnly cookie and CSRF header.
 //  PATCH {VITE_API_URL}/api/users/me   body: multipart/form-data { name?, avatar? (image file) }  ->  { name, avatarUrl }
 //If the backend team picks different routes or field names, this file is the only place that needs to change.
 
 import type { AuthUser } from '@/services/auth-service'
+import { getCsrfToken } from '@/auth/api'
 
 export interface ProfileChanges {
   name?: string
@@ -15,19 +15,19 @@ export type ProfileDetails = Pick<AuthUser, 'name' | 'avatarUrl'>
 
 const API_URL = import.meta.env.VITE_API_URL as string | undefined
 
-const patchProfile = async (token: string, changes: ProfileChanges): Promise<ProfileDetails> => {
+const patchProfile = async (changes: ProfileChanges): Promise<ProfileDetails> => {
   const body = new FormData()
   if (changes.name !== undefined) body.append('name', changes.name)
   if (changes.avatar) body.append('avatar', changes.avatar)
 
-  //no Content-Type header here, the browser sets it (with the multipart boundary) for FormData
+  const csrfToken = await getCsrfToken()
   const response = await fetch(API_URL + '/api/users/me', {
     method: 'PATCH',
-    headers: { Authorization: `Bearer ${token}` },
+    credentials: 'same-origin',
+    headers: { 'X-XSRF-TOKEN': csrfToken },
     body,
   })
 
-  //try to pull an error message out of the response, otherwise fall back to a generic one
   if (!response.ok) {
     const data = await response.json().catch(() => null)
     throw new Error(data?.message ?? 'Something went wrong, please try again.')
@@ -54,5 +54,5 @@ const mockUpdateProfile = async (changes: ProfileChanges): Promise<ProfileDetail
   }
 }
 
-export const updateProfile = (token: string, changes: ProfileChanges) =>
-  API_URL ? patchProfile(token, changes) : mockUpdateProfile(changes)
+export const updateProfile = (changes: ProfileChanges) =>
+  API_URL ? patchProfile(changes) : mockUpdateProfile(changes)

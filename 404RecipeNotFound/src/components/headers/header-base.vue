@@ -14,6 +14,7 @@ const route = useRoute()
 const isMenuOpen = ref(false)
 const isDropdownOpen = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
+const logoutError = ref('')
 
 const toggleMenu = () => {
   isMenuOpen.value = !isMenuOpen.value
@@ -41,9 +42,15 @@ defineProps({
 })
 
 const homeRoute = 'guest.home'
-const handleLogout = () => {
+const handleLogout = async () => {
   isDropdownOpen.value = false
-  executeLogout(router, route)
+  logoutError.value = ''
+  try {
+    await executeLogout(router, route)
+  } catch (error) {
+    logoutError.value =
+      error instanceof Error ? error.message : 'Could not sign out. Please try again.'
+  }
 }
 </script>
 
@@ -66,7 +73,7 @@ const handleLogout = () => {
               class="cursor-pointer focus:outline-hidden"
             >
               <UserProfileBadge
-                :name="currentUser?.name || currentUser?.email || 'User'"
+                :name="currentUser?.name || currentUser?.username || currentUser?.email || 'User'"
                 :avatar-url="currentUser?.avatarUrl"
               />
             </button>
@@ -91,6 +98,14 @@ const handleLogout = () => {
               </button>
             </div>
           </div>
+
+          <p
+            v-if="logoutError"
+            role="alert"
+            class="fixed bottom-4 right-4 z-[60] rounded-lg bg-red-100 px-4 py-3 text-sm text-red-900 shadow-lg"
+          >
+            {{ logoutError }}
+          </p>
         </template>
         <template v-else>
           <NavButton label="Sign in" route-name="guest.auth" />
@@ -119,7 +134,7 @@ const handleLogout = () => {
     <!-- Hamburger Avatar Badge (Picture on top, name/email underneath) -->
     <template v-if="isLoggedIn">
       <HamburgerAvatarBadge
-        :name="currentUser?.name || currentUser?.email || 'User'"
+        :name="currentUser?.name || currentUser?.username || currentUser?.email || 'User'"
         :email="currentUser?.email"
         :avatar-url="currentUser?.avatarUrl"
       />

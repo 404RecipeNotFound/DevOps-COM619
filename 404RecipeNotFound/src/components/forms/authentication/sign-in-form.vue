@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import headingText from '@/components/text/heading-text.vue'
-import emailInput from '@/components/forms/inputs/email-input.vue'
+import labelledInput from '@/components/forms/inputs/labelled-input.vue'
 import labelledPasswordInput from '@/components/forms/inputs/labelled-password-input.vue'
 import formSubmitButton from '@/components/forms/buttons/form-submit-button.vue'
 import formError from '@/components/forms/alerts/form-error.vue'
@@ -11,7 +11,7 @@ defineEmits<{
   (e: 'switch-to-sign-up'): void
 }>()
 
-const { email, password, error, loading, submit } = useSignIn()
+const { username, password, error, loading, submit } = useSignIn()
 </script>
 
 <template>
@@ -25,7 +25,12 @@ const { email, password, error, loading, submit } = useSignIn()
     </p>
 
     <form class="flex flex-col gap-y-4" novalidate @submit.prevent="submit">
-      <emailInput v-model="email" />
+      <labelledInput
+        v-model="username"
+        label="Username"
+        placeholder="Enter your username"
+        autocomplete="username"
+      />
 
       <labelledPasswordInput
         v-model="password"

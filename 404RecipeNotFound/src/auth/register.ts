@@ -1,24 +1,25 @@
 import type { RegisterDetails, AuthResponse } from './types'
-import { postAuth, mockAuth } from './api'
+import { mockAuth, postAuth, USE_MOCK_AUTH } from './api'
+import { executeLogin } from './login'
 import { setSession } from './session'
-
-const API_URL = import.meta.env.VITE_API_URL as string | undefined
 
 export const validateRegister = (
   details: RegisterDetails,
   confirmPassword?: string,
 ): string => {
-  if (!details.name.trim()) return 'Please enter your name.'
+  if (!details.username.trim()) return 'Please choose a username.'
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email)) {
     return 'Please enter a valid email address.'
   }
   if (!details.password) return 'Please enter your password.'
   if (
     details.password.length < 8 ||
-    !/[a-z]/i.test(details.password) ||
+    details.password.length > 25 ||
+    !/[A-Z]/.test(details.password) ||
+    !/[a-z]/.test(details.password) ||
     !/\d/.test(details.password)
   ) {
-    return 'Password must be at least 8 characters, with a letter and a number.'
+    return 'Password must be 8–25 characters and include uppercase, lowercase, and a number.'
   }
   if (confirmPassword !== undefined && details.password !== confirmPassword) {
     return 'Passwords do not match.'
@@ -27,10 +28,21 @@ export const validateRegister = (
 }
 
 export const executeRegister = async (details: RegisterDetails): Promise<AuthResponse> => {
-  const response = API_URL
-    ? await postAuth('/api/auth/register', details)
-    : await mockAuth(details)
+  if (USE_MOCK_AUTH) {
+    const response = await mockAuth(details)
+    setSession(response.user)
+    return response
+  }
 
-  setSession(response.token, response.user)
+  await postAuth('/recipe/signup', {
+    username: details.username.trim(),
+    emailAddress: details.email,
+    password: details.password,
+  })
+  const response = await executeLogin({
+    username: details.username.trim(),
+    password: details.password,
+  })
+  setSession(response.user)
   return response
 }

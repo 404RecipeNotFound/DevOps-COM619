@@ -1,36 +1,48 @@
 import { ref, computed } from 'vue'
 import type { AuthUser } from './types'
+import { getCurrentUser, USE_MOCK_AUTH } from './api'
 
-export const TOKEN_KEY = 'auth.token'
-export const USER_KEY = 'auth.user'
+const user = ref<AuthUser | null>(null)
+const sessionReady = ref(false)
+let restoreRequest: Promise<void> | null = null
 
-const token = ref<string | null>(localStorage.getItem(TOKEN_KEY))
-const storedUser = localStorage.getItem(USER_KEY)
-const user = ref<AuthUser | null>(storedUser ? JSON.parse(storedUser) : null)
-
-export const isLoggedIn = computed(() => !!token.value)
-export const currentUser = computed(() => user.value)
-export const currentToken = computed(() => token.value)
-
-export const initSession = (): void => {
-  token.value = localStorage.getItem(TOKEN_KEY)
-  const raw = localStorage.getItem(USER_KEY)
-  user.value = raw ? JSON.parse(raw) : null
+if (typeof localStorage !== 'undefined') {
+  localStorage.removeItem('auth.token')
+  localStorage.removeItem('auth.user')
 }
 
-export const setSession = (newToken: string, newUser: AuthUser): void => {
-  token.value = newToken
+export const isLoggedIn = computed(() => !!user.value)
+export const currentUser = computed(() => user.value)
+
+export const initSession = (): void => {
+  localStorage.removeItem('auth.token')
+  localStorage.removeItem('auth.user')
+}
+
+export const setSession = (newUser: AuthUser | null): void => {
   user.value = newUser
-  localStorage.setItem(TOKEN_KEY, newToken)
-  localStorage.setItem(USER_KEY, JSON.stringify(newUser))
+  sessionReady.value = true
 }
 
 export const clearSession = (): void => {
-  token.value = null
-  user.value = null
-  localStorage.removeItem(TOKEN_KEY)
-  localStorage.removeItem(USER_KEY)
+  setSession(null)
 }
 
-export const getStoredToken = (): string | null => token.value
 export const getStoredUser = (): AuthUser | null => user.value
+
+export const restoreSession = async (): Promise<void> => {
+  if (sessionReady.value) return
+  if (USE_MOCK_AUTH) {
+    sessionReady.value = true
+    return
+  }
+
+  if (!restoreRequest) {
+    restoreRequest = getCurrentUser()
+      .then(setSession)
+      .finally(() => {
+        restoreRequest = null
+      })
+  }
+  await restoreRequest
+}

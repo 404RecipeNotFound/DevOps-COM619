@@ -14,27 +14,27 @@ export const useAuthForm = () => {
 
   const switchMode = (newMode: AuthMode) => {
     mode.value = newMode
-    signIn.email.value = ''
+    signIn.username.value = ''
     signIn.password.value = ''
     signIn.error.value = ''
-    signUp.name.value = ''
+    signUp.username.value = ''
     signUp.email.value = ''
     signUp.password.value = ''
     signUp.confirmPassword.value = ''
     signUp.error.value = ''
   }
 
-  const name = computed({
-    get: () => signUp.name.value,
+  const username = computed({
+    get: () => (isSignUp.value ? signUp.username.value : signIn.username.value),
     set: (val) => {
-      signUp.name.value = val
+      signIn.username.value = val
+      signUp.username.value = val
     },
   })
 
   const email = computed({
-    get: () => (isSignUp.value ? signUp.email.value : signIn.email.value),
+    get: () => signUp.email.value,
     set: (val) => {
-      signIn.email.value = val
       signUp.email.value = val
     },
   })
@@ -74,7 +74,7 @@ export const useAuthForm = () => {
 
   return {
     mode,
-    name,
+    username,
     email,
     password,
     confirmPassword,

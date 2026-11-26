@@ -4,13 +4,14 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createWebHistory } from 'vue-router'
 import MainHeader from '@/components/headers/main-header.vue'
 import { setSession, clearSession, isLoggedIn } from '@/auth'
-import i18n from '@/lang/i18n'
+import i18n from '@/lang/I18n'
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', name: 'guest.home', component: { template: '<div>Home</div>' } },
     { path: '/auth', name: 'guest.auth', component: { template: '<div>Auth</div>' } },
+    { path: '/profile', name: 'user.profile', component: { template: '<div>Profile</div>' } },
     {
       path: '/protected',
       name: 'auth.recipe.view',
@@ -38,8 +39,8 @@ describe('MainHeader component', () => {
     expect(wrapper.text()).not.toContain('Sign out')
   })
 
-  it('renders user details and "Sign out" button when user is logged in', async () => {
-    setSession('mock-token', { id: 'user-1', name: 'Chef John', email: 'john@example.com' })
+  it('shows user details and a sign-out option when the profile menu is opened', async () => {
+    setSession({ id: 'user-1', name: 'Chef John', email: 'john@example.com' })
 
     const wrapper = mount(MainHeader, {
       global: {
@@ -47,13 +48,15 @@ describe('MainHeader component', () => {
       },
     })
 
+    await wrapper.find('button').trigger('click')
+
     expect(wrapper.text()).toContain('Chef John')
     expect(wrapper.text()).toContain('Sign out')
     expect(wrapper.text()).not.toContain('Sign in')
   })
 
   it('logs out and redirects when "Sign out" is clicked from a protected route', async () => {
-    setSession('mock-token', { id: 'user-1', name: 'Chef John', email: 'john@example.com' })
+    setSession({ id: 'user-1', name: 'Chef John', email: 'john@example.com' })
 
     await router.push('/protected')
 
@@ -63,6 +66,7 @@ describe('MainHeader component', () => {
       },
     })
 
+    await wrapper.find('button').trigger('click')
     const signOutBtn = wrapper.findAll('button').find((btn) => btn.text() === 'Sign out')
     expect(signOutBtn).toBeDefined()
 

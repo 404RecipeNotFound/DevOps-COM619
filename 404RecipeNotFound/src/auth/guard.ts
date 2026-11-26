@@ -1,9 +1,15 @@
 import type { RouteLocationNormalized, RouteLocationRaw } from 'vue-router'
-import { isLoggedIn } from './session'
+import { isLoggedIn, restoreSession } from './session'
 
-export const authGuard = (
+export const authGuard = async (
   to: RouteLocationNormalized,
-): RouteLocationRaw | boolean => {
+): Promise<RouteLocationRaw | boolean> => {
+  try {
+    await restoreSession()
+  } catch (error) {
+    console.error('Could not restore the browser authentication session.', error)
+  }
+
   const requiresAuth =
     to.matched.some((record) => record.meta?.requiresAuth) ||
     to.name?.toString().startsWith('auth.')
