@@ -26,6 +26,8 @@ const recipeFor = (ownerId: string): Recipe => ({
   ingredients: [{ id: 'i1', quantity: '1 slice', name: 'Bread' }],
   instructions: [{ id: 's1', title: 'Toast it', body: 'Put the bread in the toaster.' }],
   gallery: [],
+  isDraft: false,
+  isPublic: true,
 })
 
 describe('useEditableList', () => {

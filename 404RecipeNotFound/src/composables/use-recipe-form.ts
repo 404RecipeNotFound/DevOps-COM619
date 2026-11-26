@@ -1,7 +1,9 @@
 import { ref, computed, watch, type Ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import {
+  createRecipe,
   updateRecipe,
+  isUnsaved,
   type Recipe,
   type RecipeChanges,
   type RecipeIngredient,
@@ -26,6 +28,7 @@ export interface RecipeDraft {
   ingredients: RecipeIngredient[]
   instructions: RecipeInstruction[]
   gallery: NewRecipeImage[]
+  isPublic: boolean
 }
 
 export const newIngredient = (): RecipeIngredient => ({
@@ -68,6 +71,7 @@ const toDraft = (recipe: Recipe | null): RecipeDraft => ({
   ingredients: recipe?.ingredients.map((item) => ({ ...item })) ?? [],
   instructions: recipe?.instructions.map((item) => ({ ...item })) ?? [],
   gallery: recipe?.gallery.map((item) => ({ ...item })) ?? [],
+  isPublic: recipe?.isPublic ?? true,
 })
 
 const isWholeNumber = (value: string) => /^\d+$/.test(value.trim())
@@ -92,8 +96,11 @@ export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
     () => (Number(draft.value.prepMinutes) || 0) + (Number(draft.value.cookMinutes) || 0),
   )
 
-  const toChanges = (current: Recipe): RecipeChanges => ({
+  //publishing takes a recipe out of draft for good, saving leaves it however it was
+  const toChanges = (current: Recipe, publish: boolean): RecipeChanges => ({
     ...current,
+    isDraft: publish ? false : current.isDraft,
+    isPublic: draft.value.isPublic,
     title: draft.value.title.trim(),
     description: draft.value.description.trim(),
     yield: draft.value.yield.trim(),
@@ -119,7 +126,8 @@ export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
   )
 
   //returns an error message for the first problem found, otherwise an empty string
-  const validate = () => {
+  //a draft can be saved half finished, but a recipe needs ingredients and steps before anyone else sees it
+  const validate = (publishing: boolean) => {
     const { title, prepMinutes, cookMinutes, ingredients, instructions, gallery } = draft.value
     if (!title.trim()) return 'Please give your recipe a title.'
     if (title.trim().length > TITLE_MAX_LENGTH)
@@ -134,13 +142,19 @@ export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
     if (blankInstruction !== -1) return `Step ${blankInstruction + 1} needs some instructions.`
 
     if (gallery.some((image) => !image.url)) return 'One of your gallery images is missing.'
+
+    if (publishing && !ingredients.length) return 'Add at least one ingredient before publishing.'
+    if (publishing && !instructions.length) return 'Add at least one step before publishing.'
     return ''
   }
 
   //returns true once the recipe has been saved, so the view knows it can leave edit mode
-  const submit = async () => {
+  //publish: true also takes the recipe out of draft
+  const submit = async ({ publish = false }: { publish?: boolean } = {}) => {
     success.value = ''
-    error.value = validate()
+    //a published recipe has to stay complete, so every later save is checked like a publish
+    const publishing = publish || recipe.value?.isDraft === false
+    error.value = validate(publishing)
     if (error.value) return false
 
     const token = auth.token
@@ -152,10 +166,17 @@ export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
 
     loading.value = true
     try {
-      recipe.value = await updateRecipe(token, user.id, toChanges(recipe.value))
+      const wasDraft = recipe.value.isDraft
+      const changes = toChanges(recipe.value, publish)
+      //a new recipe isn't stored anywhere until this first save
+      recipe.value = isUnsaved(recipe.value)
+        ? await createRecipe(token, user.id, changes)
+        : await updateRecipe(token, user.id, changes)
       //reset straight away rather than waiting for the watcher, so hasChanges is false before the view navigates
       reset()
-      success.value = 'Your recipe has been saved.'
+      if (wasDraft && !recipe.value.isDraft) success.value = 'Your recipe has been published.'
+      else if (recipe.value.isDraft) success.value = 'Your draft has been saved.'
+      else success.value = 'Your recipe has been saved.'
       return true
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Something went wrong, please try again.'

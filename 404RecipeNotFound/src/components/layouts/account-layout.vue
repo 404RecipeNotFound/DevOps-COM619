@@ -13,7 +13,7 @@ const linkClass =
   'flex flex-row items-center gap-x-3 rounded-lg border border-transparent px-3 py-2.5 font-body text-xs text-(--colour-text)'
 //custom-header also sets the border colour, so the active link gets the outline from the design
 const activeClass = 'custom-header shadow-xs'
-//TODO: swap these for RouterLinks once the my recipes and settings pages exist
+//TODO: swap this for a RouterLink once the settings page exists
 const comingSoonClass = 'opacity-60 cursor-not-allowed'
 </script>
 
@@ -37,10 +37,14 @@ const comingSoonClass = 'opacity-60 cursor-not-allowed'
             <i-lucide-user class="size-4" />
             My profile
           </RouterLink>
-          <span :class="[linkClass, comingSoonClass]" aria-disabled="true" title="Coming soon">
+          <RouterLink
+            :to="{ name: 'user.recipes' }"
+            :class="linkClass"
+            :exact-active-class="activeClass"
+          >
             <i-lucide-book-open class="size-4" />
             My recipes
-          </span>
+          </RouterLink>
           <span :class="[linkClass, comingSoonClass]" aria-disabled="true" title="Coming soon">
             <i-lucide-settings class="size-4" />
             Settings

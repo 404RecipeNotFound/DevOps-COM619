@@ -6,6 +6,7 @@ import hero from '@/components/heros/recipe-hero.vue'
 import textContainer from '@/components/containers/custom-description-container.vue'
 import recipeMetaValue from '@/components/recipes/recipe-meta-value.vue'
 import NavButton from '@/components/buttons/nav-button.vue'
+import ActionButton from '@/components/buttons/action-button.vue'
 import horizontalBorderDivider from '@/components/dividers/horizontal-border-divider.vue'
 import recipeDetailedMetaValue from '@/components/recipes/recipe-detailed-meta-value.vue'
 import recipeMetaValueContainer from '@/components/recipes/recipe-section-details-container.vue'
@@ -13,6 +14,8 @@ import recipeGallery from '@/components/recipes/recipe-gallery.vue'
 import recipeIngredientsEditor from '@/components/recipes/edit/recipe-ingredients-editor.vue'
 import recipeInstructionsEditor from '@/components/recipes/edit/recipe-instructions-editor.vue'
 import recipeGalleryEditor from '@/components/recipes/edit/recipe-gallery-editor.vue'
+import recipeVisibilityToggle from '@/components/recipes/edit/recipe-visibility-toggle.vue'
+import recipeStatusBadges from '@/components/recipes/recipe-status-badges.vue'
 import labelledInput from '@/components/forms/inputs/labelled-input.vue'
 import labelledTextarea from '@/components/forms/inputs/labelled-textarea.vue'
 import formError from '@/components/forms/alerts/form-error.vue'
@@ -61,15 +64,21 @@ const {
 //only the owner ever sees the form, everyone else gets the read only page
 const isEditing = computed(() => props.editing && isOwner.value)
 
+//built from the recipe rather than the URL, as a new recipe only gets its id (and so a page) when it's first saved
 const viewRoute = computed(() => ({
   name: 'auth.recipe.view',
-  params: route.params,
+  params: recipe.value?.id
+    ? { userUUID: recipe.value.ownerId, recipeUUID: recipe.value.id }
+    : route.params,
   query: { section: currentSection.value },
 }))
 
 const heroText = computed(
-  () => (isEditing.value ? draft.value.title : recipe.value?.title) || 'Recipe',
+  () =>
+    (isEditing.value ? draft.value.title : recipe.value?.title) ||
+    (recipe.value?.isDraft ? 'New recipe' : 'Recipe'),
 )
+
 const minutes = (value: number) => `${value} mins`
 
 //anyone who isn't the owner and lands on the edit URL is sent back once we know who owns the recipe
@@ -89,11 +98,28 @@ watch(
   },
 )
 
-const save = async () => {
-  if (await submit()) router.push(viewRoute.value)
+//publish also takes the recipe out of draft, the plain form submit just saves
+const save = async (publish = false) => {
+  const isNew = !recipe.value?.id
+  if (!(await submit({ publish }))) return
+  //a new recipe swaps the blank editor for its page, so the back button doesn't reopen an empty form
+  if (isNew) router.replace(viewRoute.value)
+  else router.push(viewRoute.value)
 }
 
-//ask before throwing away unsaved changes, whether that's cancel, a link or the back button
+//cancel goes back to whichever page opened the editor - My recipes, the recipe page, etc.
+//the section tabs replace their history entry while editing, so one step back always leaves the editor.
+//if there's nothing to go back to (the edit link was opened directly) fall back to somewhere sensible
+const cancel = () => {
+  if (router.options.history.state.back) {
+    router.back()
+    return
+  }
+  router.push(recipe.value?.isDraft ? { name: 'user.recipes' } : viewRoute.value)
+}
+
+//ask before throwing away unsaved changes, whether that's cancel, a link or the back button.
+//a new recipe that was never saved just disappears, as it was only ever held in this page
 onBeforeRouteLeave(() => {
   if (
     hasChanges.value &&
@@ -126,7 +152,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         v-else-if="recipe"
         class="flex flex-col w-full h-full overflow-scroll px-64 p-3 gap-y-3"
         :novalidate="isEditing || undefined"
-        @submit.prevent="save"
+        @submit.prevent="save()"
       >
         <p
           v-if="success && !isEditing"
@@ -135,6 +161,20 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         >
           {{ success }}
         </p>
+        <!--only the owner can ever load a draft or private recipe, but say so in case they share the link-->
+        <div v-if="isOwner && !isEditing" class="flex flex-row flex-wrap items-center gap-2">
+          <recipeStatusBadges :is-draft="recipe.isDraft" :is-public="recipe.isPublic" />
+          <span
+            v-if="recipe.isDraft || !recipe.isPublic"
+            class="font-body text-xs text-(--colour-text-muted)"
+          >
+            {{
+              recipe.isDraft
+                ? 'Only you can see this draft until you publish it.'
+                : 'Only you can see this recipe.'
+            }}
+          </span>
+        </div>
         <!--Recipe description-->
         <section v-if="isEditing" class="flex flex-col gap-y-3">
           <labelled-input v-model="draft.title" label="Title" placeholder="e.g. Banana bread" />
@@ -176,9 +216,18 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         <horizontalBorderDivider />
         <section class="flex flex-col w-full h-grow items-center justify-between">
           <nav class="flex flex-row w-full h-16 items-end justify-start gap-x-3">
-            <NavButton label="Instructions" :query="{ section: 'instructions' }" />
-            <NavButton label="Ingredients" :query="{ section: 'ingrediants' }" />
-            <NavButton label="Gallery" :query="{ section: 'gallery' }" />
+            <!--while editing, switching section mustn't add history, so cancel's "go back" leaves the editor-->
+            <NavButton
+              label="Instructions"
+              :query="{ section: 'instructions' }"
+              :replace="isEditing"
+            />
+            <NavButton
+              label="Ingredients"
+              :query="{ section: 'ingrediants' }"
+              :replace="isEditing"
+            />
+            <NavButton label="Gallery" :query="{ section: 'gallery' }" :replace="isEditing" />
             <NavButton
               v-if="isOwner && !editing"
               class="ml-auto"
@@ -262,13 +311,32 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
           class="flex flex-col gap-3 pt-5 border-t border-(--colour-header-border)"
         >
           <form-error :error="error" />
-          <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end md:items-center">
-            <NavButton
-              label="Cancel"
-              route-name="auth.recipe.view"
-              :query="{ section: currentSection }"
-            />
-            <form-submit-button label="Save changes" loading-label="Saving..." :loading="saving" />
+          <div class="flex flex-col gap-3 md:flex-row md:items-center">
+            <recipeVisibilityToggle v-model="draft.isPublic" class="md:mr-auto" />
+            <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end md:items-center">
+              <ActionButton label="Cancel" @click="cancel" />
+              <template v-if="recipe.isDraft">
+                <form-submit-button
+                  label="Save draft"
+                  loading-label="Saving..."
+                  :loading="saving"
+                />
+                <button
+                  type="button"
+                  :disabled="saving"
+                  class="mt-2 py-2.5 px-3 rounded-lg bg-(--colour-accents) text-(--accent-text-colour) font-body text-xs hover:cursor-pointer disabled:opacity-60"
+                  @click="save(true)"
+                >
+                  {{ saving ? 'Saving...' : 'Publish' }}
+                </button>
+              </template>
+              <form-submit-button
+                v-else
+                label="Save changes"
+                loading-label="Saving..."
+                :loading="saving"
+              />
+            </div>
           </div>
         </footer>
       </component>
