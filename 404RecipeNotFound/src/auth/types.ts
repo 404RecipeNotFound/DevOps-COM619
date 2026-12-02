@@ -1,6 +1,7 @@
 export interface AuthUser {
   id: string
   username?: string
+  profileId?: number | null
   email: string
   name?: string
   avatarUrl?: string
