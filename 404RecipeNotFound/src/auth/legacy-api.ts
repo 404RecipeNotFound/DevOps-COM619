@@ -1,3 +1,6 @@
+//TODO: remove once the sign in and sign up forms are linked to the real API in ./api.ts.
+//The /api/auth/* routes below never existed on the Spring backend (it uses /recipe/login and /recipe/signup with an
+//HttpOnly cookie, see docs/BACKEND_API.md), so in practice only mockAuth runs. Kept so the current UI still works.
 import type { AuthCredentials, AuthResponse, RegisterDetails } from './types'
 
 const API_URL = import.meta.env.VITE_API_URL as string | undefined

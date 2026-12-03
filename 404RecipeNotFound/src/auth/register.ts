@@ -1,5 +1,5 @@
 import type { RegisterDetails, AuthResponse } from './types'
-import { postAuth, mockAuth } from './api'
+import { postAuth, mockAuth } from './legacy-api'
 import { setSession } from './session'
 
 const API_URL = import.meta.env.VITE_API_URL as string | undefined
