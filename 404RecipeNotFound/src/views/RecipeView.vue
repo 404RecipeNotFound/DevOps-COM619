@@ -15,6 +15,7 @@ import recipeInstructionsEditor from '@/components/recipes/edit/recipe-instructi
 import recipeGalleryEditor from '@/components/recipes/edit/recipe-gallery-editor.vue'
 import recipeVisibilityToggle from '@/components/recipes/edit/recipe-visibility-toggle.vue'
 import recipeStatusBadges from '@/components/recipes/recipe-status-badges.vue'
+import recipeSectionTabs from '@/components/recipes/recipe-section-tabs.vue'
 import labelledInput from '@/components/forms/inputs/labelled-input.vue'
 import labelledTextarea from '@/components/forms/inputs/labelled-textarea.vue'
 import formError from '@/components/forms/alerts/form-error.vue'
@@ -84,8 +85,16 @@ const minutes = (value: number) => `${value} mins`
 //side padding for everything on the page (and the save bar), narrower on smaller screens
 const pagePadding = 'px-4 md:px-12 lg:px-64'
 
-//on mobile the section tabs share one row equally, on desktop they're the usual header style links
-const tabButton = 'max-md:flex-1 max-md:px-1 max-md:text-sm max-md:leading-6 max-md:text-center'
+//shown on the section tabs, counting the draft while editing so they follow along as things are added
+const sectionCounts = computed(() => {
+  const source = isEditing.value ? draft.value : recipe.value
+  if (!source) return {}
+  return {
+    instructions: source.instructions.length,
+    ingrediants: source.ingredients.length,
+    gallery: source.gallery.length,
+  }
+})
 
 //save bar buttons, matching the profile form's cancel and save buttons
 const barButton =
@@ -233,31 +242,14 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         </section>
         <horizontalBorderDivider />
         <section class="flex flex-col w-full h-grow items-center justify-between">
-          <!--on mobile the tabs share a row, with edit recipe full width underneath-->
-          <nav
-            class="flex flex-col w-full gap-2 py-3 md:flex-row md:h-16 md:items-end md:gap-x-3 md:py-0"
-          >
+          <!--on mobile the tabs fill the row, with edit recipe full width underneath-->
+          <div class="flex flex-col w-full gap-3 py-4 md:flex-row md:items-center">
             <!--while editing, switching section mustn't add history, so cancel's "go back" leaves the editor-->
-            <div class="flex flex-row gap-2 md:gap-x-3">
-              <NavButton
-                :class="tabButton"
-                label="Instructions"
-                :query="{ section: 'instructions' }"
-                :replace="isEditing"
-              />
-              <NavButton
-                :class="tabButton"
-                label="Ingredients"
-                :query="{ section: 'ingrediants' }"
-                :replace="isEditing"
-              />
-              <NavButton
-                :class="tabButton"
-                label="Gallery"
-                :query="{ section: 'gallery' }"
-                :replace="isEditing"
-              />
-            </div>
+            <recipeSectionTabs
+              :current="currentSection"
+              :counts="sectionCounts"
+              :replace="isEditing"
+            />
             <NavButton
               v-if="isOwner && !editing"
               class="md:ml-auto max-md:text-center"
@@ -265,7 +257,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
               route-name="auth.recipe.edit"
               :query="{ section: currentSection }"
             />
-          </nav>
+          </div>
           <horizontalBorderDivider />
           <div class="flex flex-col w-full">
             <recipeMetaValueContainer
