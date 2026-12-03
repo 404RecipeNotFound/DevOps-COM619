@@ -1,9 +1,11 @@
 name: Build
 
 on:
-  push:
-  pull_request:
+  workflow_call:
 
+permissions:
+  contents: read
+  issues: write
 
 jobs:
   build:
@@ -24,3 +26,25 @@ jobs:
         timeout-minutes: 5
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
+      - name: Retrieve SonarQube Issues
+        id: retrieve_sonar
+        if: always()
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          PROJECT_KEY: ${{ secrets.PROJECT_KEY }}
+        run: bash scripts/retrieve-sonar-issues.sh
+
+      - name: Create or Reopen GitHub Issues
+        if: always() && steps.retrieve_sonar.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/create-or-reopen-issues.sh
+
+      - name: Close Resolved GitHub Issues
+        if: always() && steps.retrieve_sonar.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/close-resolved-issues.sh
