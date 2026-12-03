@@ -20,3 +20,10 @@ export interface AuthCredentials {
 export interface RegisterDetails extends AuthCredentials {
   name: string
 }
+
+//sent to /api/auth/github after GitHub redirects back with a code
+export interface GithubAuthRequest {
+  code: string
+  //the redirect_uri used to get the code, GitHub needs the same one when swapping it for a token
+  redirectUri: string
+}

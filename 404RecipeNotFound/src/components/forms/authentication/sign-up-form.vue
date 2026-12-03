@@ -6,6 +6,7 @@ import labelledPasswordInput from '@/components/forms/inputs/labelled-password-i
 import formSubmitButton from '@/components/forms/buttons/form-submit-button.vue'
 import formError from '@/components/forms/alerts/form-error.vue'
 import formSwitchPrompt from '@/components/forms/navigation/form-switch-prompt.vue'
+import githubSignInButton from '@/components/forms/buttons/github-sign-in-button.vue'
 import { useSignUp } from '@/composables/use-sign-up'
 
 defineEmits<{
@@ -54,6 +55,8 @@ const { name, email, password, confirmPassword, error, loading, submit } = useSi
 
       <formSubmitButton label="Create account" :loading="loading" />
     </form>
+
+    <githubSignInButton class="mt-4" />
 
     <formSwitchPrompt
       prompt="Already have an account?"

@@ -18,6 +18,14 @@ export const guestRoutes: RouteRecordRaw[] = [
     meta: { title: 'Sign in', guestOnly: true },
   },
   {
+    //GitHub sends people back here after they sign in, must match the OAuth app's callback URL
+    //not named auth.* because the guard treats those routes as needing a signed in user
+    path: '/auth/github/callback',
+    name: 'guest.github-callback',
+    component: () => import('../views/GithubCallbackView.vue'),
+    meta: { title: 'Signing in' },
+  },
+  {
     //anyone can read a recipe and its comments, signing in is only needed to comment
     path: '/recipes/:recipeId',
     name: 'guest.recipe',

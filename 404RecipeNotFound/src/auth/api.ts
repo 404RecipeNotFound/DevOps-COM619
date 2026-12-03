@@ -1,10 +1,15 @@
-import type { AuthCredentials, AuthResponse, RegisterDetails } from './types'
+import type {
+  AuthCredentials,
+  AuthResponse,
+  GithubAuthRequest,
+  RegisterDetails,
+} from './types'
 
 const API_URL = import.meta.env.VITE_API_URL as string | undefined
 
 export const postAuth = async (
   path: string,
-  body: AuthCredentials | RegisterDetails,
+  body: AuthCredentials | RegisterDetails | GithubAuthRequest,
 ): Promise<AuthResponse> => {
   const response = await fetch(API_URL + path, {
     method: 'POST',

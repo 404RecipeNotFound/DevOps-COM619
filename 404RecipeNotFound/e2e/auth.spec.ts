@@ -49,6 +49,20 @@ test.describe('auth form', () => {
     await expect(page.getByRole('alert')).toHaveText('Passwords do not match.')
   })
 
+  test('shows the GitHub button on sign in and sign up', async ({ page }) => {
+    await expect(page.getByRole('button', { name: 'Continue with GitHub' })).toBeVisible()
+    await page.getByRole('button', { name: 'Sign up' }).first().click()
+    await expect(page.getByRole('button', { name: 'Continue with GitHub' })).toBeVisible()
+  })
+
+  test('GitHub callback with a bad state shows an error', async ({ page }) => {
+    await page.goto('/auth/github/callback?code=abc&state=not-started')
+    await expect(page.getByRole('heading', { name: 'Sign in failed' })).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveText(
+      'We could not verify your GitHub sign in, please try again.',
+    )
+  })
+
   test('show password toggles the input type', async ({ page }) => {
     const password = page.getByPlaceholder('Enter your password')
     await expect(password).toHaveAttribute('type', 'password')
