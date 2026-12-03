@@ -63,6 +63,7 @@ declare module 'vue' {
     ILucideX: typeof import('~icons/lucide/x')['default']
     IMdiComment: typeof import('~icons/mdi/comment')['default']
     IMdiCommentOutline: typeof import('~icons/mdi/comment-outline')['default']
+    IMdiGithub: typeof import('~icons/mdi/github')['default']
     IMdiHeart: typeof import('~icons/mdi/heart')['default']
     IMdiHeartOutline: typeof import('~icons/mdi/heart-outline')['default']
     IMdiMessageCircleMoreFilled: typeof import('~icons/mdi/message-circle-more-filled')['default']

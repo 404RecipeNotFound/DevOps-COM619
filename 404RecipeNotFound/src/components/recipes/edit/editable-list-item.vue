@@ -22,14 +22,18 @@ const emit = defineEmits<{
 </script>
 
 <template>
+  <!--on mobile the number and buttons share the top row so the fields get the full width underneath,
+  on desktop it's number | fields | buttons-->
   <li
-    class="flex flex-row w-full h-auto justify-start items-start gap-x-3 p-3 rounded-lg border border-(--colour-header-border)"
+    class="flex flex-row flex-wrap w-full h-auto justify-start items-center gap-3 p-3 rounded-lg border border-(--colour-header-border) md:flex-nowrap md:items-start"
   >
     <RecipeStepNumber :value="meta" />
-    <div class="flex flex-col grow min-w-0 gap-y-3">
+    <div class="flex flex-col order-last w-full min-w-0 gap-y-3 md:order-none md:w-auto md:grow">
       <slot />
     </div>
-    <div class="flex flex-col items-center gap-y-1 text-(--colour-accents)">
+    <div
+      class="flex flex-row ml-auto items-center gap-1 text-(--colour-accents) md:flex-col md:ml-0"
+    >
       <button
         type="button"
         :class="buttonClass"

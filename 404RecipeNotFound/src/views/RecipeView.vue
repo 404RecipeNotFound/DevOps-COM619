@@ -6,7 +6,6 @@ import hero from '@/components/heros/recipe-hero.vue'
 import textContainer from '@/components/containers/custom-description-container.vue'
 import recipeMetaValue from '@/components/recipes/recipe-meta-value.vue'
 import NavButton from '@/components/buttons/nav-button.vue'
-import ActionButton from '@/components/buttons/action-button.vue'
 import horizontalBorderDivider from '@/components/dividers/horizontal-border-divider.vue'
 import recipeDetailedMetaValue from '@/components/recipes/recipe-detailed-meta-value.vue'
 import recipeMetaValueContainer from '@/components/recipes/recipe-section-details-container.vue'
@@ -19,7 +18,6 @@ import recipeStatusBadges from '@/components/recipes/recipe-status-badges.vue'
 import labelledInput from '@/components/forms/inputs/labelled-input.vue'
 import labelledTextarea from '@/components/forms/inputs/labelled-textarea.vue'
 import formError from '@/components/forms/alerts/form-error.vue'
-import formSubmitButton from '@/components/forms/buttons/form-submit-button.vue'
 import commentSection from '@/components/comments/comment-section.vue'
 import { useRecipe } from '@/composables/use-recipe'
 import { useRecipeForm } from '@/composables/use-recipe-form'
@@ -83,6 +81,18 @@ const heroText = computed(
 
 const minutes = (value: number) => `${value} mins`
 
+//side padding for everything on the page (and the save bar), narrower on smaller screens
+const pagePadding = 'px-4 md:px-12 lg:px-64'
+
+//on mobile the section tabs share one row equally, on desktop they're the usual header style links
+const tabButton = 'max-md:flex-1 max-md:px-1 max-md:text-sm max-md:leading-6 max-md:text-center'
+
+//save bar buttons, matching the profile form's cancel and save buttons
+const barButton =
+  'py-2.5 px-4 rounded-lg font-body text-xs whitespace-nowrap hover:cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed'
+const outlineButton = 'border border-(--colour-header-border) text-(--colour-accents)'
+const filledButton = 'bg-(--colour-accents) text-(--accent-text-colour)'
+
 //anyone who isn't the owner and lands on the edit URL is sent back once we know who owns the recipe
 watch(
   [() => props.editing, recipe, isOwner],
@@ -144,15 +154,20 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
   <layout>
     <template #content>
       <hero :hero-text="heroText" />
-      <p v-if="loading && !recipe" class="px-64 p-3 font-body text-sm text-(--colour-text-muted)">
+      <p
+        v-if="loading && !recipe"
+        class="py-3 font-body text-sm text-(--colour-text-muted)"
+        :class="pagePadding"
+      >
         Loading recipe...
       </p>
-      <form-error v-else-if="loadError" :error="loadError" class="px-64 p-3" />
+      <form-error v-else-if="loadError" :error="loadError" class="py-3" :class="pagePadding" />
       <!--Recipe details container, a form while the owner is editing-->
       <component
         :is="isEditing ? 'form' : 'article'"
         v-else-if="recipe"
-        class="flex flex-col w-full h-full overflow-scroll px-64 p-3 gap-y-3"
+        class="flex flex-col w-full h-full overflow-scroll py-3 gap-y-3"
+        :class="[pagePadding, isEditing && 'pb-40 md:pb-28']"
         :novalidate="isEditing || undefined"
         @submit.prevent="save()"
       >
@@ -192,13 +207,14 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         </section>
         <horizontalBorderDivider />
         <!--recipe metadata section-->
+        <!--yield gets its own row on mobile, with prep/cook then the total two to a row beneath it-->
         <section
           v-if="isEditing"
-          class="flex flex-col gap-3 w-full h-auto py-2 md:flex-row md:items-end"
+          class="grid grid-cols-2 gap-3 w-full h-auto py-2 md:flex md:flex-row md:items-end"
         >
           <labelled-input
             v-model="draft.yield"
-            class="grow"
+            class="col-span-2 grow"
             label="Yield"
             placeholder="e.g. 8 cookies"
           />
@@ -217,22 +233,34 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         </section>
         <horizontalBorderDivider />
         <section class="flex flex-col w-full h-grow items-center justify-between">
-          <nav class="flex flex-row w-full h-16 items-end justify-start gap-x-3">
+          <!--on mobile the tabs share a row, with edit recipe full width underneath-->
+          <nav
+            class="flex flex-col w-full gap-2 py-3 md:flex-row md:h-16 md:items-end md:gap-x-3 md:py-0"
+          >
             <!--while editing, switching section mustn't add history, so cancel's "go back" leaves the editor-->
-            <NavButton
-              label="Instructions"
-              :query="{ section: 'instructions' }"
-              :replace="isEditing"
-            />
-            <NavButton
-              label="Ingredients"
-              :query="{ section: 'ingrediants' }"
-              :replace="isEditing"
-            />
-            <NavButton label="Gallery" :query="{ section: 'gallery' }" :replace="isEditing" />
+            <div class="flex flex-row gap-2 md:gap-x-3">
+              <NavButton
+                :class="tabButton"
+                label="Instructions"
+                :query="{ section: 'instructions' }"
+                :replace="isEditing"
+              />
+              <NavButton
+                :class="tabButton"
+                label="Ingredients"
+                :query="{ section: 'ingrediants' }"
+                :replace="isEditing"
+              />
+              <NavButton
+                :class="tabButton"
+                label="Gallery"
+                :query="{ section: 'gallery' }"
+                :replace="isEditing"
+              />
+            </div>
             <NavButton
               v-if="isOwner && !editing"
-              class="ml-auto"
+              class="md:ml-auto max-md:text-center"
               label="Edit recipe"
               route-name="auth.recipe.edit"
               :query="{ section: currentSection }"
@@ -307,37 +335,39 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             <div v-else>No data available</div>
           </div>
         </section>
-        <!--save bar, sits on top on mobile and to the right on desktop like the profile form-->
+        <!--save bar, styled like the header and pinned to the bottom of the window so it's always to hand
+        while editing - fixed rather than sticky, as main and this form are both overflow containers, which
+        stops sticky following the window. the form's extra bottom padding (above) keeps the last of the
+        content from hiding behind it.
+        on mobile the visibility toggle sits above one row of equal width buttons, on desktop it's all one line-->
         <footer
           v-if="isEditing"
-          class="flex flex-col gap-3 pt-5 border-t border-(--colour-header-border)"
+          class="custom-header fixed inset-x-0 bottom-0 z-40 flex flex-col gap-3 border-t shadow-xs pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:py-4"
+          :class="pagePadding"
         >
           <form-error :error="error" />
           <div class="flex flex-col gap-3 md:flex-row md:items-center">
             <recipeVisibilityToggle v-model="draft.isPublic" class="md:mr-auto" />
-            <div class="flex flex-col-reverse gap-3 md:flex-row md:justify-end md:items-center">
-              <ActionButton label="Cancel" @click="cancel" />
+            <div class="grid grid-flow-col auto-cols-fr gap-2 md:flex md:gap-3">
+              <button type="button" :class="[barButton, outlineButton]" @click="cancel">
+                Cancel
+              </button>
               <template v-if="recipe.isDraft">
-                <form-submit-button
-                  label="Save draft"
-                  loading-label="Saving..."
-                  :loading="saving"
-                />
+                <button type="submit" :disabled="saving" :class="[barButton, outlineButton]">
+                  {{ saving ? 'Saving...' : 'Save draft' }}
+                </button>
                 <button
                   type="button"
                   :disabled="saving"
-                  class="mt-2 py-2.5 px-3 rounded-lg bg-(--colour-accents) text-(--accent-text-colour) font-body text-xs hover:cursor-pointer disabled:opacity-60"
+                  :class="[barButton, filledButton]"
                   @click="save(true)"
                 >
                   {{ saving ? 'Saving...' : 'Publish' }}
                 </button>
               </template>
-              <form-submit-button
-                v-else
-                label="Save changes"
-                loading-label="Saving..."
-                :loading="saving"
-              />
+              <button v-else type="submit" :disabled="saving" :class="[barButton, filledButton]">
+                {{ saving ? 'Saving...' : 'Save changes' }}
+              </button>
             </div>
           </div>
         </footer>
@@ -348,7 +378,8 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         v-if="showComments && recipe"
         :key="recipe.id"
         :recipe-id="recipe.id"
-        class="px-64 p-3"
+        class="py-3"
+        :class="pagePadding"
       />
     </template>
   </layout>
