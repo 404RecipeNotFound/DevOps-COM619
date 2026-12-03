@@ -84,6 +84,13 @@ const handleLogout = () => {
               >
                 My profile
               </RouterLink>
+              <RouterLink
+                :to="{ name: 'user.recipes' }"
+                class="w-full text-left px-4 py-2 text-xs font-body text-(--colour-text) hover:bg-(--colour-background) transition-colors"
+                @click="isDropdownOpen = false"
+              >
+                My recipes
+              </RouterLink>
               <button
                 @click="handleLogout"
                 class="w-full text-left px-4 py-2 text-xs font-body text-(--colour-text) hover:bg-(--colour-background) transition-colors cursor-pointer"
@@ -127,6 +134,7 @@ const handleLogout = () => {
         :avatar-url="currentUser?.avatarUrl"
       />
       <NavButton label="My profile" route-name="user.profile" />
+      <NavButton label="My recipes" route-name="user.recipes" />
       <ActionButton label="Sign out" :action="handleLogout" />
     </template>
     <template v-else>

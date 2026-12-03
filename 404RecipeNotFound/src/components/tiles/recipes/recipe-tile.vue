@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import foodImage from '@/assets/images/cake-hero.jpg'
 import HeadingText from '@/components/text/heading-text.vue'
 import favouriteCount from '@/components/icons/interactions/favourite-count-icon.vue'
 import commentCount from '@/components/icons/interactions/comment-count-icon.vue'
 import likeCount from '@/components/icons/interactions/like-count-icon.vue'
 
-defineProps({
+const props = defineProps({
   recipeId: {
     type: String,
     required: true,
@@ -35,6 +37,9 @@ defineProps({
     required: true,
   },
 })
+
+//the title and the arrow icon take you to the recipe page, the comment count jumps straight to its comments
+const recipeRoute = computed(() => ({ name: 'guest.recipe', params: { recipeId: props.recipeId } }))
 </script>
 
 <template>
@@ -44,7 +49,7 @@ defineProps({
     <img :src="foodImage" :alt="title" class="w-full h-48 object-center object-cover" />
     <div class="flex flex-col w-full h-full px-4 py-3 sm:py-4 gap-y-3">
       <div class="flex flex-col h-12 text-(--text-recipe-heading)">
-        <RouterLink :to="{ name: 'guest.recipe', params: { recipeId } }" class="hover:underline">
+        <RouterLink :to="recipeRoute" class="w-fit hover:underline">
           <HeadingText :heading-text="title" :heading-number="3" class="text-xl" />
         </RouterLink>
         <span class="font-meta text-xs">{{ creator }}</span>
@@ -57,10 +62,18 @@ defineProps({
         <likeCount class="h-5" :count="likes" />
         <favouriteCount class="h-6" :count="favourites" />
         <RouterLink
-          :to="{ name: 'guest.recipe', params: { recipeId }, hash: '#comments' }"
+          :to="{ ...recipeRoute, hash: '#comments' }"
           :aria-label="`Comments on ${title}`"
         >
           <commentCount class="h-5" :count="comments" />
+        </RouterLink>
+        <RouterLink
+          :to="recipeRoute"
+          :aria-label="`View the ${title} recipe`"
+          title="View recipe"
+          class="ml-auto flex items-center justify-center size-8 rounded-full text-(--colour-accents) hover:bg-divider"
+        >
+          <i-lucide-arrow-right class="size-5" />
         </RouterLink>
       </div>
     </div>
