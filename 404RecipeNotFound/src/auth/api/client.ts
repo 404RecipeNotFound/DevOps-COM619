@@ -58,7 +58,7 @@ export const request = async <T>(method: Method, path: string, body?: object): P
   })
 
   if (!response.ok) throw new ApiError(response.status, await readErrorMessage(response))
-  //204 (login, logout, deletes) has no body
-  if (response.status === 204) return undefined as T
-  return (await response.json()) as T
+  //204 (login, logout, deletes) has no body, and signup's 200 may not either
+  const text = response.status === 204 ? '' : await response.text()
+  return (text ? JSON.parse(text) : undefined) as T
 }

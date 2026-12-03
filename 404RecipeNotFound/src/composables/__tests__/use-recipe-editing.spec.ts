@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { ref, nextTick } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises } from '@vue/test-utils'
@@ -10,25 +10,12 @@ import {
   newInstruction,
   validateGalleryImage,
 } from '@/composables/use-recipe-form'
-import { setSession, clearSession } from '@/auth'
-import type { Recipe } from '@/services/recipe-service'
+import { clearSession, refreshSession } from '@/auth'
+import { getRecipe, type Recipe } from '@/services/recipe-service'
+import { addSignedInChef, useFakeBackend } from '@/testing/use-fake-backend'
+import type { FakeBackend } from '@/testing/fake-backend'
 
 const item = (id: string) => ({ id, name: id })
-
-const recipeFor = (ownerId: string): Recipe => ({
-  id: 'recipe-1',
-  ownerId,
-  title: 'Toast',
-  description: 'Bread, but better.',
-  yield: '1 slice',
-  prepMinutes: 1,
-  cookMinutes: 2,
-  ingredients: [{ id: 'i1', quantity: '1 slice', name: 'Bread' }],
-  instructions: [{ id: 's1', title: 'Toast it', body: 'Put the bread in the toaster.' }],
-  gallery: [],
-  isDraft: false,
-  isPublic: true,
-})
 
 describe('useEditableList', () => {
   it('adds, updates and removes items without mutating the old array', () => {
@@ -61,42 +48,66 @@ describe('useEditableList', () => {
 })
 
 describe('useRecipe', () => {
-  beforeEach(() => {
+  let backend: FakeBackend
+
+  beforeEach(async () => {
     setActivePinia(createPinia())
     clearSession()
-    localStorage.clear()
+    backend = useFakeBackend()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it('only treats the signed in user as the owner of their own recipes', async () => {
-    setSession('mock-token', { id: 'me', email: 'me@example.com' })
-    localStorage.setItem('recipes.recipe-1', JSON.stringify(recipeFor('me')))
-    localStorage.setItem(
-      'recipes.recipe-2',
-      JSON.stringify({ ...recipeFor('someone-else'), id: 'recipe-2' }),
-    )
+    const me = addSignedInChef(backend).profileId!
+    const them = addSignedInChef(backend, 'someone').profileId!
+    backend.signIn('chef')
+    await refreshSession()
+    const mine = backend.addRecipe(me, { title: 'Toast' })
+    const theirs = backend.addRecipe(them, { title: 'Jam' })
 
     //only the recipe id is needed, who owns it comes back with the recipe
-    const mine = useRecipe('recipe-1')
-    const theirs = useRecipe('recipe-2')
+    const myRecipe = useRecipe(String(mine.id))
+    const theirRecipe = useRecipe(String(theirs.id))
     await flushPromises()
-    await new Promise((resolve) => setTimeout(resolve, 350))
 
-    expect(mine.recipe.value?.ownerId).toBe('me')
-    expect(mine.isOwner.value).toBe(true)
-    expect(theirs.recipe.value?.ownerId).toBe('someone-else')
-    expect(theirs.isOwner.value).toBe(false)
+    expect(myRecipe.recipe.value?.ownerId).toBe(String(me))
+    expect(myRecipe.isOwner.value).toBe(true)
+    expect(theirRecipe.recipe.value?.ownerId).toBe(String(them))
+    expect(theirRecipe.isOwner.value).toBe(false)
   })
 })
 
 describe('useRecipeForm', () => {
-  beforeEach(() => {
+  let backend: FakeBackend
+  //a saved recipe on the fake backend, owned by the signed in chef
+  let saved: Recipe
+
+  beforeEach(async () => {
     setActivePinia(createPinia())
     clearSession()
-    localStorage.clear()
+    backend = useFakeBackend()
+    const me = addSignedInChef(backend).profileId!
+    addSignedInChef(backend, 'someone')
+    backend.signIn('chef')
+    await refreshSession()
+    const row = backend.addRecipe(me, {
+      title: 'Toast',
+      description: 'Bread, but better.',
+      steps: ['Put the bread in the toaster.'],
+      ingredients: ['Bread'],
+    })
+    saved = await getRecipe(String(row.id))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it('tracks changes and can reset back to the saved recipe', async () => {
-    const recipe = ref<Recipe | null>(recipeFor('me'))
+    const recipe = ref<Recipe | null>(saved)
     const { draft, hasChanges, reset } = useRecipeForm(recipe)
 
     expect(hasChanges.value).toBe(false)
@@ -110,8 +121,7 @@ describe('useRecipeForm', () => {
   })
 
   it('validates the title, times and blank list items', async () => {
-    setSession('mock-token', { id: 'me', email: 'me@example.com' })
-    const { draft, error, submit } = useRecipeForm(ref<Recipe | null>(recipeFor('me')))
+    const { draft, error, submit } = useRecipeForm(ref<Recipe | null>(saved))
 
     draft.value.title = '  '
     expect(await submit()).toBe(false)
@@ -134,12 +144,11 @@ describe('useRecipeForm', () => {
   })
 
   it('saves the owners changes, in their new order', async () => {
-    setSession('mock-token', { id: 'me', email: 'me@example.com' })
-    const recipe = ref<Recipe | null>(recipeFor('me'))
+    const recipe = ref<Recipe | null>(saved)
     const { draft, error, success, hasChanges, submit } = useRecipeForm(recipe)
 
     draft.value.instructions = [
-      { id: 's2', title: '', body: 'Get the bread out.' },
+      { id: 'new-step', title: '', body: 'Get the bread out.' },
       ...draft.value.instructions,
     ]
     expect(await submit()).toBe(true)
@@ -147,27 +156,32 @@ describe('useRecipeForm', () => {
     expect(error.value).toBe('')
     expect(success.value).toBe('Your recipe has been saved.')
     expect(hasChanges.value).toBe(false)
-    expect(recipe.value?.instructions.map((step) => step.id)).toEqual(['s2', 's1'])
-    expect(JSON.parse(localStorage.getItem('recipes.recipe-1') ?? '{}').instructions).toHaveLength(
-      2,
-    )
+    expect(recipe.value?.instructions.map((step) => step.body)).toEqual([
+      'Get the bread out.',
+      'Put the bread in the toaster.',
+    ])
+    expect(
+      [...backend.steps].sort((a, b) => a.order_id - b.order_id).map((s) => s.instruction),
+    ).toEqual(['Get the bread out.', 'Put the bread in the toaster.'])
   })
 
   it('refuses to save a recipe owned by someone else', async () => {
-    setSession('mock-token', { id: 'me', email: 'me@example.com' })
-    const { draft, error, submit } = useRecipeForm(ref<Recipe | null>(recipeFor('someone-else')))
+    backend.signIn('someone')
+    await refreshSession()
+    const { draft, error, submit } = useRecipeForm(ref<Recipe | null>(saved))
 
     draft.value.title = 'Not my toast'
     expect(await submit()).toBe(false)
     expect(error.value).toBe('You can only edit recipes you own.')
+    expect(backend.recipes[0]?.title).toBe('Toast')
   })
 
   it('rejects gallery files that are the wrong type or too large', () => {
     expect(validateGalleryImage(new File(['x'], 'notes.txt', { type: 'text/plain' }))).toBe(
       'Please choose JPG, PNG or WebP images.',
     )
-    const huge = new File([new Uint8Array(1024 * 1024 + 1)], 'big.png', { type: 'image/png' })
-    expect(validateGalleryImage(huge)).toBe('Please choose images smaller than 1MB.')
+    const huge = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' })
+    expect(validateGalleryImage(huge)).toBe('Please choose images smaller than 5MB.')
     expect(validateGalleryImage(new File(['x'], 'ok.png', { type: 'image/png' }))).toBe('')
   })
 })

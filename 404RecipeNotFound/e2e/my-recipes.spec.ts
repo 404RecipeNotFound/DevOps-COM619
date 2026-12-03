@@ -1,20 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
-
-//these use the mocked auth/recipe services, so no backend is needed
-const signIn = async (page: Page) => {
-  await page.goto('/auth')
-  await page.getByPlaceholder('you@example.com').fill('test@example.com')
-  await page.getByPlaceholder('Enter your password').fill('password1')
-  await page.locator('form').getByRole('button', { name: 'Sign in' }).click()
-  await expect(page).toHaveURL('/')
-}
-
-//how many recipes the mock recipe service has stored, i.e. what would be in the database.
-//passed as a string because this runs in the browser, and the e2e tsconfig only knows about node
-const recipesInStorage = (page: Page) =>
-  page.evaluate<number>(
-    "Object.keys(localStorage).filter((key) => key.startsWith('recipes.')).length",
-  )
+import { test, expect, signIn, testUserProfileId } from './fixtures'
 
 test.describe('my recipes page', () => {
   test('sends signed out users to the sign in page', async ({ page }) => {
@@ -38,11 +22,28 @@ test.describe('my recipes page', () => {
       await expect(page.getByText("You haven't written any recipes yet.")).toBeVisible()
     })
 
-    test('creates a draft, saves it, then publishes it', async ({ page }) => {
+    test('lists only their own recipes, private ones included', async ({ page, backend }) => {
+      const other = backend.addAccount({
+        username: 'other',
+        profile: { firstName: 'Other', surname: 'Cook' },
+      })
+      backend.addRecipe(testUserProfileId(backend), { title: 'Secret stew', isPublic: false })
+      backend.addRecipe(other.profileId!, { title: 'Not mine' })
+
+      await page.reload()
+      const row = page.getByRole('listitem').filter({ hasText: 'Secret stew' })
+      await expect(row.getByText('Private')).toBeVisible()
+      await expect(page.getByText('Not mine')).toHaveCount(0)
+    })
+
+    test('creates a recipe, then adds ingredients and steps and makes it private', async ({
+      page,
+      backend,
+    }) => {
       await page.getByRole('link', { name: 'New recipe' }).click()
       await expect(page).toHaveURL('/recipes/new')
 
-      //a blank form opens for the new draft
+      //a blank form opens for the new recipe
       const title = page.getByPlaceholder('e.g. Banana bread')
       await expect(title).toHaveValue('')
       await expect(page.getByRole('switch', { name: 'Public recipe' })).toHaveAttribute(
@@ -53,25 +54,14 @@ test.describe('my recipes page', () => {
       await title.fill('Buttered toast')
       await page.getByRole('button', { name: 'Save draft' }).click()
       await expect(page.getByRole('status')).toHaveText('Your draft has been saved.')
-      await expect(
-        page.getByText('Only you can see this draft until you publish it.'),
-      ).toBeVisible()
+      expect(backend.recipes).toMatchObject([{ title: 'Buttered toast', is_public: true }])
       //saving gives it a real page, and back skips the blank editor and goes to the list
-      //the recipe page is addressed by the recipe id alone
-      await expect(page).toHaveURL(/\/recipes\/[\w-]+\?section=instructions$/)
+      await expect(page).toHaveURL(/\/recipes\/\d+\?section=instructions$/)
       await page.goBack()
       await expect(page).toHaveURL('/profile/recipes')
 
-      //it's listed as a draft
       const row = page.getByRole('listitem').filter({ hasText: 'Buttered toast' })
-      await expect(row.getByText('Draft')).toBeVisible()
-
-      //publishing needs ingredients and steps
       await row.getByRole('link', { name: 'Edit Buttered toast' }).click()
-      await page.getByRole('button', { name: 'Publish' }).click()
-      await expect(page.getByRole('alert')).toHaveText(
-        'Add at least one ingredient before publishing.',
-      )
 
       await page.getByRole('link', { name: 'Ingredients' }).click()
       await page.getByRole('button', { name: '+ Add ingredient' }).click()
@@ -79,34 +69,38 @@ test.describe('my recipes page', () => {
       await page.getByRole('link', { name: 'Instructions' }).click()
       await page.getByRole('button', { name: '+ Add step' }).click()
       await page.getByPlaceholder('What should the cook do?').fill('Toast the bread and butter it.')
-
-      //and make it private while we're here
       await page.getByRole('switch', { name: 'Public recipe' }).click()
-      await page.getByRole('button', { name: 'Publish' }).click()
-      //published recipes show their comments too, which has its own loading status
+      await page.getByRole('button', { name: 'Save changes' }).click()
+
+      //saved recipes show their comments too, which has its own loading status
       await expect(
-        page.getByRole('status').filter({ hasText: 'Your recipe has been published.' }),
+        page.getByRole('status').filter({ hasText: 'Your recipe has been saved.' }),
       ).toBeVisible()
-      await expect(page.getByRole('heading', { name: 'Comments' })).toBeVisible()
       await expect(page.getByText('Only you can see this recipe.')).toBeVisible()
+      expect(backend.recipes[0]?.is_public).toBe(false)
+      expect(backend.steps.map((s) => s.instruction)).toEqual(['Toast the bread and butter it.'])
+      expect(backend.ingredients.map((i) => i.name)).toEqual(['Bread'])
+
+      //and it all comes back from the backend after a refresh
+      await page.reload()
+      await expect(page.getByText('Toast the bread and butter it.')).toBeVisible()
 
       await page.goto('/profile/recipes')
-      const published = page.getByRole('listitem').filter({ hasText: 'Buttered toast' })
-      await expect(published.getByText('Private')).toBeVisible()
-      await expect(published.getByText('Draft')).toHaveCount(0)
+      const saved = page.getByRole('listitem').filter({ hasText: 'Buttered toast' })
+      await expect(saved.getByText('Private')).toBeVisible()
     })
 
-    test('opening and cancelling a new recipe never saves anything', async ({ page }) => {
+    test('opening and cancelling a new recipe never saves anything', async ({ page, backend }) => {
       await page.getByRole('link', { name: 'New recipe' }).click()
       await expect(page).toHaveURL('/recipes/new')
       await page.getByRole('button', { name: 'Cancel' }).click()
 
       await expect(page).toHaveURL('/profile/recipes')
       await expect(page.getByText("You haven't written any recipes yet.")).toBeVisible()
-      expect(await recipesInStorage(page)).toBe(0)
+      expect(backend.recipes).toHaveLength(0)
     })
 
-    test('typing in a new recipe then cancelling throws it away', async ({ page }) => {
+    test('typing in a new recipe then cancelling throws it away', async ({ page, backend }) => {
       await page.getByRole('link', { name: 'New recipe' }).click()
       await page.getByPlaceholder('e.g. Banana bread').fill('Half an idea')
       page.once('dialog', (dialog) => dialog.accept())
@@ -114,7 +108,7 @@ test.describe('my recipes page', () => {
 
       await expect(page).toHaveURL('/profile/recipes')
       await expect(page.getByText("You haven't written any recipes yet.")).toBeVisible()
-      expect(await recipesInStorage(page)).toBe(0)
+      expect(backend.recipes).toHaveLength(0)
     })
 
     test('cancel goes back to whichever page opened the editor', async ({ page }) => {
@@ -135,12 +129,12 @@ test.describe('my recipes page', () => {
 
       //opened from the recipe page
       await page.getByRole('link', { name: 'Jam toast', exact: true }).click()
-      await expect(page).toHaveURL(/\/recipes\/[\w-]+$/)
+      await expect(page).toHaveURL(/\/recipes\/\d+$/)
       await page.getByRole('link', { name: 'Ingredients' }).click()
       await page.getByRole('link', { name: 'Edit recipe' }).click()
-      await expect(page).toHaveURL(/\/recipes\/[\w-]+\/edit\?section=ingrediants$/)
+      await expect(page).toHaveURL(/\/recipes\/\d+\/edit\?section=ingrediants$/)
       await page.getByRole('button', { name: 'Cancel' }).click()
-      await expect(page).toHaveURL(/\/recipes\/[\w-]+\?section=ingrediants$/)
+      await expect(page).toHaveURL(/\/recipes\/\d+\?section=ingrediants$/)
     })
   })
 })

@@ -18,6 +18,7 @@ const jsonResponse = (status: number, body: unknown): Response =>
     ok: status >= 200 && status < 300,
     status,
     json: vi.fn().mockResolvedValue(body),
+    text: vi.fn().mockResolvedValue(body === null ? '' : JSON.stringify(body)),
   }) as unknown as Response
 
 const csrf = () => jsonResponse(200, { token: 'csrf-token' })

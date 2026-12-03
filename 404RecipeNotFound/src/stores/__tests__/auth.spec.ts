@@ -1,68 +1,103 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
+import { clearSession, fetchCurrentUser } from '@/auth'
+import { useFakeBackend } from '@/testing/use-fake-backend'
+import type { FakeBackend } from '@/testing/fake-backend'
 
 describe('useAuthStore', () => {
+  let backend: FakeBackend
+
   beforeEach(() => {
     setActivePinia(createPinia())
+    clearSession()
     localStorage.clear()
+    backend = useFakeBackend()
   })
 
-  it('initializes with logged-out state when localStorage is empty', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('starts signed out', () => {
     const authStore = useAuthStore()
     expect(authStore.isLoggedIn).toBe(false)
-    expect(authStore.token).toBeNull()
     expect(authStore.user).toBeNull()
   })
 
-  it('restores session from localStorage on initialization', () => {
-    localStorage.setItem('auth.token', 'stored-token')
-    localStorage.setItem(
-      'auth.user',
-      JSON.stringify({ id: '123', email: 'stored@example.com', name: 'Saved User' }),
+  it('login signs in with the cookie and keeps nothing in localStorage', async () => {
+    backend.addAccount({ username: 'chef', profile: { firstName: 'Chef', surname: 'John' } })
+    const authStore = useAuthStore()
+
+    await authStore.login({ username: 'chef', password: 'Password1' })
+
+    expect(authStore.isLoggedIn).toBe(true)
+    expect(authStore.user).toMatchObject({
+      username: 'chef',
+      email: 'chef@example.com',
+      name: 'Chef John',
+    })
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('login rejects the wrong password', async () => {
+    backend.addAccount({ username: 'chef' })
+    const authStore = useAuthStore()
+
+    await expect(authStore.login({ username: 'chef', password: 'Wrong1234' })).rejects.toThrow(
+      'Username or password is incorrect.',
     )
-
-    const authStore = useAuthStore()
-    expect(authStore.isLoggedIn).toBe(true)
-    expect(authStore.token).toBe('stored-token')
-    expect(authStore.user?.email).toBe('stored@example.com')
+    expect(authStore.isLoggedIn).toBe(false)
   })
 
-  it('login updates store state and saves to localStorage', async () => {
-    const authStore = useAuthStore()
-    await authStore.login({ email: 'chef@example.com', password: 'Password123' })
-
-    expect(authStore.isLoggedIn).toBe(true)
-    expect(authStore.token).toBe('mock-token')
-    expect(authStore.user?.email).toBe('chef@example.com')
-    expect(localStorage.getItem('auth.token')).toBe('mock-token')
-  })
-
-  it('register updates store state and saves to localStorage', async () => {
+  it('register creates the account and signs straight in, without a profile yet', async () => {
     const authStore = useAuthStore()
     await authStore.register({
-      name: 'New Chef',
+      username: 'newchef',
       email: 'new@example.com',
       password: 'Password123',
     })
 
-    expect(authStore.isLoggedIn).toBe(true)
-    expect(authStore.token).toBe('mock-token')
-    expect(authStore.user?.name).toBe('New Chef')
-    expect(authStore.user?.email).toBe('new@example.com')
+    expect(authStore.user).toMatchObject({
+      username: 'newchef',
+      email: 'new@example.com',
+      profileId: null,
+    })
   })
 
-  it('logout clears state and removes keys from localStorage', async () => {
+  it('register reports a taken username', async () => {
+    backend.addAccount({ username: 'chef' })
     const authStore = useAuthStore()
-    await authStore.login({ email: 'chef@example.com', password: 'Password123' })
-    expect(authStore.isLoggedIn).toBe(true)
+
+    await expect(
+      authStore.register({ username: 'chef', email: 'other@example.com', password: 'Password123' }),
+    ).rejects.toThrow('That username or email is already in use.')
+  })
+
+  it('updateProfile creates the profile the first time, then updates it', async () => {
+    backend.addAccount({ username: 'chef' })
+    const authStore = useAuthStore()
+    await authStore.login({ username: 'chef', password: 'Password1' })
+
+    await authStore.updateProfile({ firstName: 'Chef', surname: 'John' })
+    expect(authStore.user?.profileId).not.toBeNull()
+    expect(authStore.user?.name).toBe('Chef John')
+
+    await authStore.updateProfile({ firstName: 'Head', surname: 'Chef' })
+    expect(authStore.user?.name).toBe('Head Chef')
+    expect(backend.profiles).toHaveLength(1)
+  })
+
+  it('logout clears the session', async () => {
+    backend.addAccount({ username: 'chef' })
+    const authStore = useAuthStore()
+    await authStore.login({ username: 'chef', password: 'Password1' })
 
     authStore.logout()
-
     expect(authStore.isLoggedIn).toBe(false)
-    expect(authStore.token).toBeNull()
-    expect(authStore.user).toBeNull()
-    expect(localStorage.getItem('auth.token')).toBeNull()
-    expect(localStorage.getItem('auth.user')).toBeNull()
+  })
+
+  it('knows a missing cookie means nobody is signed in', async () => {
+    await expect(fetchCurrentUser()).resolves.toBeNull()
   })
 })

@@ -4,6 +4,7 @@ import { guestRoutes } from './guest.routes'
 import { recipeRoutes } from '@/router/recipe.routes.ts'
 import { userRoutes } from './user.routes'
 import { authGuard } from '@/auth/guard'
+import { restoreSession } from '@/auth/session'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -19,8 +20,11 @@ const router = createRouter({
   },
 })
 
-//authGuard sends anyone not signed in away from meta.requiresAuth routes
-router.beforeEach((to) => {
+//authGuard sends anyone not signed in away from meta.requiresAuth routes.
+//the first navigation waits for GET /recipe/me, as the auth cookie is the only record of who's signed in
+router.beforeEach(async (to) => {
+  await restoreSession()
+
   const pageTitle = to.meta.title ? (to.meta.title as string) : ''
   document.title = pageTitle ? `${CONFIG.appName} - ${pageTitle}` : CONFIG.appName
 

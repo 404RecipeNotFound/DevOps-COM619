@@ -2,19 +2,26 @@
 import { useInteraction } from '@/composables/use-interaction.ts'
 import interactionBase from '@/components/icons/interactions/interaction-base.vue'
 
-const props = defineProps({
-  count: {
-    type: Number,
-    required: true,
-  },
-})
+const props = defineProps<{
+  count: number
+  //whether the signed in user already likes it
+  active?: boolean
+  //saves the like, without it the button only changes on the page
+  save?: (active: boolean) => Promise<void>
+}>()
 
-const { count, isActive, toggle } = useInteraction(props.count)
+const { count, isActive, error, toggle } = useInteraction(props.count, {
+  initiallyActive: props.active,
+  onToggle: props.save,
+})
 </script>
 <template>
   <button
     type="button"
     @click="toggle"
+    :aria-pressed="isActive"
+    :aria-label="isActive ? 'Unlike' : 'Like'"
+    :title="error || undefined"
     class="cursor-pointer appearance-none bg-transparent border-none p-0 group"
   >
     <interactionBase :count-of-interactions="count">

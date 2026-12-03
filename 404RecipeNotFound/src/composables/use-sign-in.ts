@@ -7,14 +7,14 @@ export const useSignIn = () => {
   const vueRouter = useRouter()
   const vueRoute = useRoute()
 
-  const email = ref('')
+  const username = ref('')
   const password = ref('')
   const error = ref('')
   const loading = ref(false)
 
   const submit = async () => {
     error.value = validateLogin({
-      email: email.value.trim(),
+      username: username.value.trim(),
       password: password.value,
     })
     if (error.value) return
@@ -22,7 +22,7 @@ export const useSignIn = () => {
     loading.value = true
     try {
       await executeLogin({
-        email: email.value.trim(),
+        username: username.value.trim(),
         password: password.value,
       })
 
@@ -43,7 +43,7 @@ export const useSignIn = () => {
   }
 
   return {
-    email,
+    username,
     password,
     error,
     loading,

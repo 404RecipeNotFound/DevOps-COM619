@@ -15,4 +15,12 @@ const ingredient = await addIngredient({ name: 'Chickpeas' })
 
 See [docs/BACKEND_API.md](docs/BACKEND_API.md) for every endpoint, its request and response shapes, and its access rules.
 
-The UI is not linked to these helpers yet: sign in, recipes, comments and the profile page still use the localStorage mocks in `src/auth/legacy-api.ts` and `src/services/`.
+The pages reach the API through `src/services/` (recipes, comments, profile) and `src/auth/` (sign in, sign up, sign out and the session). Who is signed in is only ever known from `GET /recipe/me`, nothing is kept in `localStorage`.
+
+Signup creates the account only. Users then add their first name and surname on the profile page, which recipes and comments need.
+
+The backend has no fields yet for recipe drafts, yield, ingredient quantities, step titles or photo captions. The editor still shows them and they stay on the page after saving, but they are blank after a reload. Comments only come back with the author's profile id, so other people's comments show a stand-in name. Favourites are not saved.
+
+## Tests
+
+Unit tests (`npm run test:unit`) and Playwright tests (`npm run test:e2e`) run against an in-memory fake of the backend, [`src/testing/fake-backend.ts`](src/testing/fake-backend.ts), so neither needs Spring running. Unit tests swap it in for `fetch` with `useFakeBackend()`, and every Playwright test gets one through the `backend` fixture in [`e2e/fixtures.ts`](e2e/fixtures.ts), which also seeds a `testuser` / `Password1` account.
