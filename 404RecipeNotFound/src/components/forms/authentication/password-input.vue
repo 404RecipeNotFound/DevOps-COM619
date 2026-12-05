@@ -8,6 +8,10 @@ defineProps({
     type: String,
     default: undefined,
   },
+  ariaLabel: {
+    type: String,
+    default: 'Password',
+  },
   placeholder: {
     type: String,
     default: '',
@@ -27,6 +31,7 @@ const visible = ref(false)
       :id="id"
       v-model="model"
       :type="visible ? 'text' : 'password'"
+      :aria-label="ariaLabel"
       :placeholder="placeholder"
       :autocomplete="autocomplete"
       class="auth-input pr-10"

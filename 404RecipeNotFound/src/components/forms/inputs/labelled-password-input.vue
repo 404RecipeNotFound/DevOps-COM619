@@ -26,6 +26,7 @@ withDefaults(
     <span v-if="label" class="auth-label">{{ label }}</span>
     <PasswordInput
       :id="inputId"
+      :aria-label="label"
       v-model="model"
       :placeholder="placeholder"
       :autocomplete="autocomplete"
