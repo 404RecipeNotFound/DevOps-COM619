@@ -30,7 +30,7 @@ export const useSignIn = () => {
       const route = vueRoute ?? routerInstance.currentRoute.value
       const redirect = typeof route?.query?.redirect === 'string' ? route.query.redirect : null
 
-      if (redirect && redirect.startsWith('/')) {
+      if (redirect?.startsWith('/')) {
         await router.push(redirect)
       } else {
         await router.push({ name: 'guest.home' })
