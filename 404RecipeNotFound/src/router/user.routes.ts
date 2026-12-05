@@ -2,6 +2,7 @@
 //requiresAuth is checked in router/index.ts, anyone not signed in is sent to the sign in page.
 import ProfileView from '../views/ProfileView.vue'
 import MyRecipesView from '../views/MyRecipesView.vue'
+import MyStatsView from '../views/MyStatsView.vue'
 
 export const userRoutes = [
   {
@@ -15,5 +16,11 @@ export const userRoutes = [
     name: 'user.recipes',
     component: MyRecipesView,
     meta: { title: 'My recipes', requiresAuth: true },
+  },
+  {
+    path: '/profile/stats',
+    name: 'user.stats',
+    component: MyStatsView,
+    meta: { title: 'My stats', requiresAuth: true },
   },
 ]
