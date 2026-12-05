@@ -1,4 +1,5 @@
 import type { RegisterDetails, AuthResponse } from './types'
+import { isValidEmail } from '@/utils/validation/email-validation'
 import { postAuth, mockAuth } from './api'
 import { setSession } from './session'
 
@@ -9,7 +10,7 @@ export const validateRegister = (
   confirmPassword?: string,
 ): string => {
   if (!details.name.trim()) return 'Please enter your name.'
-  if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(details.email.trim())) {
+  if (!isValidEmail(details.email)) {
     return 'Please enter a valid email address.'
   }
   if (!details.password) return 'Please enter your password.'

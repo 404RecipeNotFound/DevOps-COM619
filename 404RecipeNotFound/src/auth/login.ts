@@ -1,11 +1,12 @@
 import type { AuthCredentials, AuthResponse } from './types'
+import { isValidEmail } from '@/utils/validation/email-validation'
 import { postAuth, mockAuth } from './api'
 import { setSession } from './session'
 
 const API_URL = import.meta.env.VITE_API_URL as string | undefined
 
 export const validateLogin = (credentials: AuthCredentials): string => {
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(credentials.email)) {
+  if (!isValidEmail(credentials.email)) {
     return 'Please enter a valid email address.'
   }
   if (!credentials.password) {
