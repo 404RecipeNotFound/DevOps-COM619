@@ -1,4 +1,3 @@
-//TODO: the backend isn't built yet. Like auth-service.ts, setting VITE_API_URL in a .env.local file switches these
 //functions over to the real endpoints, and leaving it unset uses the mock below.
 //Expected API (requires the auth token as a Bearer header):
 //  PATCH {VITE_API_URL}/api/users/me   body: multipart/form-data { name?, avatar? (image file) }  ->  { name, avatarUrl }
