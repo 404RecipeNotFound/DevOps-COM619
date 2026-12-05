@@ -15,6 +15,7 @@ const router = createRouter({
     //the signed in dropdown links to these
     { path: '/profile', name: 'user.profile', component: { template: '<div />' } },
     { path: '/profile/recipes', name: 'user.recipes', component: { template: '<div />' } },
+    { path: '/profile/stats', name: 'user.stats', component: { template: '<div />' } },
     {
       path: '/protected',
       name: 'auth.recipe.view',
