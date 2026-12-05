@@ -1,6 +1,7 @@
 import type { RegisterDetails, AuthUser } from './types'
 import { ApiError, signup } from './api'
 import { executeLogin } from './login'
+import { isValidEmail } from '@/utils/validation/email-validation'
 
 export const PASSWORD_HINT =
   'Use 8-25 characters, with an uppercase letter, a lowercase letter and a number.'
@@ -23,7 +24,7 @@ export const validatePassword = (password: string): string => {
 export const validateRegister = (details: RegisterDetails, confirmPassword?: string): string => {
   if (!details.username) return 'Please choose a username.'
   if (/\s/.test(details.username)) return 'Usernames cannot contain spaces.'
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email)) {
+  if (!isValidEmail(details.email)) {
     return 'Please enter a valid email address.'
   }
   const passwordError = validatePassword(details.password)

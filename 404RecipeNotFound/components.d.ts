@@ -45,6 +45,8 @@ declare module 'vue' {
     ILucideChevronDown: typeof import('~icons/lucide/chevron-down')['default']
     ILucideChevronUp: typeof import('~icons/lucide/chevron-up')['default']
     ILucideCookingPot: typeof import('~icons/lucide/cooking-pot')['default']
+    ILucideEye: typeof import('~icons/lucide/eye')['default']
+    ILucideEyeOff: typeof import('~icons/lucide/eye-off')['default']
     ILucideFlame: typeof import('~icons/lucide/flame')['default']
     ILucideGlobe: typeof import('~icons/lucide/globe')['default']
     ILucideHeart: typeof import('~icons/lucide/heart')['default']
