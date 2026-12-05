@@ -9,7 +9,7 @@ export const validateRegister = (
   confirmPassword?: string,
 ): string => {
   if (!details.name.trim()) return 'Please enter your name.'
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(details.email)) {
+  if (!/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(details.email)) {
     return 'Please enter a valid email address.'
   }
   if (!details.password) return 'Please enter your password.'
