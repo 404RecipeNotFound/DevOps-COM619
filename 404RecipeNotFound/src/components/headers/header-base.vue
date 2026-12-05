@@ -5,6 +5,7 @@ import logoWithName from '@/components/icons/app-logo-with-name.vue'
 import hamburger from '@/components/buttons/hamburger-button.vue'
 import NavButton from '@/components/buttons/nav-button.vue'
 import ActionButton from '@/components/buttons/action-button.vue'
+import ThemeToggle from '@/components/buttons/theme-toggle-button.vue'
 import UserProfileBadge from '@/components/user/user-profile-badge.vue'
 import HamburgerAvatarBadge from '@/components/user/user-profile-hamburger-badge.vue'
 import { isLoggedIn, currentUser, executeLogout } from '@/auth'
@@ -83,6 +84,20 @@ const handleLogout = () => {
               >
                 My profile
               </RouterLink>
+              <RouterLink
+                :to="{ name: 'user.recipes' }"
+                class="w-full text-left px-4 py-2 text-xs font-body text-(--colour-text) hover:bg-(--colour-background) transition-colors"
+                @click="isDropdownOpen = false"
+              >
+                My recipes
+              </RouterLink>
+              <RouterLink
+                :to="{ name: 'user.stats' }"
+                class="w-full text-left px-4 py-2 text-xs font-body text-(--colour-text) hover:bg-(--colour-background) transition-colors"
+                @click="isDropdownOpen = false"
+              >
+                My stats
+              </RouterLink>
               <button
                 @click="handleLogout"
                 class="w-full text-left px-4 py-2 text-xs font-body text-(--colour-text) hover:bg-(--colour-background) transition-colors cursor-pointer"
@@ -101,6 +116,8 @@ const handleLogout = () => {
           label="Back to Home"
           routeName="guest.home"
         />
+
+        <ThemeToggle />
       </div>
 
       <!-- Hamburger Button, with room beside it for anything that should always show on mobile -->
@@ -124,6 +141,8 @@ const handleLogout = () => {
         :avatar-url="currentUser?.avatarUrl"
       />
       <NavButton label="My profile" route-name="user.profile" />
+      <NavButton label="My recipes" route-name="user.recipes" />
+      <NavButton label="My stats" route-name="user.stats" />
       <ActionButton label="Sign out" :action="handleLogout" />
     </template>
     <template v-else>
@@ -139,5 +158,7 @@ const handleLogout = () => {
         routeName="guest.home"
       />
     </div>
+
+    <ThemeToggle />
   </div>
 </template>

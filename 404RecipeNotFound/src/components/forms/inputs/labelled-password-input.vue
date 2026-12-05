@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import passwordInput from '@/components/forms/authentication/password-input.vue'
+import { useId } from 'vue'
+import PasswordInput from '@/components/forms/authentication/password-input.vue'
 
 const model = defineModel<string>({ required: true })
+const inputId = useId()
 
 withDefaults(
   defineProps<{
@@ -20,9 +22,11 @@ withDefaults(
 </script>
 
 <template>
-  <label class="flex flex-col gap-y-1.5">
+  <label :for="inputId" class="flex flex-col gap-y-1.5">
     <span v-if="label" class="auth-label">{{ label }}</span>
-    <passwordInput
+    <PasswordInput
+      :id="inputId"
+      :aria-label="label"
       v-model="model"
       :placeholder="placeholder"
       :autocomplete="autocomplete"

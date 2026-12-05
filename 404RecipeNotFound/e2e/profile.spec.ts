@@ -18,7 +18,7 @@ const signIn = async (page: Page) => {
 test.describe('profile page', () => {
   test('sends signed out users to the sign in page', async ({ page }) => {
     await page.goto('/profile')
-    await expect(page).toHaveURL('/auth')
+    await expect(page).toHaveURL('/auth?redirect=/profile')
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
   })
 

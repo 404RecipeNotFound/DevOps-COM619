@@ -4,6 +4,14 @@ import { ref } from 'vue'
 const model = defineModel<string>({ required: true })
 
 defineProps({
+  id: {
+    type: String,
+    default: undefined,
+  },
+  ariaLabel: {
+    type: String,
+    default: 'Password',
+  },
   placeholder: {
     type: String,
     default: '',
@@ -20,8 +28,10 @@ const visible = ref(false)
 <template>
   <div class="relative">
     <input
+      :id="id"
       v-model="model"
       :type="visible ? 'text' : 'password'"
+      :aria-label="ariaLabel"
       :placeholder="placeholder"
       :autocomplete="autocomplete"
       class="auth-input pr-10"
@@ -32,12 +42,8 @@ const visible = ref(false)
       :aria-label="visible ? 'Hide password' : 'Show password'"
       @click="visible = !visible"
     >
-      <!-- eye icon, with a line through it when the password is showing -->
-      <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" stroke-linejoin="round" />
-        <circle cx="12" cy="12" r="3" />
-        <path v-if="visible" d="M3 3l18 18" stroke-linecap="round" />
-      </svg>
+      <i-lucide-eye-off v-if="visible" class="stroke-[1.7]" aria-hidden="true" />
+      <i-lucide-eye v-else class="stroke-[1.7]" aria-hidden="true" />
     </button>
   </div>
 </template>
