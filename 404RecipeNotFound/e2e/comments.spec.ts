@@ -1,13 +1,5 @@
-import { test, expect, type Page } from '@playwright/test'
-
-//these use the mocked auth/comment services, so no backend is needed
-const signIn = async (page: Page) => {
-  await page.goto('/auth')
-  await page.getByPlaceholder('you@example.com').fill('test@example.com')
-  await page.getByPlaceholder('Enter your password').fill('password1')
-  await page.locator('form').getByRole('button', { name: 'Sign in' }).click()
-  await expect(page).toHaveURL('/')
-}
+import { test, expect, signIn } from './fixtures'
+import type { Page } from '@playwright/test'
 
 const postComment = async (page: Page, text: string) => {
   await page.getByLabel('Leave a comment').fill(text)
@@ -16,38 +8,51 @@ const postComment = async (page: Page, text: string) => {
 }
 
 test.describe('recipe comments', () => {
+  //a public recipe written by someone else
+  let recipePath: string
+
+  test.beforeEach(async ({ backend }) => {
+    const author = backend.addAccount({
+      username: 'author',
+      profile: { firstName: 'Recipe', surname: 'Author' },
+    })
+    recipePath = `/recipes/${backend.addRecipe(author.profileId!, { title: 'Toast' }).id}`
+  })
+
   test('signed out users are sent to sign in when they post, then brought back with their comment', async ({
     page,
+    backend,
   }) => {
-    await page.goto('/recipes/1')
+    await page.goto(recipePath)
     await expect(page.getByRole('heading', { name: 'Comments' })).toBeVisible()
     await expect(page.getByText('No comments yet.')).toBeVisible()
 
     await page.getByLabel('Leave a comment').fill('Can I freeze this?')
     await page.getByRole('button', { name: 'Post comment' }).click()
-    await expect(page).toHaveURL('/auth?redirect=/recipes/1')
+    await expect(page).toHaveURL(`/auth?redirect=${recipePath}`)
 
-    await page.getByPlaceholder('you@example.com').fill('test@example.com')
-    await page.getByPlaceholder('Enter your password').fill('password1')
+    await page.getByPlaceholder('Your username').fill('testuser')
+    await page.getByPlaceholder('Enter your password').fill('Password1')
     await page.locator('form').getByRole('button', { name: 'Sign in' }).click()
-    await expect(page).toHaveURL('/recipes/1')
+    await expect(page).toHaveURL(recipePath)
     await expect(page.getByLabel('Leave a comment')).toHaveValue('Can I freeze this?')
 
     await page.getByRole('button', { name: 'Post comment' }).click()
     await expect(page.getByRole('article').filter({ hasText: 'Can I freeze this?' })).toBeVisible()
+    expect(backend.comments.map((c) => c.value)).toEqual(['Can I freeze this?'])
   })
 
   test('the comment icon on a recipe tile opens its comments', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('link', { name: 'Comments on Food' }).first().click()
-    await expect(page).toHaveURL('/recipes/1#comments')
+    await page.getByRole('link', { name: 'Comments on Toast' }).first().click()
+    await expect(page).toHaveURL(`${recipePath}#comments`)
     await expect(page.getByRole('heading', { name: 'Comments' })).toBeVisible()
   })
 
   test.describe('when signed in', () => {
     test.beforeEach(async ({ page }) => {
       await signIn(page)
-      await page.goto('/recipes/1')
+      await page.goto(recipePath)
     })
 
     test('can post a comment and it is kept after a refresh', async ({ page }) => {
@@ -56,10 +61,12 @@ test.describe('recipe comments', () => {
       await expect(page.getByLabel('Leave a comment')).toHaveValue('')
 
       await page.reload()
-      await expect(page.getByText('Made this last night, delicious!')).toBeVisible()
+      const comment = page.getByRole('article').filter({ hasText: 'Made this last night' })
+      await expect(comment).toBeVisible()
+      await expect(comment.getByText('Test User')).toBeVisible()
     })
 
-    test('can edit their comment', async ({ page }) => {
+    test('can edit their comment', async ({ page, backend }) => {
       await postComment(page, 'Needs more sugar')
       const comment = page.getByRole('article').filter({ hasText: 'Needs more sugar' })
 
@@ -74,9 +81,10 @@ test.describe('recipe comments', () => {
       await expect(edited).toBeVisible()
       await expect(edited.getByText('edited')).toBeVisible()
       await expect(page.getByText('Needs more sugar')).toHaveCount(0)
+      expect(backend.comments.map((c) => c.value)).toEqual(['Perfect as it is'])
     })
 
-    test('can delete their comment after confirming', async ({ page }) => {
+    test('can delete their comment after confirming', async ({ page, backend }) => {
       await postComment(page, 'Delete me please')
       const comment = page.getByRole('article').filter({ hasText: 'Delete me please' })
 
@@ -88,6 +96,7 @@ test.describe('recipe comments', () => {
       await comment.getByRole('button', { name: 'Yes, delete' }).click()
       await expect(comment).toHaveCount(0)
       await expect(page.getByText('No comments yet.')).toBeVisible()
+      expect(backend.comments).toHaveLength(0)
     })
   })
 })

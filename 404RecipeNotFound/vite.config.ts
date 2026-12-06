@@ -1,6 +1,6 @@
 import { fileURLToPath, URL } from 'node:url'
 
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 //added vite-svg-loader because I thought it might be neeeded to manipulate svgs from seperate files. Realised that it is just as easy to
@@ -10,6 +10,9 @@ import tailwindcss from '@tailwindcss/vite'
 import Icons from 'unplugin-icons/vite'
 import IconsResolver from 'unplugin-icons/resolver'
 import Components from 'unplugin-vue-components/vite'
+
+//lets a .env.local point the proxy at a backend somewhere other than localhost:8082
+const env = loadEnv('development', process.cwd(), '')
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -37,6 +40,17 @@ export default defineConfig({
       //Huzzah smaller file sizes!
     }),
   ],
+  //the Spring backend lives under /recipe/ (see docs/BACKEND_API.md). Proxying it keeps API calls and the auth cookie
+  //same-origin. The trailing slash matters: '/recipe' alone would also catch the app's own /recipes/... pages.
+  //preview (used by the e2e tests on CI) reuses this proxy
+  server: {
+    proxy: {
+      '/recipe/': {
+        target: env.VITE_API_PROXY_TARGET || 'http://localhost:8082',
+        changeOrigin: true,
+      },
+    },
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

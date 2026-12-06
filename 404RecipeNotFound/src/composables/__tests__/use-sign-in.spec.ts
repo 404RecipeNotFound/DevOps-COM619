@@ -1,40 +1,54 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import router from '@/router'
 import { useSignIn } from '@/composables/use-sign-in'
 import { clearSession, isLoggedIn, currentUser } from '@/auth'
+import { useFakeBackend } from '@/testing/use-fake-backend'
 
 describe('useSignIn composable', () => {
   beforeEach(async () => {
     setActivePinia(createPinia())
     clearSession()
+    useFakeBackend().addAccount({ username: 'chef', email: 'chef@example.com' })
     await router.push('/')
   })
 
-  it('validates email format and password presence', async () => {
-    const { email, password, error, submit } = useSignIn()
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
 
-    email.value = 'invalid-email'
-    password.value = 'secret'
+  it('needs a username and password', async () => {
+    const { username, password, error, submit } = useSignIn()
+
     await submit()
-    expect(error.value).toBe('Please enter a valid email address.')
+    expect(error.value).toBe('Please enter your username.')
 
-    email.value = 'user@example.com'
-    password.value = ''
+    username.value = 'chef'
     await submit()
     expect(error.value).toBe('Please enter your password.')
   })
 
-  it('successfully logs in and redirects to home', async () => {
-    const { email, password, error, submit } = useSignIn()
+  it('shows the error for the wrong password', async () => {
+    const { username, password, error, submit } = useSignIn()
 
-    email.value = 'user@example.com'
-    password.value = 'password123'
+    username.value = 'chef'
+    password.value = 'NotRight1'
+    await submit()
+
+    expect(error.value).toBe('Username or password is incorrect.')
+    expect(isLoggedIn.value).toBe(false)
+  })
+
+  it('logs in and redirects to home', async () => {
+    const { username, password, error, submit } = useSignIn()
+
+    username.value = 'chef'
+    password.value = 'Password1'
     await submit()
 
     expect(error.value).toBe('')
     expect(isLoggedIn.value).toBe(true)
-    expect(currentUser.value?.email).toBe('user@example.com')
+    expect(currentUser.value?.email).toBe('chef@example.com')
     expect(router.currentRoute.value.name).toBe('guest.home')
   })
 })

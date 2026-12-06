@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import router from '@/router'
 import { setSession, clearSession } from '@/auth'
+import { testUser } from '@/testing/use-fake-backend'
 
 describe('Router navigation guard', () => {
   beforeEach(async () => {
@@ -32,7 +33,7 @@ describe('Router navigation guard', () => {
   })
 
   it('allows authenticated users to access protected routes', async () => {
-    setSession('valid-token', { id: '1', email: 'test@example.com' })
+    setSession(testUser())
 
     router.addRoute({
       path: '/protected-test-2',
@@ -46,7 +47,7 @@ describe('Router navigation guard', () => {
   })
 
   it('redirects authenticated users away from guest-only auth page to home', async () => {
-    setSession('valid-token', { id: '1', email: 'test@example.com' })
+    setSession(testUser())
 
     await router.push('/auth')
     expect(router.currentRoute.value.name).toBe('guest.home')

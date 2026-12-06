@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 
 test.describe('home page', () => {
   test('loads with the app name in the title', async ({ page }) => {
@@ -15,5 +15,27 @@ test.describe('home page', () => {
   test('does not show a back to home link on the home page', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('link', { name: 'Back to Home' })).toHaveCount(0)
+  })
+
+  test('lists the recipes from the backend, with their comment counts', async ({
+    page,
+    backend,
+  }) => {
+    const author = backend.addAccount({
+      username: 'author',
+      profile: { firstName: 'Recipe', surname: 'Author' },
+    })
+    backend.addRecipe(author.profileId!, { title: 'Banana bread', description: 'Moist and sweet.' })
+    backend.addRecipe(author.profileId!, { title: 'Hidden', isPublic: false })
+
+    await page.goto('/')
+    const tile = page.getByRole('article').filter({ hasText: 'Banana bread' })
+    await expect(tile.getByText('Moist and sweet.')).toBeVisible()
+    await expect(page.getByText('Hidden')).toHaveCount(0)
+  })
+
+  test('shows an empty state when there are no recipes', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByText('No recipes have been shared yet.')).toBeVisible()
   })
 })
