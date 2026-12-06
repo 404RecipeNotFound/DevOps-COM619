@@ -19,4 +19,4 @@ jobs:
             fetch-depth: 0
 
       - name: Deploy application
-        run: mvn -B deploy -f pom.xml
+        run: mvn -B deploy -f 404RecipeNotFound/pom.xml
