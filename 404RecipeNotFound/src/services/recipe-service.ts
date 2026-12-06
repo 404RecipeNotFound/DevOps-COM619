@@ -1,30 +1,24 @@
-//TODO: the backend isn't built yet. Like user-service.ts, setting VITE_API_URL in a .env.local file switches these
-//functions over to the real endpoints, and leaving it unset uses the localStorage mock below.
-//Expected API (all require the auth token as a Bearer header):
-//  POST {VITE_API_URL}/api/recipes            body: multipart/form-data, same fields as PUT  ->  Recipe
-//      only called when a new recipe is first saved (Save draft or Publish), nothing is stored before then.
-//      The body's id is empty - the backend makes the id and sets ownerId to the signed in user, ignoring the body.
-//  GET  {VITE_API_URL}/api/users/me/recipes   ->  Recipe[]  (every recipe the signed in user owns, drafts included)
-//  GET  {VITE_API_URL}/api/recipes/:recipeId  ->  Recipe
-//  PUT  {VITE_API_URL}/api/recipes/:recipeId  body: multipart/form-data
-//      { recipe: Recipe as JSON, images: new gallery files, each named by the id of its gallery entry }  ->  Recipe
-//The is_draft / is_public columns are sent as the isDraft / isPublic JSON fields, the same way as ownerId.
-//The backend MUST check the signed in user owns the recipe before saving and answer 403 if not - the owner check
-//in the frontend only hides the edit page, it can't stop someone calling the API directly. For the same reason,
-//GET must answer 404 to anyone but the owner while a recipe is a draft or private.
-//If the backend team picks different routes or field names, this file is the only place that needs to change.
-
-import { readAsDataUrl } from '@/utils/read-as-data-url'
+//Recipes, through the /recipe/recipes endpoints (see src/auth/api/recipes.ts and the recipe-*.ts files beside it).
+//A recipe on the page is put together from the recipe itself plus its steps, ingredient links and photos,
+//and saving it writes each of those back.
+//
+//The backend has nowhere to keep a few things the editor lets you fill in: whether it's a draft, the yield,
+//ingredient quantities, step titles and photo captions. Those stay on the page after saving but aren't stored,
+//so they're gone after a reload.
+import * as api from '@/auth/api'
+import { ApiError } from '@/auth/api'
+import { toBase64, toDataUrl } from '@/utils/base64-image'
 
 export interface RecipeIngredient {
   id: string
-  //e.g. "200g", "2 tbsp" - kept as free text as recipes mix units a lot
+  //e.g. "200g", "2 tbsp" - not stored by the backend yet
   quantity: string
   name: string
 }
 
 export interface RecipeInstruction {
   id: string
+  //not stored by the backend yet
   title: string
   body: string
 }
@@ -32,25 +26,27 @@ export interface RecipeInstruction {
 export interface RecipeImage {
   id: string
   url: string
+  //not stored by the backend yet
   caption: string
 }
 
 export interface Recipe {
+  //the backend's numeric id as a string, empty for a new recipe that hasn't been saved
   id: string
-  //id of the user who created the recipe, compared against the signed in user to decide who can edit
+  //the profile id of whoever wrote it, compared against the signed in user to decide who can edit
   ownerId: string
   title: string
   description: string
-  //e.g. "8 cookies"
+  //e.g. "8 cookies" - not stored by the backend yet
   yield: string
   prepMinutes: number
   cookMinutes: number
   ingredients: RecipeIngredient[]
   instructions: RecipeInstruction[]
   gallery: RecipeImage[]
-  //new recipes start as drafts, only the owner can see a draft until they publish it
+  //not stored by the backend yet, every recipe loaded from it counts as published
   isDraft: boolean
-  //private recipes are only ever shown to their owner, even once published
+  //private recipes are only ever shown to their owner
   isPublic: boolean
 }
 
@@ -61,6 +57,30 @@ export interface NewRecipeImage extends RecipeImage {
 
 export interface RecipeChanges extends Omit<Recipe, 'gallery'> {
   gallery: NewRecipeImage[]
+}
+
+//a recipe tile on the home page
+export interface RecipeSummary {
+  id: string
+  ownerId: string
+  title: string
+  description: string
+  isPublic: boolean
+  likes: number
+  comments: number
+  //whether the signed in user has reacted to it
+  liked: boolean
+}
+
+//thrown when a new recipe was created but something after that (steps, photos...) failed, so the page can
+//carry on from the saved recipe instead of creating it again
+export class PartialSaveError extends Error {
+  constructor(
+    message: string,
+    public readonly recipe: Recipe,
+  ) {
+    super(message)
+  }
 }
 
 //what the editor starts from for "New recipe" - it only lives in the page until it's saved.
@@ -82,200 +102,282 @@ export const blankRecipe = (ownerId: string): Recipe => ({
 
 export const isUnsaved = (recipe: Recipe) => !recipe.id
 
-const API_URL = import.meta.env.VITE_API_URL as string | undefined
+const NOT_FOUND = 'We could not find that recipe.'
 
-//try to pull an error message out of the response, otherwise fall back to a friendly one
-const readError = async (response: Response) => {
-  if (response.status === 403) return 'You can only edit recipes you own.'
-  if (response.status === 404) return 'We could not find that recipe.'
-  const data = await response.json().catch(() => null)
-  return data?.message ?? 'Something went wrong, please try again.'
+const errorMessage = (e: unknown): string => {
+  if (e instanceof ApiError) {
+    if (e.status === 401) return 'You need to be signed in to do that.'
+    if (e.status === 403) return 'You can only edit recipes you own.'
+    if (e.status === 404) return NOT_FOUND
+    if (e.status === 409) return 'Please set up your profile before writing recipes.'
+    if (e.status === 400) return 'Please check your recipe, something in it was not accepted.'
+  }
+  return e instanceof Error ? e.message : 'Something went wrong, please try again.'
 }
 
-const authHeaders = (token: string | null): Record<string, string> =>
-  token ? { Authorization: `Bearer ${token}` } : {}
-
-const fetchRecipe = async (token: string | null, recipeId: string): Promise<Recipe> => {
-  const response = await fetch(`${API_URL}/api/recipes/${encodeURIComponent(recipeId)}`, {
-    headers: authHeaders(token),
-  })
-  if (!response.ok) throw new Error(await readError(response))
-  return response.json()
-}
-
-const fetchMyRecipes = async (token: string): Promise<Recipe[]> => {
-  const response = await fetch(`${API_URL}/api/users/me/recipes`, { headers: authHeaders(token) })
-  if (!response.ok) throw new Error(await readError(response))
-  return response.json()
-}
-
-const toFormData = (changes: RecipeChanges) => {
-  const body = new FormData()
-  const gallery = changes.gallery.map(({ id, url, caption, file }) => ({
-    id,
-    caption,
-    //new images don't have a real url yet, the backend fills it in from the uploaded file with the same id
-    url: file ? '' : url,
-  }))
-  body.append('recipe', JSON.stringify({ ...changes, gallery }))
-  changes.gallery.forEach(({ id, file }) => {
-    if (file) body.append('images', file, id)
-  })
-  return body
-}
-
-//no Content-Type header in these, the browser sets it (with the multipart boundary) for FormData
-const postRecipe = async (token: string, changes: RecipeChanges): Promise<Recipe> => {
-  const response = await fetch(`${API_URL}/api/recipes`, {
-    method: 'POST',
-    headers: authHeaders(token),
-    body: toFormData(changes),
-  })
-  if (!response.ok) throw new Error(await readError(response))
-  return response.json()
-}
-
-const putRecipe = async (token: string, changes: RecipeChanges): Promise<Recipe> => {
-  const response = await fetch(`${API_URL}/api/recipes/${encodeURIComponent(changes.id)}`, {
-    method: 'PUT',
-    headers: authHeaders(token),
-    body: toFormData(changes),
-  })
-  if (!response.ok) throw new Error(await readError(response))
-  return response.json()
-}
-
-//---- mock, remove once the API is live ----
-
-const MOCK_PREFIX = 'recipes.'
-const mockKey = (recipeId: string) => `${MOCK_PREFIX}${recipeId}`
-const mockDelay = () => new Promise((resolve) => setTimeout(resolve, 300))
-
-//recipes saved before drafts existed don't have the flags, so treat them as published and public
-const readMockRecipe = (raw: string): Recipe => ({
-  isDraft: false,
-  isPublic: true,
-  ...JSON.parse(raw),
-})
-
-const writeMockRecipe = (recipe: Recipe) => {
+const friendly = async <T>(action: () => Promise<T>): Promise<T> => {
   try {
-    localStorage.setItem(mockKey(recipe.id), JSON.stringify(recipe))
-  } catch {
-    //localStorage only holds around 5MB, which a few photos can fill
-    throw new Error(
-      'Those images are too large to save without the backend, try fewer or smaller ones.',
-    )
+    return await action()
+  } catch (e) {
+    if (e instanceof PartialSaveError) throw e
+    throw new Error(errorMessage(e))
   }
 }
 
-//the id the mock sign in gives you (see auth/api.ts), so the sample recipes can be edited when signed in
-const MOCK_SAMPLE_OWNER = 'mock-user'
+const toApiId = (recipeId: string) => {
+  const id = Number(recipeId)
+  if (!Number.isInteger(id) || id < 1) throw new Error(NOT_FOUND)
+  return id
+}
 
-//sample recipe so any recipe id the API doesn't know about (like the home page tiles) has something to show
-const sampleRecipe = (recipeId: string): Recipe => ({
-  id: recipeId,
-  ownerId: MOCK_SAMPLE_OWNER,
-  title: 'Chewy Chocolate Chip Cookies',
-  description:
-    'Crisp at the edges and soft in the middle. Browning the butter first gives these a deep, toffee-like flavour that keeps people coming back for one more.',
-  yield: '8 cookies',
-  prepMinutes: 20,
-  cookMinutes: 12,
-  ingredients: [
-    { id: crypto.randomUUID(), quantity: '115g', name: 'Unsalted butter' },
-    { id: crypto.randomUUID(), quantity: '100g', name: 'Light brown sugar' },
-    { id: crypto.randomUUID(), quantity: '1', name: 'Egg' },
-    { id: crypto.randomUUID(), quantity: '150g', name: 'Plain flour' },
-    { id: crypto.randomUUID(), quantity: '120g', name: 'Dark chocolate chips' },
-  ],
-  instructions: [
-    {
-      id: crypto.randomUUID(),
-      title: 'Brown the butter',
-      body: 'Melt the butter in a pan over a medium heat until it smells nutty and turns golden. Leave it to cool for 10 minutes.',
-    },
-    {
-      id: crypto.randomUUID(),
-      title: 'Mix the dough',
-      body: 'Whisk the sugar and egg into the butter, then fold in the flour and chocolate chips until just combined.',
-    },
-    {
-      id: crypto.randomUUID(),
-      title: 'Bake',
-      body: 'Roll into 8 balls, space them out on a lined tray and bake at 180°C for 10-12 minutes.',
-    },
-  ],
-  gallery: [],
+const byOrder = <T extends { order_id: number }>(rows: T[]) =>
+  [...rows].sort((a, b) => a.order_id - b.order_id)
+
+const fromApi = (
+  recipe: api.ApiRecipe,
+  steps: api.ApiRecipeStep[] = [],
+  ingredients: api.ApiRecipeIngredient[] = [],
+  photos: api.ApiRecipePhoto[] = [],
+): Recipe => ({
+  id: String(recipe.id),
+  ownerId: String(recipe.created_by_profile_id),
+  title: recipe.title,
+  description: recipe.description ?? '',
+  yield: '',
+  prepMinutes: recipe.preparation_time ?? 0,
+  cookMinutes: recipe.time_to_cook ?? 0,
+  instructions: byOrder(steps).map((step) => ({
+    id: String(step.id),
+    title: '',
+    body: step.instruction,
+  })),
+  ingredients: ingredients.map((ingredient) => ({
+    id: String(ingredient.ingredient_id),
+    quantity: '',
+    name: ingredient.name,
+  })),
+  gallery: byOrder(photos).map((photo) => ({
+    id: String(photo.id),
+    url: toDataUrl(photo.image_data),
+    caption: '',
+  })),
   isDraft: false,
-  isPublic: true,
+  isPublic: recipe.is_public,
 })
 
-const mockGetRecipe = async (viewerId: string | null, recipeId: string): Promise<Recipe> => {
-  await mockDelay()
-  const stored = localStorage.getItem(mockKey(recipeId))
-  if (!stored) return sampleRecipe(recipeId)
-
-  const recipe = readMockRecipe(stored)
-  //pretend to be the backend hiding drafts and private recipes from everyone but the owner
-  if ((recipe.isDraft || !recipe.isPublic) && recipe.ownerId !== viewerId) {
-    throw new Error('We could not find that recipe.')
-  }
-  return recipe
+const loadRecipe = async (id: number): Promise<Recipe> => {
+  const [recipe, steps, ingredients, photos] = await Promise.all([
+    api.getRecipe(id),
+    api.getRecipeSteps(id),
+    api.getRecipeIngredients(id),
+    api.getRecipePhotos(id),
+  ])
+  return fromApi(recipe, steps, ingredients, photos)
 }
 
-const mockGetMyRecipes = async (userId: string): Promise<Recipe[]> => {
-  await mockDelay()
-  const recipes: Recipe[] = []
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i)
-    const raw = key?.startsWith(MOCK_PREFIX) ? localStorage.getItem(key) : null
-    if (!raw) continue
-    const recipe = readMockRecipe(raw)
-    if (recipe.ownerId === userId) recipes.push(recipe)
-  }
-  return recipes
-}
+const toInput = (changes: RecipeChanges): api.RecipeInput => ({
+  title: changes.title,
+  ...(changes.description && { description: changes.description }),
+  timeToCook: changes.cookMinutes,
+  preparationTime: changes.prepMinutes,
+  isPublic: changes.isPublic,
+})
 
-//the gallery pictures are turned into data URLs so they can be kept in localStorage instead of on a server
-const mockSave = async (changes: RecipeChanges): Promise<Recipe> => {
-  const gallery = await Promise.all(
-    changes.gallery.map(async ({ id, url, caption, file }) => ({
-      id,
-      caption,
-      url: file ? await readAsDataUrl(file) : url,
-    })),
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+const sameList = <T>(a: T[], b: T[]) => a.length === b.length && a.every((item, i) => item === b[i])
+
+//steps are rewritten in order whenever any of them change, as order_id has to stay unique while moving them
+const saveSteps = async (
+  recipeId: number,
+  changes: RecipeChanges,
+  current: api.ApiRecipeStep[],
+) => {
+  const wanted = changes.instructions.map((step) => step.body)
+  const existing = byOrder(current)
+  if (
+    sameList(
+      wanted,
+      existing.map((step) => step.instruction),
+    )
   )
-  const saved: Recipe = { ...changes, gallery }
-  writeMockRecipe(saved)
-  return saved
+    return
+
+  for (const step of existing) await api.deleteRecipeStep(recipeId, step.id)
+  for (const [index, instruction] of wanted.entries()) {
+    await api.addRecipeStep(recipeId, { instruction, orderId: index + 1 })
+  }
 }
 
-const mockCreateRecipe = async (userId: string, changes: RecipeChanges): Promise<Recipe> => {
-  await mockDelay()
-  //pretend to be the backend picking the id and the owner
-  return mockSave({ ...changes, id: crypto.randomUUID(), ownerId: userId })
+//ingredients come from the shared catalogue, so each name is matched to an existing one or added to it,
+//then linked to the recipe in the same order as the form
+const saveIngredients = async (
+  recipeId: number,
+  changes: RecipeChanges,
+  current: api.ApiRecipeIngredient[],
+) => {
+  //a recipe can only link an ingredient once
+  const names = changes.ingredients
+    .map((ingredient) => ingredient.name)
+    .filter((name, index, all) => all.findIndex((other) => sameName(other, name)) === index)
+  const currentIds = current.map((ingredient) => ingredient.ingredient_id)
+  if (
+    sameList(
+      names.map((n) => n.toLowerCase()),
+      current.map((i) => i.name.toLowerCase()),
+    )
+  )
+    return
+
+  const catalogue = names.length ? await api.getIngredients() : []
+  const wantedIds: number[] = []
+  for (const name of names) {
+    const found = catalogue.find((ingredient) => sameName(ingredient.name, name))
+    wantedIds.push(found ? found.id : (await api.addIngredient({ name })).id)
+  }
+
+  for (const id of currentIds) await api.deleteRecipeIngredient(recipeId, id)
+  for (const id of wantedIds) await api.addRecipeIngredient(recipeId, id)
 }
 
-const mockUpdateRecipe = async (userId: string, changes: RecipeChanges): Promise<Recipe> => {
-  await mockDelay()
-  //pretend to be the backend owner check
-  if (changes.ownerId !== userId) throw new Error('You can only edit recipes you own.')
-  return mockSave(changes)
+//photos are re-uploaded in order whenever one is added, removed, replaced or moved
+const savePhotos = async (
+  recipeId: number,
+  changes: RecipeChanges,
+  current: api.ApiRecipePhoto[],
+) => {
+  const existing = byOrder(current)
+  const unchanged =
+    changes.gallery.every((image) => !image.file) &&
+    sameList(
+      changes.gallery.map((image) => image.id),
+      existing.map((photo) => String(photo.id)),
+    )
+  if (unchanged) return
+
+  for (const photo of existing) await api.deleteRecipePhoto(recipeId, photo.id)
+  for (const [index, image] of changes.gallery.entries()) {
+    await api.addRecipePhoto(recipeId, { imageData: toBase64(image.url), orderId: index + 1 })
+  }
 }
 
-//viewerId is only used by the mock, the real API works out who is signed in from the token
-export const getRecipe = (token: string | null, viewerId: string | null, recipeId: string) =>
-  API_URL ? fetchRecipe(token, recipeId) : mockGetRecipe(viewerId, recipeId)
+const saveChildren = async (
+  recipeId: number,
+  changes: RecipeChanges,
+  current: {
+    steps: api.ApiRecipeStep[]
+    ingredients: api.ApiRecipeIngredient[]
+    photos: api.ApiRecipePhoto[]
+  },
+) => {
+  await saveSteps(recipeId, changes, current.steps)
+  await saveIngredients(recipeId, changes, current.ingredients)
+  await savePhotos(recipeId, changes, current.photos)
+}
 
-//userId is only used by the mock, the real API works out who is signed in from the token
-export const getMyRecipes = (token: string, userId: string) =>
-  API_URL ? fetchMyRecipes(token) : mockGetMyRecipes(userId)
+//puts back what the backend can't store, so the page still shows what was just typed
+const keepUnstored = (saved: Recipe, changes: RecipeChanges): Recipe => ({
+  ...saved,
+  isDraft: changes.isDraft,
+  yield: changes.yield,
+  instructions: saved.instructions.map((step, index) => ({
+    ...step,
+    title: changes.instructions[index]?.title ?? '',
+  })),
+  ingredients: saved.ingredients.map((ingredient) => ({
+    ...ingredient,
+    quantity: changes.ingredients.find((c) => sameName(c.name, ingredient.name))?.quantity ?? '',
+  })),
+  gallery: saved.gallery.map((image, index) => ({
+    ...image,
+    caption: changes.gallery[index]?.caption ?? '',
+  })),
+})
 
-//saves a new recipe for the first time (as a draft or already published), userId is only used by the mock
-export const createRecipe = (token: string, userId: string, changes: RecipeChanges) =>
-  API_URL ? postRecipe(token, changes) : mockCreateRecipe(userId, changes)
+//the backend hides private recipes from everyone but the owner (404), so this only ever loads what they can see
+export const getRecipe = (recipeId: string) => friendly(() => loadRecipe(toApiId(recipeId)))
 
-//userId is only used by the mock, the real API works out who is signed in from the token
-export const updateRecipe = (token: string, userId: string, changes: RecipeChanges) =>
-  API_URL ? putRecipe(token, changes) : mockUpdateRecipe(userId, changes)
+//every recipe the signed in user has written, private ones included. Only the top level fields are loaded,
+//which is all the My recipes list shows
+export const getMyRecipes = (profileId: number) =>
+  friendly(async () =>
+    (await api.getRecipes())
+      .filter((recipe) => recipe.created_by_profile_id === profileId)
+      .map((recipe) => fromApi(recipe)),
+  )
+
+//the home page tiles, with how many comments and reactions each has
+export const getRecipeSummaries = (viewerProfileId: number | null) =>
+  friendly(async () => {
+    const recipes = await api.getRecipes()
+    return Promise.all(
+      recipes.map(async (recipe): Promise<RecipeSummary> => {
+        //a failed count shouldn't stop the tile showing
+        const [comments, reactions] = await Promise.all([
+          api.getRecipeComments(recipe.id).catch(() => []),
+          api.getRecipeReactions(recipe.id).catch(() => []),
+        ])
+        return {
+          id: String(recipe.id),
+          ownerId: String(recipe.created_by_profile_id),
+          title: recipe.title,
+          description: recipe.description ?? '',
+          isPublic: recipe.is_public,
+          comments: comments.length,
+          likes: reactions.length,
+          liked: reactions.some((reaction) => reaction.profile_id === viewerProfileId),
+        }
+      }),
+    )
+  })
+
+//saves a new recipe for the first time
+export const createRecipe = (changes: RecipeChanges) =>
+  friendly(async () => {
+    const created = await api.addRecipe(toInput(changes))
+    try {
+      await saveChildren(created.id, changes, { steps: [], ingredients: [], photos: [] })
+    } catch (e) {
+      const saved = await loadRecipe(created.id).catch(() => fromApi(created))
+      throw new PartialSaveError(
+        `Your recipe was saved, but not all of it: ${errorMessage(e)} Please try saving again.`,
+        keepUnstored(saved, changes),
+      )
+    }
+    return keepUnstored(await loadRecipe(created.id), changes)
+  })
+
+//the backend checks the signed in user owns the recipe (403 otherwise)
+export const updateRecipe = (changes: RecipeChanges) =>
+  friendly(async () => {
+    const id = toApiId(changes.id)
+    await api.updateRecipe(id, toInput(changes))
+    const [steps, ingredients, photos] = await Promise.all([
+      api.getRecipeSteps(id),
+      api.getRecipeIngredients(id),
+      api.getRecipePhotos(id),
+    ])
+    await saveChildren(id, changes, { steps, ingredients, photos })
+    return keepUnstored(await loadRecipe(id), changes)
+  })
+
+let likeReaction: Promise<api.ApiReaction | undefined> | null = null
+
+//likes are the "like" reaction type, which an admin has to add to the catalogue first.
+//liked says whether they've already reacted, which flips it
+export const setLiked = (recipeId: string, liked: boolean) =>
+  friendly(async () => {
+    const id = toApiId(recipeId)
+    if (!liked) {
+      await api.deleteRecipeReaction(id)
+      return
+    }
+    likeReaction ??= api
+      .getReactions()
+      .then((reactions) => reactions.find((reaction) => sameName(reaction.name, 'like')))
+    const reaction = await likeReaction
+    if (!reaction) {
+      likeReaction = null
+      throw new Error('Likes are not available yet.')
+    }
+    await api.addRecipeReaction(id, reaction.id)
+  })

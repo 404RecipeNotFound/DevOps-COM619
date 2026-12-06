@@ -1,4 +1,4 @@
-//turns a picked file into a data URL, used by the mocks so images can be kept in localStorage instead of on a server
+//turns a picked file into a data URL, for previews and for sending images to the API as Base64
 export const readAsDataUrl = (file: File) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader()

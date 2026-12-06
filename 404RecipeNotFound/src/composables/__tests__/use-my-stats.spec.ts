@@ -1,12 +1,11 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { summariseStats, useMyStats } from '@/composables/use-my-stats'
-import { blankRecipe, type Recipe } from '@/services/recipe-service'
 import { lastDays, STATS_PERIOD_DAYS, type UserStats } from '@/services/stats-service'
-import { setSession, clearSession } from '@/auth'
-
-//the mock services wait 300ms to feel like a real request
-const waitForMock = () => new Promise((resolve) => setTimeout(resolve, 350))
+import { clearSession, refreshSession } from '@/auth'
+import { addSignedInChef, useFakeBackend } from '@/testing/use-fake-backend'
+import type { FakeBackend } from '@/testing/fake-backend'
 
 //stats with the given likes per day, oldest first and today last
 const statsWith = (likes: number[], changes: Partial<UserStats> = {}): UserStats => ({
@@ -63,52 +62,73 @@ describe('lastDays', () => {
   })
 })
 
-describe('useMyStats with the mock service', () => {
-  beforeEach(() => {
+describe('useMyStats', () => {
+  let backend: FakeBackend
+  let profileId: number
+
+  beforeEach(async () => {
     setActivePinia(createPinia())
     clearSession()
-    localStorage.clear()
+    backend = useFakeBackend()
+    profileId = addSignedInChef(backend).profileId!
+    await refreshSession()
   })
 
-  const store = (ownerId: string, changes: Partial<Recipe> = {}) => {
-    const recipe = {
-      ...blankRecipe(ownerId),
-      id: crypto.randomUUID(),
-      title: 'Toast',
-      isDraft: false,
-      ...changes,
-    }
-    localStorage.setItem(`recipes.${recipe.id}`, JSON.stringify(recipe))
-    return recipe
-  }
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
 
-  it("only counts the user's own published, public recipes", async () => {
-    setSession('mock-token', { id: 'me', email: 'me@example.com' })
-    const shared = store('me', { title: 'Shared' })
-    store('me', { title: 'Draft', isDraft: true })
-    store('me', { title: 'Private', isPublic: false })
-    store('someone-else', { title: 'Not mine' })
+  it("only counts the user's own public recipes", async () => {
+    const shared = backend.addRecipe(profileId, { title: 'Shared' })
+    backend.addRecipe(profileId, { title: 'Private', isPublic: false })
+    const someoneElse = backend.addAccount({
+      username: 'other',
+      profile: { firstName: 'Other', surname: 'Cook' },
+    })
+    backend.addRecipe(someoneElse.profileId!, { title: 'Not mine' })
 
     const { stats } = useMyStats()
-    await waitForMock()
+    await flushPromises()
 
     expect(stats.value?.sharedRecipes).toBe(1)
-    expect(stats.value?.recipes.map((r) => r.recipeId)).toEqual([shared.id])
+    expect(stats.value?.recipes.map((r) => r.recipeId)).toEqual([String(shared.id)])
     expect(stats.value?.dailyLikes).toHaveLength(STATS_PERIOD_DAYS)
     //the total includes every recent like
     const recent = stats.value!.dailyLikes.reduce((n, d) => n + d.likes, 0)
     expect(stats.value!.totalLikes).toBeGreaterThanOrEqual(recent)
   })
 
+  it('counts the comments on each recipe from the backend', async () => {
+    const recipe = backend.addRecipe(profileId, { title: 'Toast' })
+    backend.comments.push(
+      ...[1, 2].map((n) => ({
+        id: 1000 + n,
+        uuid: `comment-${n}`,
+        recipe_id: recipe.id,
+        created_by_profile_id: profileId,
+        value: `Comment ${n}`,
+        is_pinned: false,
+        created_at: '2026-12-01T00:00:00Z',
+        last_modified: '2026-12-01T00:00:00Z',
+      })),
+    )
+
+    const { stats } = useMyStats()
+    await flushPromises()
+
+    expect(stats.value?.recipes[0]?.comments).toBe(2)
+    expect(stats.value?.totalComments).toBe(2)
+  })
+
   it('gives the same numbers every time it loads', async () => {
-    setSession('mock-token', { id: 'me', email: 'me@example.com' })
-    store('me')
+    backend.addRecipe(profileId, { title: 'Toast' })
 
     const first = useMyStats()
-    await waitForMock()
+    await flushPromises()
     const second = useMyStats()
-    await waitForMock()
+    await flushPromises()
 
+    expect(first.stats.value).not.toBeNull()
     expect(second.stats.value).toEqual(first.stats.value)
   })
 })

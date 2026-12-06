@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, type PropType } from 'vue'
 import { RouterLink } from 'vue-router'
 import foodImage from '@/assets/images/cake-hero.jpg'
 import HeadingText from '@/components/text/heading-text.vue'
@@ -36,6 +36,16 @@ const props = defineProps({
     type: Number,
     required: true,
   },
+  //whether the signed in user already likes it
+  liked: {
+    type: Boolean,
+    default: false,
+  },
+  //saves a like or unlike, leave it out and the heart only changes on the page
+  saveLike: {
+    type: Function as PropType<(liked: boolean) => Promise<void>>,
+    default: undefined,
+  },
 })
 
 //the title and the arrow icon take you to the recipe page, the comment count jumps straight to its comments
@@ -59,7 +69,7 @@ const recipeRoute = computed(() => ({ name: 'guest.recipe', params: { recipeId: 
       </p>
 
       <div class="flex flex-row items-center gap-x-5 h-12">
-        <likeCount class="h-5" :count="likes" />
+        <likeCount class="h-5" :count="likes" :active="liked" :save="saveLike" />
         <favouriteCount class="h-6" :count="favourites" />
         <RouterLink
           :to="{ ...recipeRoute, hash: '#comments' }"

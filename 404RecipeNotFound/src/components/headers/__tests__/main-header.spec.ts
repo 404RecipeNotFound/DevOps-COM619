@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createWebHistory } from 'vue-router'
 import MainHeader from '@/components/headers/main-header.vue'
 import { setSession, clearSession, isLoggedIn } from '@/auth'
+import { testUser } from '@/testing/use-fake-backend'
 import i18n from '@/lang/i18n'
 
 const router = createRouter({
@@ -11,6 +12,10 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'guest.home', component: { template: '<div>Home</div>' } },
     { path: '/auth', name: 'guest.auth', component: { template: '<div>Auth</div>' } },
+    //the signed in dropdown links to these
+    { path: '/profile', name: 'user.profile', component: { template: '<div />' } },
+    { path: '/profile/recipes', name: 'user.recipes', component: { template: '<div />' } },
+    { path: '/profile/stats', name: 'user.stats', component: { template: '<div />' } },
     {
       path: '/protected',
       name: 'auth.recipe.view',
@@ -39,7 +44,7 @@ describe('MainHeader component', () => {
   })
 
   it('renders user details and "Sign out" button when user is logged in', async () => {
-    setSession('mock-token', { id: 'user-1', name: 'Chef John', email: 'john@example.com' })
+    setSession(testUser({ name: 'Chef John' }))
 
     const wrapper = mount(MainHeader, {
       global: {
@@ -48,12 +53,14 @@ describe('MainHeader component', () => {
     })
 
     expect(wrapper.text()).toContain('Chef John')
+    //sign out is in the badge's dropdown
+    await wrapper.find('button').trigger('click')
     expect(wrapper.text()).toContain('Sign out')
     expect(wrapper.text()).not.toContain('Sign in')
   })
 
   it('logs out and redirects when "Sign out" is clicked from a protected route', async () => {
-    setSession('mock-token', { id: 'user-1', name: 'Chef John', email: 'john@example.com' })
+    setSession(testUser({ name: 'Chef John' }))
 
     await router.push('/protected')
 
@@ -63,6 +70,7 @@ describe('MainHeader component', () => {
       },
     })
 
+    await wrapper.find('button').trigger('click')
     const signOutBtn = wrapper.findAll('button').find((btn) => btn.text() === 'Sign out')
     expect(signOutBtn).toBeDefined()
 

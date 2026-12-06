@@ -25,16 +25,19 @@ export const useComments = (recipeId: string) => {
   const loading = ref(false)
   const error = ref('')
 
-  const requireToken = () => {
-    if (!auth.token) throw new Error('You need to be signed in to do that.')
-    return auth.token
+  //the cookie is what actually signs the request, this just saves a pointless round trip
+  const requireUser = () => {
+    if (!auth.user) throw new Error('You need to be signed in to do that.')
+    if (auth.user.profileId === null)
+      throw new Error('Please set up your profile before commenting.')
+    return auth.user
   }
 
   const load = async () => {
     error.value = ''
     loading.value = true
     try {
-      comments.value = await commentService.getComments(recipeId)
+      comments.value = await commentService.getComments(recipeId, auth.user)
     } catch (e) {
       error.value = toErrorMessage(e)
     } finally {
@@ -43,22 +46,24 @@ export const useComments = (recipeId: string) => {
   }
 
   const addComment = async (body: string) => {
-    const comment = await commentService.createComment(requireToken(), recipeId, body)
+    const comment = await commentService.createComment(recipeId, body, requireUser())
     comments.value = [comment, ...comments.value]
   }
 
   const editComment = async (commentId: string, body: string) => {
-    const updated = await commentService.updateComment(requireToken(), recipeId, commentId, body)
+    const updated = await commentService.updateComment(recipeId, commentId, body, requireUser())
     comments.value = comments.value.map((c) => (c.id === commentId ? updated : c))
   }
 
   const removeComment = async (commentId: string) => {
-    await commentService.deleteComment(requireToken(), recipeId, commentId)
+    requireUser()
+    await commentService.deleteComment(recipeId, commentId)
     comments.value = comments.value.filter((c) => c.id !== commentId)
   }
 
   //only the author gets the edit and delete buttons, the API still checks this too
-  const isOwnComment = (comment: RecipeComment) => comment.authorId === auth.user?.id
+  const isOwnComment = (comment: RecipeComment) =>
+    auth.user?.profileId != null && comment.authorId === String(auth.user.profileId)
 
   return { comments, loading, error, load, addComment, editComment, removeComment, isOwnComment }
 }

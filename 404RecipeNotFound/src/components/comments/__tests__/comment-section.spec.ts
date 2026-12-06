@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createWebHistory } from 'vue-router'
 import CommentSection from '@/components/comments/comment-section.vue'
 import { setSession, clearSession } from '@/auth'
+import { testUser } from '@/testing/use-fake-backend'
 import * as commentService from '@/services/comment-service'
 import type { RecipeComment } from '@/services/comment-service'
 
@@ -22,7 +23,8 @@ const router = createRouter({
 const comment = (overrides: Partial<RecipeComment> = {}): RecipeComment => ({
   id: 'c1',
   recipeId: '1',
-  authorId: 'chef-1',
+  //the profile id of testUser()
+  authorId: '1',
   authorName: 'Chef John',
   body: 'Lovely bake',
   createdAt: '2026-11-19T10:00:00Z',
@@ -55,7 +57,7 @@ describe('CommentSection component', () => {
   it('shows guests the comments and an empty state', async () => {
     const wrapper = await mountSection()
 
-    expect(commentService.getComments).toHaveBeenCalledWith('1')
+    expect(commentService.getComments).toHaveBeenCalledWith('1', null)
     expect(wrapper.text()).toContain('No comments yet.')
     expect(wrapper.find('textarea').exists()).toBe(true)
   })
@@ -79,7 +81,7 @@ describe('CommentSection component', () => {
   })
 
   it('lets a signed in user post a comment', async () => {
-    setSession('mock-token', { id: 'chef-1', email: 'chef@example.com', name: 'Chef John' })
+    setSession(testUser({ name: 'Chef John' }))
     vi.mocked(commentService.createComment).mockResolvedValue(comment({ body: 'So good' }))
     const wrapper = await mountSection()
 
@@ -87,14 +89,18 @@ describe('CommentSection component', () => {
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
-    expect(commentService.createComment).toHaveBeenCalledWith('mock-token', '1', 'So good')
+    expect(commentService.createComment).toHaveBeenCalledWith(
+      '1',
+      'So good',
+      expect.objectContaining({ profileId: 1 }),
+    )
     expect(wrapper.text()).toContain('Comments (1)')
     expect(wrapper.find('article').text()).toContain('So good')
     expect(wrapper.find('textarea').element.value).toBe('')
   })
 
   it('shows an error instead of posting an empty comment', async () => {
-    setSession('mock-token', { id: 'chef-1', email: 'chef@example.com' })
+    setSession(testUser({ name: 'Chef John' }))
     const wrapper = await mountSection()
 
     await wrapper.find('form').trigger('submit')
@@ -105,7 +111,7 @@ describe('CommentSection component', () => {
   })
 
   it('only shows edit and delete on the signed in user’s own comments', async () => {
-    setSession('mock-token', { id: 'chef-1', email: 'chef@example.com' })
+    setSession(testUser({ name: 'Chef John' }))
     vi.mocked(commentService.getComments).mockResolvedValue([
       comment(),
       comment({ id: 'c2', authorId: 'someone-else', authorName: 'Someone Else' }),
@@ -119,7 +125,7 @@ describe('CommentSection component', () => {
   })
 
   it('edits a comment using the same comment form', async () => {
-    setSession('mock-token', { id: 'chef-1', email: 'chef@example.com' })
+    setSession(testUser({ name: 'Chef John' }))
     vi.mocked(commentService.getComments).mockResolvedValue([comment()])
     vi.mocked(commentService.updateComment).mockResolvedValue(
       comment({ body: 'Even better the next day', updatedAt: '2026-11-20T10:00:00Z' }),
@@ -135,10 +141,10 @@ describe('CommentSection component', () => {
     await flushPromises()
 
     expect(commentService.updateComment).toHaveBeenCalledWith(
-      'mock-token',
       '1',
       'c1',
       'Even better the next day',
+      expect.objectContaining({ profileId: 1 }),
     )
     expect(wrapper.find('article textarea').exists()).toBe(false)
     expect(wrapper.find('article').text()).toContain('Even better the next day')
@@ -146,7 +152,7 @@ describe('CommentSection component', () => {
   })
 
   it('cancelling an edit keeps the original comment', async () => {
-    setSession('mock-token', { id: 'chef-1', email: 'chef@example.com' })
+    setSession(testUser({ name: 'Chef John' }))
     vi.mocked(commentService.getComments).mockResolvedValue([comment()])
     const wrapper = await mountSection()
 
@@ -159,7 +165,7 @@ describe('CommentSection component', () => {
   })
 
   it('asks before deleting a comment', async () => {
-    setSession('mock-token', { id: 'chef-1', email: 'chef@example.com' })
+    setSession(testUser({ name: 'Chef John' }))
     vi.mocked(commentService.getComments).mockResolvedValue([comment()])
     vi.mocked(commentService.deleteComment).mockResolvedValue()
     const wrapper = await mountSection()
@@ -174,13 +180,13 @@ describe('CommentSection component', () => {
     await buttonByText(wrapper, 'Yes, delete').trigger('click')
     await flushPromises()
 
-    expect(commentService.deleteComment).toHaveBeenCalledWith('mock-token', '1', 'c1')
+    expect(commentService.deleteComment).toHaveBeenCalledWith('1', 'c1')
     expect(wrapper.find('article').exists()).toBe(false)
     expect(wrapper.text()).toContain('No comments yet.')
   })
 
   it('shows the error if a comment cannot be deleted', async () => {
-    setSession('mock-token', { id: 'chef-1', email: 'chef@example.com' })
+    setSession(testUser({ name: 'Chef John' }))
     vi.mocked(commentService.getComments).mockResolvedValue([comment()])
     vi.mocked(commentService.deleteComment).mockRejectedValue(new Error('Server says no.'))
     const wrapper = await mountSection()
