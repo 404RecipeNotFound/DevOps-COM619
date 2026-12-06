@@ -5,7 +5,6 @@ import layout from '@/components/layouts/main-layout.vue'
 import hero from '@/components/heros/recipe-hero.vue'
 import textContainer from '@/components/containers/custom-description-container.vue'
 import recipeMetaValue from '@/components/recipes/recipe-meta-value.vue'
-import NavButton from '@/components/buttons/nav-button.vue'
 import horizontalBorderDivider from '@/components/dividers/horizontal-border-divider.vue'
 import recipeDetailedMetaValue from '@/components/recipes/recipe-detailed-meta-value.vue'
 import recipeMetaValueContainer from '@/components/recipes/recipe-section-details-container.vue'
@@ -14,11 +13,12 @@ import recipeIngredientsEditor from '@/components/recipes/edit/recipe-ingredient
 import recipeInstructionsEditor from '@/components/recipes/edit/recipe-instructions-editor.vue'
 import recipeGalleryEditor from '@/components/recipes/edit/recipe-gallery-editor.vue'
 import recipeVisibilityToggle from '@/components/recipes/edit/recipe-visibility-toggle.vue'
-import recipeStatusBadges from '@/components/recipes/recipe-status-badges.vue'
+import recipeHeroActions from '@/components/recipes/recipe-hero-actions.vue'
 import recipeSectionTabs from '@/components/recipes/recipe-section-tabs.vue'
 import labelledInput from '@/components/forms/inputs/labelled-input.vue'
 import labelledTextarea from '@/components/forms/inputs/labelled-textarea.vue'
 import formError from '@/components/forms/alerts/form-error.vue'
+import successBanner from '@/components/forms/alerts/success-banner.vue'
 import commentSection from '@/components/comments/comment-section.vue'
 import { useRecipe } from '@/composables/use-recipe'
 import { useRecipeForm } from '@/composables/use-recipe-form'
@@ -65,6 +65,14 @@ const viewRoute = computed(() => ({
 
 //comments only make sense on a published recipe, and stay out of the way while editing
 const showComments = computed(() => !!recipe.value && !recipe.value.isDraft && !isEditing.value)
+
+//where the icons on the hero go, undefined hides the icon. both keep the section that's open
+const commentsRoute = computed(() =>
+  showComments.value ? { ...viewRoute.value, hash: '#comments' } : undefined,
+)
+const editRoute = computed(() =>
+  isOwner.value ? { ...viewRoute.value, name: 'auth.recipe.edit' } : undefined,
+)
 
 //links like a tile's comment count go to #comments, but the section only appears once the recipe has loaded,
 //which is after the router has already tried to scroll to it
@@ -162,7 +170,18 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 <template>
   <layout>
     <template #content>
-      <hero :hero-text="heroText" />
+      <!--only ever has a message for the owner, straight after they save or publish-->
+      <success-banner v-model="success" />
+      <hero :hero-text="heroText">
+        <template v-if="recipe && !isEditing" #actions>
+          <recipe-hero-actions
+            :is-draft="recipe.isDraft"
+            :is-public="recipe.isPublic"
+            :comments-route="commentsRoute"
+            :edit-route="editRoute"
+          />
+        </template>
+      </hero>
       <p
         v-if="loading && !recipe"
         class="py-3 font-body text-sm text-(--colour-text-muted)"
@@ -175,32 +194,11 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
       <component
         :is="isEditing ? 'form' : 'article'"
         v-else-if="recipe"
-        class="flex flex-col w-full h-full overflow-scroll py-3 gap-y-3"
+        class="flex flex-col w-full py-3 gap-y-3"
         :class="[pagePadding, isEditing && 'pb-40 md:pb-28']"
         :novalidate="isEditing || undefined"
         @submit.prevent="save()"
       >
-        <p
-          v-if="success && !isEditing"
-          role="status"
-          class="font-body text-xs text-green-700 dark:text-green-400"
-        >
-          {{ success }}
-        </p>
-        <!--only the owner can ever load a draft or private recipe, but say so in case they share the link-->
-        <div v-if="isOwner && !isEditing" class="flex flex-row flex-wrap items-center gap-2">
-          <recipeStatusBadges :is-draft="recipe.isDraft" :is-public="recipe.isPublic" />
-          <span
-            v-if="recipe.isDraft || !recipe.isPublic"
-            class="font-body text-xs text-(--colour-text-muted)"
-          >
-            {{
-              recipe.isDraft
-                ? 'Only you can see this draft until you publish it.'
-                : 'Only you can see this recipe.'
-            }}
-          </span>
-        </div>
         <!--Recipe description-->
         <section v-if="isEditing" class="flex flex-col gap-y-3">
           <labelled-input v-model="draft.title" label="Title" placeholder="e.g. Banana bread" />
@@ -242,20 +240,13 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         </section>
         <horizontalBorderDivider />
         <section class="flex flex-col w-full h-grow items-center justify-between">
-          <!--on mobile the tabs fill the row, with edit recipe full width underneath-->
-          <div class="flex flex-col w-full gap-3 py-4 md:flex-row md:items-center">
+          <!--on mobile the tabs fill the row-->
+          <div class="flex flex-col w-full py-4 md:flex-row md:items-center">
             <!--while editing, switching section mustn't add history, so cancel's "go back" leaves the editor-->
             <recipeSectionTabs
               :current="currentSection"
               :counts="sectionCounts"
               :replace="isEditing"
-            />
-            <NavButton
-              v-if="isOwner && !editing"
-              class="md:ml-auto max-md:text-center"
-              label="Edit recipe"
-              route-name="auth.recipe.edit"
-              :query="{ section: currentSection }"
             />
           </div>
           <horizontalBorderDivider />
@@ -328,9 +319,8 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
           </div>
         </section>
         <!--save bar, styled like the header and pinned to the bottom of the window so it's always to hand
-        while editing - fixed rather than sticky, as main and this form are both overflow containers, which
-        stops sticky following the window. the form's extra bottom padding (above) keeps the last of the
-        content from hiding behind it.
+        while editing. the form's extra bottom padding (above) keeps the last of the content from hiding
+        behind it.
         on mobile the visibility toggle sits above one row of equal width buttons, on desktop it's all one line-->
         <footer
           v-if="isEditing"

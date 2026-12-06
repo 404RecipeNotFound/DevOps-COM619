@@ -25,7 +25,7 @@ const toggleOpen = () => {
     <!-- Expandable Content -->
     <div class="text-sm grow">
       <p
-        class="font-body text-(--colour-text-muted) transition-all duration-300"
+        class="font-body text-(--colour-text-muted) wrap-break-word transition-all duration-300"
         :class="{ 'line-clamp-5': !isOpen }"
       >
         <slot />

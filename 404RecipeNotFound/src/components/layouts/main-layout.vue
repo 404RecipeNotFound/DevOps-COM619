@@ -4,11 +4,9 @@ import mainHeader from '@/components/headers/main-header.vue'
 </script>
 
 <template>
-  <div
-    class="flex flex-col w-full min-h-screen overflow-x-clip"
-  >
+  <div class="flex flex-col w-full min-h-screen overflow-x-clip">
     <mainHeader />
-    <main class="flex flex-col flex-1 size-full custom-background-soft overflow-y-scroll">
+    <main class="flex flex-col flex-1 size-full custom-background-soft">
       <slot name="content" />
     </main>
   </div>

@@ -11,9 +11,15 @@ import heroImage from '@/assets/images/cake-hero.jpg'
     <div class="absolute inset-0 bg-gray-800/40 pointer-events-none"></div>
 
     <!-- our hero title -->
-    <div class="absolute inset-0 flex flex-row py-12 px-6 h-full w-full text-gray-50">
-      <div class="flex flex-row items-center h-24 gap-x-2">
+    <div
+      class="absolute inset-0 flex flex-row justify-between gap-x-6 py-12 px-6 h-full w-full text-gray-50"
+    >
+      <div class="flex flex-row items-center h-24 gap-x-2 min-w-0">
         <slot />
+      </div>
+      <!-- top right corner, above the title on mobile so they don't fight for space -->
+      <div v-if="$slots.actions" class="shrink-0 max-md:absolute max-md:top-3 max-md:right-4">
+        <slot name="actions" />
       </div>
     </div>
   </div>
