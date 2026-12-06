@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import horizontalBorderDivider from '@/components/dividers/horizontal-border-divider.vue'
 import headingText from '@/components/text/heading-text.vue'
 import bodyText from '@/components/text/body-text.vue'
 import formError from '@/components/forms/alerts/form-error.vue'
@@ -14,14 +15,52 @@ const props = defineProps<{
   recipeId: string
 }>()
 
+defineEmits<{
+  (e: 'close'): void
+}>()
+
 const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()
 
-const { comments, loading, error, load, addComment, editComment, removeComment, isOwnComment } =
-  useComments(props.recipeId)
+const {
+  comments,
+  visibleComments,
+  hasMore,
+  showMore,
+  loading,
+  error,
+  load,
+  addComment,
+  editComment,
+  removeComment,
+  isOwnComment,
+} = useComments(props.recipeId)
 
 onMounted(load)
+
+//an empty element after the last comment. the next batch is added as it gets close to the screen, so the reader
+//can keep scrolling without ever reaching a gap
+const listEnd = ref<HTMLElement | null>(null)
+let observer: IntersectionObserver | undefined
+
+//also runs after each batch, as a new observer reports straight away if the end is still close by
+watch(
+  [listEnd, () => visibleComments.value.length],
+  () => {
+    observer?.disconnect()
+    if (!listEnd.value) return
+    observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) showMore()
+      },
+      { rootMargin: '0px 0px 600px 0px' },
+    )
+    observer.observe(listEnd.value)
+  },
+  { flush: 'post' },
+)
+onBeforeUnmount(() => observer?.disconnect())
 
 //anyone can read and write in the comment box, but posting while signed out sends them to sign in first
 //the draft is kept for this tab, so it's back in the box when sign in brings them back here
@@ -33,50 +72,84 @@ const postComment = async (body: string) => {
   if (auth.isLoggedIn) return addComment(body)
 
   sessionStorage.setItem(draftKey, body)
-  await router.push({ name: 'guest.auth', query: { redirect: route.fullPath } })
+  //#comments opens the comments again when they come back
+  const { path, query } = route
+  const redirect = router.resolve({ path, query, hash: '#comments' }).fullPath
+  await router.push({ name: 'guest.auth', query: { redirect } })
 }
 </script>
 
 <template>
-  <!--the scroll margin keeps the heading clear of the sticky header when something links to #comments-->
+  <!--laid out like the recipe's own sections (recipe-section-details-container), so it reads as the next part of
+  the article. the scroll margin keeps the top clear of the sticky header, and the height while loading leaves
+  enough page to scroll it up there. tabindex lets the page move focus here when it's opened-->
   <section
     id="comments"
-    class="flex flex-col gap-y-5 scroll-mt-24"
+    tabindex="-1"
+    class="flex flex-col scroll-mt-24 outline-none"
+    :class="loading && 'min-h-screen'"
     aria-labelledby="comments-heading"
   >
-    <headingText
-      id="comments-heading"
-      :heading-text="comments.length ? `Comments (${comments.length})` : 'Comments'"
-      :heading-number="2"
-      class="text-2xl text-(--colour-text)"
-    />
-
-    <commentForm
-      label="Leave a comment"
-      :initial-body="draft"
-      :action="postComment"
-      clear-on-submit
-    />
-
-    <p v-if="loading" role="status" class="font-body text-xs text-(--colour-text-muted)">
-      Loading comments...
-    </p>
-    <formError v-else-if="error" :error="error" />
-    <bodyText
-      v-else-if="!comments.length"
-      body-text="No comments yet. Be the first to share your thoughts."
-      class="text-xs text-(--colour-text-muted)"
-    />
-
-    <ul v-if="comments.length" class="flex flex-col gap-y-3">
-      <li v-for="comment in comments" :key="comment.id">
-        <commentItem
-          :comment="comment"
-          :can-manage="isOwnComment(comment)"
-          :save="(body: string) => editComment(comment.id, body)"
-          :remove="() => removeComment(comment.id)"
+    <horizontalBorderDivider />
+    <div class="flex flex-col w-full gap-y-4 py-6 md:flex-row md:gap-x-5 md:py-8">
+      <!--follows the reader down the list on desktop, so hide is always to hand-->
+      <div
+        class="flex flex-col w-full gap-y-2 md:sticky md:top-28 md:self-start md:w-64 md:shrink-0 md:gap-y-3"
+      >
+        <headingText
+          id="comments-heading"
+          :heading-text="comments.length ? `Comments (${comments.length})` : 'Comments'"
+          :heading-number="2"
+          class="text-(--colour-accents) text-2xl md:text-3xl"
         />
-      </li>
-    </ul>
+        <p class="font-body text-(--colour-text-muted) text-sm">
+          Share a tip, or how yours turned out.
+        </p>
+        <button
+          type="button"
+          aria-controls="comments"
+          aria-expanded="true"
+          class="flex flex-row items-center gap-x-1.5 w-fit font-body text-xs text-(--colour-accents) hover:underline hover:cursor-pointer"
+          @click="$emit('close')"
+        >
+          <i-lucide-chevron-up class="size-4" aria-hidden="true" />
+          Hide comments
+        </button>
+      </div>
+
+      <div class="flex flex-col w-full min-w-0 gap-y-5">
+        <commentForm
+          label="Leave a comment"
+          :initial-body="draft"
+          :action="postComment"
+          clear-on-submit
+        />
+
+        <p v-if="loading" role="status" class="font-body text-xs text-(--colour-text-muted)">
+          Loading comments...
+        </p>
+        <formError v-else-if="error" :error="error" />
+        <bodyText
+          v-else-if="!comments.length"
+          body-text="No comments yet. Be the first to share your thoughts."
+          class="text-xs text-(--colour-text-muted)"
+        />
+
+        <ul
+          v-if="comments.length"
+          class="flex flex-col divide-y divide-(--colour-header-border) border-t border-(--colour-header-border)"
+        >
+          <li v-for="comment in visibleComments" :key="comment.id">
+            <commentItem
+              :comment="comment"
+              :can-manage="isOwnComment(comment)"
+              :save="(body: string) => editComment(comment.id, body)"
+              :remove="() => removeComment(comment.id)"
+            />
+          </li>
+        </ul>
+        <div v-if="hasMore" ref="listEnd" class="h-px" aria-hidden="true" />
+      </div>
+    </div>
   </section>
 </template>

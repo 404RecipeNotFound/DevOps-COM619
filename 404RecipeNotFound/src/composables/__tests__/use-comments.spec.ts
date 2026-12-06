@@ -6,6 +6,7 @@ import {
   useCommentForm,
   validateComment,
   COMMENT_MAX_LENGTH,
+  COMMENTS_PER_PAGE,
 } from '@/composables/use-comments'
 import { OTHER_AUTHOR_NAME } from '@/services/comment-service'
 import { addSignedInChef, useFakeBackend } from '@/testing/use-fake-backend'
@@ -77,6 +78,16 @@ describe('useComments composable', () => {
     await reloaded.load()
     expect(reloaded.comments.value.map((c) => c.body)).toEqual(['Second', 'First!'])
     expect(backend.comments.map((c) => c.value)).toEqual(['First!', 'Second'])
+  })
+
+  it('a new comment does not push the last one shown off the end', async () => {
+    await signInAs('chef')
+    const { visibleComments, hasMore, addComment } = useComments(recipeId)
+    for (let i = 1; i <= COMMENTS_PER_PAGE + 1; i++) await addComment(`Comment ${i}`)
+
+    expect(visibleComments.value[0]?.body).toBe(`Comment ${COMMENTS_PER_PAGE + 1}`)
+    expect(visibleComments.value[COMMENTS_PER_PAGE]?.body).toBe('Comment 1')
+    expect(hasMore.value).toBe(false)
   })
 
   it('keeps comments separate for each recipe', async () => {

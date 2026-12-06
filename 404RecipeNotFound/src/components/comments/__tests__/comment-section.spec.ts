@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createRouter, createWebHistory } from 'vue-router'
@@ -71,7 +71,7 @@ describe('CommentSection component', () => {
 
     expect(commentService.createComment).not.toHaveBeenCalled()
     expect(router.currentRoute.value.name).toBe('guest.auth')
-    expect(router.currentRoute.value.query.redirect).toBe('/recipes/1')
+    expect(router.currentRoute.value.query.redirect).toBe('/recipes/1#comments')
 
     await router.push('/recipes/1')
     const returned = await mountSection()
@@ -183,6 +183,45 @@ describe('CommentSection component', () => {
     expect(commentService.deleteComment).toHaveBeenCalledWith('1', 'c1')
     expect(wrapper.find('article').exists()).toBe(false)
     expect(wrapper.text()).toContain('No comments yet.')
+  })
+
+  describe('with more than one batch of comments', () => {
+    //jsdom doesn't have IntersectionObserver, so this stands in for the end of the list coming into view
+    let reachEnd: () => void
+
+    beforeEach(() => {
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
+            reachEnd = () => callback([{ isIntersecting: true }])
+          }
+          observe() {}
+          disconnect() {}
+        },
+      )
+    })
+
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    it('shows 50 at a time as the reader gets to the end', async () => {
+      vi.mocked(commentService.getComments).mockResolvedValue(
+        Array.from({ length: 120 }, (_, i) => comment({ id: `c${i}` })),
+      )
+      const wrapper = await mountSection()
+      expect(wrapper.text()).toContain('Comments (120)')
+      expect(wrapper.findAll('article')).toHaveLength(50)
+
+      reachEnd()
+      await flushPromises()
+      expect(wrapper.findAll('article')).toHaveLength(100)
+
+      reachEnd()
+      await flushPromises()
+      expect(wrapper.findAll('article')).toHaveLength(120)
+    })
   })
 
   it('shows the error if a comment cannot be deleted', async () => {
