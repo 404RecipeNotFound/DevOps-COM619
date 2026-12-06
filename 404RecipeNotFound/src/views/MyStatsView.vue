@@ -38,7 +38,7 @@ const cardClass =
 <template>
   <layout sidebar-note="A little look at how much people are enjoying your cooking.">
     <template #content>
-      <div class="flex flex-col w-full max-w-4xl">
+      <div class="flex flex-col w-full">
         <heading-text heading-text="My stats" class="text-4xl text-(--colour-accents) mb-2" />
         <p class="font-body text-xs text-(--colour-text-muted) mb-6">
           How your recipes are going down with everyone else.

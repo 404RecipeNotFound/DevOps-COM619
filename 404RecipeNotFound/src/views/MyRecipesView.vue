@@ -12,7 +12,7 @@ const { recipes, loading, error } = useMyRecipes()
 <template>
   <layout sidebar-note="Everything you've written, drafts included. Only you can see your drafts.">
     <template #content>
-      <div class="flex flex-col w-full max-w-4xl">
+      <div class="flex flex-col w-full">
         <div class="flex flex-col gap-3 mb-6 md:flex-row md:items-end md:justify-between">
           <div class="flex flex-col">
             <heading-text heading-text="My recipes" class="text-4xl text-(--colour-accents) mb-2" />
