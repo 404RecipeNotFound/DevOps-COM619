@@ -41,10 +41,19 @@ jobs:
       # If you wish to fail your job when the Quality Gate is red, uncomment the
       # following lines. This would typically be used to fail a deployment.
       - uses: SonarSource/sonarqube-quality-gate-action@cf038b0e0cdecfa9e56c198bbb7d21d751d62c3b # v1.2.0
+        id: quality_gate
         timeout-minutes: 5
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
+      # the quality gate step only says "404" if SonarQube failed to process the scan, this prints the real reason
+      - name: Show why the quality gate step failed
+        if: always() && steps.quality_gate.outcome == 'failure'
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+        run: bash scripts/show-sonar-task-error.sh
 
       - name: Retrieve SonarQube Issues
         id: retrieve_sonar
