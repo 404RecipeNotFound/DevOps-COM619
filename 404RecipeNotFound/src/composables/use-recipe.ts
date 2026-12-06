@@ -1,6 +1,6 @@
 import { ref, computed, watch, toValue, type MaybeRefOrGetter } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import { getRecipe, blankRecipe, type Recipe } from '@/services/recipe-service'
+import { getRecipe, blankRecipe, isUnsaved, type Recipe } from '@/services/recipe-service'
 
 //loads a recipe and works out whether the signed in user is allowed to edit it.
 //an empty recipeId means "New recipe": nothing is loaded or stored, the editor just starts from a blank recipe
@@ -12,10 +12,13 @@ export const useRecipe = (recipeId: MaybeRefOrGetter<string>) => {
   const loading = ref(false)
   const error = ref('')
 
-  //this only decides what the page shows - the backend still has to check ownership when saving
-  const isOwner = computed(
-    () => !!recipe.value && !!auth.user && recipe.value.ownerId === auth.user.id,
-  )
+  //this only decides what the page shows - the backend still checks ownership when saving.
+  //a new recipe belongs to whoever is writing it, even before they have a profile (saving will ask for one)
+  const isOwner = computed(() => {
+    if (!recipe.value || !auth.user) return false
+    if (isUnsaved(recipe.value)) return true
+    return auth.user.profileId != null && recipe.value.ownerId === String(auth.user.profileId)
+  })
 
   //bumped on every load so a slow response for an old recipe can't overwrite a newer one
   let latestRequest = 0
@@ -25,14 +28,14 @@ export const useRecipe = (recipeId: MaybeRefOrGetter<string>) => {
     error.value = ''
 
     if (!toValue(recipeId)) {
-      recipe.value = auth.user ? blankRecipe(auth.user.id) : null
+      recipe.value = auth.user ? blankRecipe(String(auth.user.profileId ?? '')) : null
       loading.value = false
       return
     }
 
     loading.value = true
     try {
-      const loaded = await getRecipe(auth.token, auth.user?.id ?? null, toValue(recipeId))
+      const loaded = await getRecipe(toValue(recipeId))
       if (request === latestRequest) recipe.value = loaded
     } catch (e) {
       if (request !== latestRequest) return

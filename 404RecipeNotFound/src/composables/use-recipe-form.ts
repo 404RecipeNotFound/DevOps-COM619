@@ -4,6 +4,7 @@ import {
   createRecipe,
   updateRecipe,
   isUnsaved,
+  PartialSaveError,
   type Recipe,
   type RecipeChanges,
   type RecipeIngredient,
@@ -13,9 +14,10 @@ import {
 import { readAsDataUrl } from '@/utils/read-as-data-url'
 
 export const GALLERY_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-//kept small so the mock can store the pictures in localStorage, raise this once the API is storing them
-export const GALLERY_MAX_BYTES = 1024 * 1024
+//the backend takes recipe photos up to 5MB
+export const GALLERY_MAX_BYTES = 5 * 1024 * 1024
 
+//the backend allows up to 500, kept shorter so titles fit on the tiles
 export const TITLE_MAX_LENGTH = 100
 
 //what the form edits - the times are strings because that's what the number inputs give back
@@ -46,7 +48,7 @@ export const newInstruction = (): RecipeInstruction => ({
 //returns an error message if the file can't be used in the gallery, otherwise an empty string
 export const validateGalleryImage = (file: File) => {
   if (!GALLERY_TYPES.includes(file.type)) return 'Please choose JPG, PNG or WebP images.'
-  if (file.size > GALLERY_MAX_BYTES) return 'Please choose images smaller than 1MB.'
+  if (file.size > GALLERY_MAX_BYTES) return 'Please choose images smaller than 5MB.'
   return ''
 }
 
@@ -157,10 +159,13 @@ export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
     error.value = validate(publishing)
     if (error.value) return false
 
-    const token = auth.token
     const user = auth.user
-    if (!token || !user || !recipe.value) {
+    if (!user || !recipe.value) {
       error.value = 'You need to be signed in to do that.'
+      return false
+    }
+    if (user.profileId === null) {
+      error.value = 'Please set up your profile before writing recipes.'
       return false
     }
 
@@ -170,8 +175,8 @@ export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
       const changes = toChanges(recipe.value, publish)
       //a new recipe isn't stored anywhere until this first save
       recipe.value = isUnsaved(recipe.value)
-        ? await createRecipe(token, user.id, changes)
-        : await updateRecipe(token, user.id, changes)
+        ? await createRecipe(changes)
+        : await updateRecipe(changes)
       //reset straight away rather than waiting for the watcher, so hasChanges is false before the view navigates
       reset()
       if (wasDraft && !recipe.value.isDraft) success.value = 'Your recipe has been published.'
@@ -179,6 +184,8 @@ export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
       else success.value = 'Your recipe has been saved.'
       return true
     } catch (e) {
+      //a new recipe that got created part way still exists, so later saves need to update it, not make another
+      if (e instanceof PartialSaveError) recipe.value = e.recipe
       error.value = e instanceof Error ? e.message : 'Something went wrong, please try again.'
       return false
     } finally {

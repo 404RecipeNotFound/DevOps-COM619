@@ -1,29 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
-
-//these use the mocked auth/recipe/stats services, so no backend is needed
-const signIn = async (page: Page) => {
-  await page.goto('/auth')
-  await page.getByPlaceholder('you@example.com').fill('test@example.com')
-  await page.getByPlaceholder('Enter your password').fill('password1')
-  await page.locator('form').getByRole('button', { name: 'Sign in' }).click()
-  await expect(page).toHaveURL('/')
-}
-
-//publishes a public recipe through the editor, so the stats page has something to show
-const publishRecipe = async (page: Page, title: string) => {
-  await page.goto('/recipes/new')
-  await page.getByPlaceholder('e.g. Banana bread').fill(title)
-  await page.getByRole('link', { name: 'Ingredients' }).click()
-  await page.getByRole('button', { name: '+ Add ingredient' }).click()
-  await page.getByPlaceholder('e.g. Plain flour').fill('Bread')
-  await page.getByRole('link', { name: 'Instructions' }).click()
-  await page.getByRole('button', { name: '+ Add step' }).click()
-  await page.getByPlaceholder('What should the cook do?').fill('Toast it.')
-  await page.getByRole('button', { name: 'Publish' }).click()
-  await expect(
-    page.getByRole('status').filter({ hasText: 'Your recipe has been published.' }),
-  ).toBeVisible()
-}
+import { test, expect, signIn, testUserProfileId } from './fixtures'
 
 test.describe('my stats page', () => {
   test('sends signed out users to the sign in page', async ({ page }) => {
@@ -46,15 +21,17 @@ test.describe('my stats page', () => {
       await expect(page.getByRole('heading', { name: 'My stats' })).toBeVisible()
     })
 
-    test('asks for a published recipe before there are any stats', async ({ page }) => {
+    test('asks for a public recipe before there are any stats', async ({ page, backend }) => {
+      //private recipes can't be liked, so they don't count
+      backend.addRecipe(testUserProfileId(backend), { title: 'Secret stew', isPublic: false })
       await page.goto('/profile/stats')
       await expect(page.getByText('Your stats will appear here')).toBeVisible()
       await page.getByRole('link', { name: 'Go to my recipes' }).click()
       await expect(page).toHaveURL('/profile/recipes')
     })
 
-    test('shows the most liked recipe, totals and the daily chart', async ({ page }) => {
-      await publishRecipe(page, 'Buttered toast')
+    test('shows the most liked recipe, totals and the daily chart', async ({ page, backend }) => {
+      backend.addRecipe(testUserProfileId(backend), { title: 'Buttered toast' })
       await page.goto('/profile/stats')
 
       await expect(page.getByRole('heading', { name: 'Likes in the last 15 days' })).toBeVisible()
@@ -65,7 +42,7 @@ test.describe('my stats page', () => {
 
       const top = page.getByRole('region', { name: 'Your most loved recipe' })
       await top.getByRole('link', { name: 'Buttered toast' }).click()
-      await expect(page).toHaveURL(/\/recipes\/[\w-]+$/)
+      await expect(page).toHaveURL(/\/recipes\/\d+$/)
     })
   })
 })

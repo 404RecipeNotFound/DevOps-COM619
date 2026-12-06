@@ -7,30 +7,28 @@ import formSubmitButton from '@/components/forms/buttons/form-submit-button.vue'
 import formError from '@/components/forms/alerts/form-error.vue'
 import formSwitchPrompt from '@/components/forms/navigation/form-switch-prompt.vue'
 import { useSignUp } from '@/composables/use-sign-up'
+import { PASSWORD_HINT } from '@/auth'
 
 defineEmits<{
   (e: 'switch-to-sign-in'): void
 }>()
 
-const { name, email, password, confirmPassword, error, loading, submit } = useSignUp()
+const { username, email, password, confirmPassword, error, loading, submit } = useSignUp()
 </script>
 
 <template>
   <div class="flex flex-col w-full">
-    <headingText
-      heading-text="Join the table"
-      class="text-3xl text-(--colour-accents) mb-2"
-    />
+    <headingText heading-text="Join the table" class="text-3xl text-(--colour-accents) mb-2" />
     <p class="font-body text-xs text-(--colour-text-muted) mb-6">
       Create an account to save your favourites and share a little kitchen inspiration.
     </p>
 
     <form class="flex flex-col gap-y-4" novalidate @submit.prevent="submit">
       <labelledInput
-        v-model="name"
-        label="Name"
-        placeholder="Your name"
-        autocomplete="name"
+        v-model="username"
+        label="Username"
+        placeholder="Choose a username"
+        autocomplete="username"
       />
 
       <emailInput v-model="email" />
@@ -40,7 +38,7 @@ const { name, email, password, confirmPassword, error, loading, submit } = useSi
         label="Password"
         placeholder="Create a password"
         autocomplete="new-password"
-        hint="Use at least 8 characters, with a letter and a number."
+        :hint="PASSWORD_HINT"
       />
 
       <labelledPasswordInput
