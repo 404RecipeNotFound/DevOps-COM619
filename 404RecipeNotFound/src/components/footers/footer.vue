@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { RouterLink } from 'vue-router'
 import logoWithName from '@/components/icons/app-logo-with-name.vue'
 
 defineProps({
@@ -24,18 +25,18 @@ defineProps({
         </div>
 
         <nav aria-label="Legal and policies" class="flex items-center gap-4">
-          <a
-            href="#privacy-policy-stub"
+          <RouterLink
+            :to="{ name: 'guest.privacy-policy' }"
             class="underline underline-offset-2 hover:text-(--colour-accents) transition-colors"
           >
             Privacy Policy
-          </a>
-          <a
-            href="#terms-of-use-stub"
+          </RouterLink>
+          <RouterLink
+            :to="{ name: 'guest.terms-of-use' }"
             class="underline underline-offset-2 hover:text-(--colour-accents) transition-colors"
           >
             Terms of Use
-          </a>
+          </RouterLink>
           <span class="opacity-65">&copy; {{ year }}</span>
         </nav>
       </div>
