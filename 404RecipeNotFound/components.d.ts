@@ -29,6 +29,7 @@ declare module 'vue' {
     EditableListItem: typeof import('./src/components/recipes/edit/editable-list-item.vue')['default']
     EmailInput: typeof import('./src/components/forms/inputs/email-input.vue')['default']
     FavouriteCountIcon: typeof import('./src/components/icons/interactions/favourite-count-icon.vue')['default']
+    Footer: typeof import('./src/components/footers/footer.vue')['default']
     FormError: typeof import('./src/components/forms/alerts/form-error.vue')['default']
     FormSubmitButton: typeof import('./src/components/forms/buttons/form-submit-button.vue')['default']
     FormSwitchPrompt: typeof import('./src/components/forms/navigation/form-switch-prompt.vue')['default']
