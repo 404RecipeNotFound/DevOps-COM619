@@ -5,29 +5,28 @@ import { flushPromises } from '@vue/test-utils'
 import { useMyRecipes } from '@/composables/use-my-recipes'
 import { useRecipe } from '@/composables/use-recipe'
 import { useRecipeForm, newIngredient } from '@/composables/use-recipe-form'
-import { blankRecipe, type Recipe } from '@/services/recipe-service'
-import { clearSession, refreshSession } from '@/auth'
-import { addSignedInChef, useFakeBackend } from '@/testing/use-fake-backend'
-import type { FakeBackend } from '@/testing/fake-backend'
+import { blankRecipe, getRecipe, type Recipe, type RecipeFilter } from '@/services/recipe-service'
+import { signInAs, useFakeBackend } from '@/testing/use-fake-backend'
+import type { FakeAccount, FakeBackend } from '@/testing/fake-backend'
 
 describe('creating and publishing recipes', () => {
   let backend: FakeBackend
-  let me: number
+  let me: FakeAccount
 
-  const signInAs = async (username: string) => {
-    backend.signIn(username)
-    await refreshSession()
+  const newRecipe = () => ref<Recipe | null>(blankRecipe(me.uuid))
+  const sugar = () => ({ ...newIngredient(), name: 'caster sugar', quantity: '50g' })
+
+  const myRecipeIds = async (filter?: RecipeFilter) => {
+    const { recipes } = useMyRecipes(filter)
+    await flushPromises()
+    return recipes.value.map((r) => r.id)
   }
-
-  const newRecipe = () => ref<Recipe | null>(blankRecipe(String(me)))
 
   beforeEach(async () => {
     setActivePinia(createPinia())
-    clearSession()
     backend = useFakeBackend()
-    me = addSignedInChef(backend).profileId!
-    addSignedInChef(backend, 'someone')
-    await signInAs('chef')
+    me = backend.addAccount('chef')
+    await signInAs(backend, me)
   })
 
   afterEach(() => {
@@ -38,14 +37,14 @@ describe('creating and publishing recipes', () => {
     const { recipe, isOwner, loading } = useRecipe('')
     await flushPromises()
 
-    expect(recipe.value).toMatchObject({ id: '', ownerId: String(me), title: '', isDraft: true })
+    expect(recipe.value).toMatchObject({ id: '', ownerId: me.uuid, title: '', isDraft: true })
     expect(recipe.value?.isPublic).toBe(true)
     expect(isOwner.value).toBe(true)
     expect(loading.value).toBe(false)
     expect(backend.recipes).toHaveLength(0)
   })
 
-  it('only creates a new recipe once it is saved', async () => {
+  it('only creates a new recipe once it is saved, and keeps it as a draft', async () => {
     const recipe = newRecipe()
     const { draft, success, hasChanges, submit } = useRecipeForm(recipe)
 
@@ -54,57 +53,64 @@ describe('creating and publishing recipes', () => {
     expect(backend.recipes).toHaveLength(0)
 
     expect(await submit()).toBe(true)
-    expect(recipe.value?.id).not.toBe('')
-    expect(recipe.value).toMatchObject({ ownerId: String(me), title: 'Toast', isDraft: true })
+    expect(recipe.value).toMatchObject({ ownerId: me.uuid, title: 'Toast', isDraft: true })
     expect(success.value).toBe('Your draft has been saved.')
-    expect(backend.recipes).toMatchObject([{ title: 'Toast', created_by_profile_id: me }])
-
-    const { recipes } = useMyRecipes()
-    await flushPromises()
-    expect(recipes.value.map((r) => r.id)).toEqual([recipe.value?.id])
+    expect(backend.recipes).toMatchObject([
+      {
+        uuid: recipe.value?.id,
+        authorUuid: me.uuid,
+        title: 'Toast',
+        isDraft: true,
+        isPublic: true,
+      },
+    ])
+    expect(await myRecipeIds()).toEqual([recipe.value?.id])
   })
 
-  it('saves steps, ingredients and times, and keeps what the backend cannot store on the page', async () => {
+  it('publishes everything in the form, and it all comes back after a reload', async () => {
     const recipe = newRecipe()
     const { draft, submit } = useRecipeForm(recipe)
 
-    draft.value.title = 'Toast'
+    draft.value.title = 'Buns'
     draft.value.prepMinutes = '2'
     draft.value.cookMinutes = '3'
-    draft.value.yield = '1 slice'
-    draft.value.ingredients = [{ ...newIngredient(), name: 'Bread', quantity: '1 slice' }]
-    draft.value.instructions = [{ id: 's1', title: 'Toast it', body: 'Toast the bread.' }]
+    draft.value.yield = '12'
+    draft.value.ingredients = [sugar()]
+    draft.value.instructions = [{ id: 's1', title: 'Mix it', body: 'Mix the sugar in.' }]
     expect(await submit({ publish: true })).toBe(true)
 
-    expect(backend.recipes[0]).toMatchObject({ preparation_time: 2, time_to_cook: 3 })
-    expect(backend.steps).toMatchObject([{ instruction: 'Toast the bread.', order_id: 1 }])
-    expect(backend.ingredients.map((i) => i.name)).toEqual(['Bread'])
-    expect(backend.links).toHaveLength(1)
-    //not stored, but still shown until the page reloads
-    expect(recipe.value).toMatchObject({ yield: '1 slice', isDraft: false })
-    expect(recipe.value?.ingredients[0]?.quantity).toBe('1 slice')
-    expect(recipe.value?.instructions[0]?.title).toBe('Toast it')
+    //step titles aren't stored, but still show until the page reloads
+    expect(recipe.value?.instructions[0]?.title).toBe('Mix it')
 
     const reloaded = useRecipe(recipe.value!.id)
     await flushPromises()
-    expect(reloaded.recipe.value).toMatchObject({ title: 'Toast', yield: '', isDraft: false })
-    expect(reloaded.recipe.value?.instructions.map((s) => s.body)).toEqual(['Toast the bread.'])
-    expect(reloaded.recipe.value?.ingredients.map((i) => i.name)).toEqual(['Bread'])
+    expect(reloaded.recipe.value).toMatchObject({
+      title: 'Buns',
+      yield: '12',
+      prepMinutes: 2,
+      cookMinutes: 3,
+      isDraft: false,
+      isPublic: true,
+      ingredients: [{ name: 'Caster Sugar', quantity: '50g' }],
+      instructions: [{ title: '', body: 'Mix the sugar in.' }],
+    })
   })
 
-  it('needs ingredients and steps before publishing, and saves nothing until then', async () => {
-    const recipe = newRecipe()
-    const { draft, error, success, submit } = useRecipeForm(recipe)
+  it('needs ingredients, steps and a yield before publishing, and saves nothing until then', async () => {
+    const { draft, error, success, submit } = useRecipeForm(newRecipe())
 
     draft.value.title = 'Toast'
     expect(await submit({ publish: true })).toBe(false)
     expect(error.value).toBe('Add at least one ingredient before publishing.')
-    draft.value.ingredients = [{ ...newIngredient(), name: 'Bread' }]
+    draft.value.ingredients = [sugar()]
     expect(await submit({ publish: true })).toBe(false)
     expect(error.value).toBe('Add at least one step before publishing.')
+    draft.value.instructions = [{ id: 's1', title: '', body: 'Toast the bread.' }]
+    expect(await submit({ publish: true })).toBe(false)
+    expect(error.value).toBe('Say how many your recipe makes before publishing.')
     expect(backend.recipes).toHaveLength(0)
 
-    draft.value.instructions = [{ id: 's1', title: '', body: 'Toast the bread.' }]
+    draft.value.yield = '1'
     expect(await submit({ publish: true })).toBe(true)
     expect(success.value).toBe('Your recipe has been published.')
     expect(backend.recipes).toHaveLength(1)
@@ -123,52 +129,97 @@ describe('creating and publishing recipes', () => {
     expect(backend.recipes).toMatchObject([{ title: 'Better toast' }])
   })
 
-  it('saves the public/private toggle', async () => {
-    const recipe = newRecipe()
-    const { draft, hasChanges, submit } = useRecipeForm(recipe)
-
-    draft.value.title = 'Secret sauce'
-    draft.value.isPublic = false
-    expect(await submit()).toBe(true)
-    expect(recipe.value?.isPublic).toBe(false)
-    expect(backend.recipes[0]?.is_public).toBe(false)
-    expect(hasChanges.value).toBe(false)
-  })
-
-  it('needs a profile before saving a recipe', async () => {
-    backend.addAccount({ username: 'newbie' })
-    await signInAs('newbie')
-    const recipe = ref<Recipe | null>(blankRecipe(''))
-    const { draft, error, submit } = useRecipeForm(recipe)
-
+  it('keeps what was typed when only part of a new recipe is saved, then finishes the same one', async () => {
+    const { draft, error, submit } = useRecipeForm(newRecipe())
     draft.value.title = 'Toast'
+    draft.value.description = 'Bread, but better.'
+    vi.stubGlobal('fetch', (path: string, init: RequestInit) =>
+      init.method === 'PUT'
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : backend.fetch(path, init),
+    )
+
     expect(await submit()).toBe(false)
-    expect(error.value).toBe('Please set up your profile before writing recipes.')
+    await flushPromises()
+    expect(error.value).toContain('Only the title of your recipe was saved')
+    expect(draft.value.description).toBe('Bread, but better.')
+
+    vi.stubGlobal('fetch', backend.fetch)
+    expect(await submit()).toBe(true)
+    expect(backend.recipes).toMatchObject([{ title: 'Toast', description: 'Bread, but better.' }])
   })
 
-  it('only lists the signed in users own recipes, private ones included', async () => {
-    const pie = backend.addRecipe(me, { title: 'Apple pie' })
-    const bread = backend.addRecipe(me, { title: 'Zucchini bread', isPublic: false })
-    backend.addRecipe(me + 1, { title: 'Not mine' })
+  it('filters their recipes, most recently edited first', async () => {
+    const someone = backend.addAccount('someone')
+    const pie = backend.addRecipe(me, { title: 'Pie' })
+    const draft = backend.addRecipe(me, { title: 'Draft', isDraft: true })
+    const secret = backend.addRecipe(me, { title: 'Secret', isPublic: false })
+    const theirs = backend.addRecipe(someone, { title: 'Theirs' })
+    const hidden = backend.addRecipe(someone, { title: 'Now private', isPublic: false })
+    backend.addRecipe(someone, { title: 'Not a favourite' })
+    for (const recipe of [pie, theirs, hidden]) backend.addReaction(recipe, me, 'favourite')
 
-    const { recipes } = useMyRecipes()
+    expect(await myRecipeIds()).toEqual([secret.uuid, draft.uuid, pie.uuid])
+    expect(await myRecipeIds('drafts')).toEqual([draft.uuid])
+    expect(await myRecipeIds('published')).toEqual([secret.uuid, pie.uuid])
+    expect(await myRecipeIds('private')).toEqual([secret.uuid])
+    expect(await myRecipeIds('favourites')).toEqual([theirs.uuid, pie.uuid])
+
+    //editing one moves it to the top
+    const recipe = ref<Recipe | null>(await getRecipe(pie.uuid))
+    expect(await useRecipeForm(recipe).submit()).toBe(true)
+    expect(await myRecipeIds()).toEqual([pie.uuid, secret.uuid, draft.uuid])
+  })
+
+  it('ignores a slow response for a filter that is no longer selected', async () => {
+    const pie = backend.addRecipe(me, { title: 'Pie' })
+    const draft = backend.addRecipe(me, { title: 'Draft', isDraft: true })
+    let finishFirst = () => {}
+    vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+      if (path.includes('isDraft=false')) {
+        await new Promise<void>((resolve) => (finishFirst = resolve))
+      }
+      return backend.fetch(path, init)
+    })
+    const filter = ref<RecipeFilter>('published')
+    const { recipes, loading } = useMyRecipes(filter)
+
+    filter.value = 'drafts'
     await flushPromises()
-    expect(recipes.value.map((r) => r.id)).toEqual([String(pie.id), String(bread.id)])
+    finishFirst()
+    await flushPromises()
+
+    expect(recipes.value.map((r) => r.id)).toEqual([draft.uuid])
+    expect(recipes.value.map((r) => r.id)).not.toContain(pie.uuid)
+    expect(loading.value).toBe(false)
+  })
+
+  it('says so when the list cannot be loaded', async () => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 404 }))
+    const { recipes, error } = useMyRecipes()
+    await flushPromises()
+    expect(recipes.value).toEqual([])
+    expect(error.value).toBe('Your recipes could not be loaded, please try again later.')
   })
 
   it('hides private recipes from everyone but the owner', async () => {
     const hidden = backend.addRecipe(me, { title: 'Secret', isPublic: false })
 
-    await signInAs('someone')
-    const theirs = useRecipe(String(hidden.id))
+    const mine = useRecipe(hidden.uuid)
+    await flushPromises()
+    expect(mine.recipe.value?.id).toBe(hidden.uuid)
+    expect(mine.isOwner.value).toBe(true)
+
+    await signInAs(backend, backend.addAccount('someone'))
+    const theirs = useRecipe(hidden.uuid)
     await flushPromises()
     expect(theirs.recipe.value).toBeNull()
     expect(theirs.error.value).toBe('We could not find that recipe.')
+  })
 
-    await signInAs('chef')
-    const mine = useRecipe(String(hidden.id))
+  it('says an old numeric recipe link could not be found', async () => {
+    const { error } = useRecipe('12')
     await flushPromises()
-    expect(mine.recipe.value?.id).toBe(String(hidden.id))
-    expect(mine.isOwner.value).toBe(true)
+    expect(error.value).toBe('We could not find that recipe.')
   })
 })

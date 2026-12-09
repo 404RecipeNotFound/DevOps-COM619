@@ -1,9 +1,7 @@
-//The signed in user's profile, through /recipe/me/profile (see src/auth/api/profile.ts).
-//Signup only makes the account, so the first save here creates the profile and later saves update it.
-import { ApiError, createMyProfile, updateMyProfile } from '@/auth/api'
+//The signed in user's profile, through /account (see src/auth/api/account.ts).
+//Names and the picture are saved by separate requests, so only what changed is sent.
+import { ApiError, updateAccount, updateProfilePicture } from '@/auth/api'
 import { refreshSession, type AuthUser } from '@/auth'
-import { readAsDataUrl } from '@/utils/read-as-data-url'
-import { toBase64 } from '@/utils/base64-image'
 
 export interface ProfileChanges {
   firstName: string
@@ -12,31 +10,41 @@ export interface ProfileChanges {
 }
 
 const profileErrorMessage = (e: unknown) => {
-  if (e instanceof ApiError && e.status === 401) return 'You need to be signed in to do that.'
-  if (e instanceof ApiError && e.status === 400) {
-    return 'Please check your name and picture. Names can be up to 100 characters, pictures up to 2MB.'
+  if (e instanceof ApiError) {
+    if (e.status === 401 || e.status === 403) return 'You need to be signed in to do that.'
+    //the backend doesn't have these endpoints yet
+    if (e.status === 404) return 'Your profile cannot be saved yet, please try again later.'
+    if (e.status === 413) return 'That picture is too large.'
+    if (e.status === 400) return e.message
   }
   return 'Something went wrong, please try again.'
 }
 
-//saves the profile and returns the refreshed signed in user
-export const saveProfile = async (user: AuthUser, changes: ProfileChanges): Promise<AuthUser> => {
-  //a PUT without a picture clears it, so send the current one back unless there's a new one
-  const picture = changes.avatar ? await readAsDataUrl(changes.avatar) : user.avatarUrl
-  const profile = {
-    firstName: changes.firstName,
-    surname: changes.surname,
-    ...(picture && { profilePictureThumbnail: toBase64(picture) }),
+//saves the profile and refreshes the signed in user
+export const saveProfile = async (user: AuthUser, changes: ProfileChanges): Promise<void> => {
+  const { firstName, surname, avatar } = changes
+  const nameChanged = firstName !== user.firstName || surname !== user.surname
+  try {
+    if (nameChanged) await updateAccount({ firstName, surname })
+  } catch (e) {
+    throw new Error(profileErrorMessage(e))
   }
 
   try {
-    if (user.profileId === null) await createMyProfile(profile)
-    else await updateMyProfile(profile)
-    //picks up the new profileId after a first save, and whatever the backend actually stored
-    const refreshed = await refreshSession()
-    if (!refreshed) throw new ApiError(401, 'Signed out')
-    return refreshed
+    if (avatar) await updateProfilePicture(avatar)
   } catch (e) {
-    throw new Error(profileErrorMessage(e))
+    //the name is already saved by now, so the page needs to show it
+    if (nameChanged) await refreshSession().catch(() => {})
+    throw new Error(
+      nameChanged
+        ? `Your name was saved, but not your picture. ${profileErrorMessage(e)}`
+        : profileErrorMessage(e),
+    )
+  }
+
+  try {
+    await refreshSession()
+  } catch {
+    throw new Error('Your profile was saved, but could not be reloaded. Please refresh the page.')
   }
 }

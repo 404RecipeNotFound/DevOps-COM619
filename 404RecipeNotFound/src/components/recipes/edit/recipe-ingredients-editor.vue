@@ -4,10 +4,13 @@ import labelledInput from '@/components/forms/inputs/labelled-input.vue'
 import actionButton from '@/components/buttons/action-button.vue'
 import { useEditableList } from '@/composables/use-editable-list'
 import { newIngredient } from '@/composables/use-recipe-form'
+import { INGREDIENTS } from '@/data/ingredients'
 import type { RecipeIngredient } from '@/services/recipe-service'
 
 const ingredients = defineModel<RecipeIngredient[]>({ required: true })
 const { add, update, remove, moveUp, moveDown } = useEditableList(ingredients)
+
+const ingredientNames = INGREDIENTS.map((ingredient) => ingredient.name)
 </script>
 
 <template>
@@ -36,7 +39,8 @@ const { add, update, remove, moveUp, moveDown } = useEditableList(ingredients)
       <labelled-input
         class="grow"
         label="Ingredient"
-        placeholder="e.g. Plain flour"
+        placeholder="e.g. Caster Sugar"
+        :suggestions="ingredientNames"
         :model-value="ingredient.name"
         @update:model-value="update(index, { name: $event })"
       />

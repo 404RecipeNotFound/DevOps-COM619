@@ -4,6 +4,7 @@ import {
   createRecipe,
   updateRecipe,
   isUnsaved,
+  MAX_PHOTOS,
   PartialSaveError,
   type Recipe,
   type RecipeChanges,
@@ -11,16 +12,21 @@ import {
   type RecipeInstruction,
   type NewRecipeImage,
 } from '@/services/recipe-service'
+import { findIngredient } from '@/data/ingredients'
 import { readAsDataUrl } from '@/utils/read-as-data-url'
 
+//the backend only takes JPEG and PNG so far, so a WebP is refused when it's uploaded
 export const GALLERY_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 //the backend takes recipe photos up to 5MB
 export const GALLERY_MAX_BYTES = 5 * 1024 * 1024
 
-//the backend allows up to 500, kept shorter so titles fit on the tiles
+//the backend has no limit, this is so titles fit on the tiles
 export const TITLE_MAX_LENGTH = 100
+//the backend's limits
+export const MAX_MINUTES = 24 * 60
+export const QUANTITY_MAX_LENGTH = 100
 
-//what the form edits - the times are strings because that's what the number inputs give back
+//what the form edits - the yield and times are strings so they can be left blank while typing
 export interface RecipeDraft {
   title: string
   description: string
@@ -76,7 +82,8 @@ const toDraft = (recipe: Recipe | null): RecipeDraft => ({
   isPublic: recipe?.isPublic ?? true,
 })
 
-const isWholeNumber = (value: string) => /^\d+$/.test(value.trim())
+//number inputs give back a number once something has been typed, whatever the type says
+const isWholeNumber = (value: string) => /^\d+$/.test(String(value).trim())
 
 //all the state and logic behind editing a recipe, so the view only has to worry about the template
 export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
@@ -92,7 +99,12 @@ export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
     error.value = ''
   }
   //start again whenever a different recipe is loaded
-  watch(recipe, reset)
+  //unless only part of it was saved, when what they typed still needs saving
+  let keepDraft = false
+  watch(recipe, () => {
+    if (!keepDraft) reset()
+    keepDraft = false
+  })
 
   const totalMinutes = computed(
     () => (Number(draft.value.prepMinutes) || 0) + (Number(draft.value.cookMinutes) || 0),
@@ -105,7 +117,7 @@ export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
     isPublic: draft.value.isPublic,
     title: draft.value.title.trim(),
     description: draft.value.description.trim(),
-    yield: draft.value.yield.trim(),
+    yield: String(draft.value.yield).trim(),
     prepMinutes: Number(draft.value.prepMinutes),
     cookMinutes: Number(draft.value.cookMinutes),
     ingredients: draft.value.ingredients.map((item) => ({
@@ -131,22 +143,40 @@ export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
   //a draft can be saved half finished, but a recipe needs ingredients and steps before anyone else sees it
   const validate = (publishing: boolean) => {
     const { title, prepMinutes, cookMinutes, ingredients, instructions, gallery } = draft.value
+    const makes = String(draft.value.yield).trim()
     if (!title.trim()) return 'Please give your recipe a title.'
     if (title.trim().length > TITLE_MAX_LENGTH)
       return `Your title must be ${TITLE_MAX_LENGTH} characters or fewer.`
     if (!isWholeNumber(prepMinutes) || !isWholeNumber(cookMinutes))
       return 'Prep and cook times must be whole numbers of minutes.'
+    if (Number(prepMinutes) > MAX_MINUTES || Number(cookMinutes) > MAX_MINUTES)
+      return 'Prep and cook times can be up to 24 hours (1440 minutes) each.'
+    if (makes && (!isWholeNumber(makes) || Number(makes) < 1))
+      return 'Yield must be a whole number, like 8.'
 
     const blankIngredient = ingredients.findIndex((item) => !item.name.trim())
     if (blankIngredient !== -1) return `Ingredient ${blankIngredient + 1} needs a name.`
+
+    for (const [index, item] of ingredients.entries()) {
+      const name = item.name.trim()
+      const found = findIngredient(name)
+      if (!found) return `We don't have "${name}", please pick an ingredient from the suggestions.`
+      if (ingredients.findIndex((other) => findIngredient(other.name) === found) !== index)
+        return `${found.name} is in your ingredients twice.`
+      if (!item.quantity.trim()) return `${found.name} needs a quantity.`
+      if (item.quantity.trim().length > QUANTITY_MAX_LENGTH)
+        return `Quantities must be ${QUANTITY_MAX_LENGTH} characters or fewer.`
+    }
 
     const blankInstruction = instructions.findIndex((item) => !item.body.trim())
     if (blankInstruction !== -1) return `Step ${blankInstruction + 1} needs some instructions.`
 
     if (gallery.some((image) => !image.url)) return 'One of your gallery images is missing.'
+    if (gallery.length > MAX_PHOTOS) return `A recipe can have up to ${MAX_PHOTOS} photos.`
 
     if (publishing && !ingredients.length) return 'Add at least one ingredient before publishing.'
     if (publishing && !instructions.length) return 'Add at least one step before publishing.'
+    if (publishing && !makes) return 'Say how many your recipe makes before publishing.'
     return ''
   }
 
@@ -159,13 +189,8 @@ export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
     error.value = validate(publishing)
     if (error.value) return false
 
-    const user = auth.user
-    if (!user || !recipe.value) {
+    if (!auth.user || !recipe.value) {
       error.value = 'You need to be signed in to do that.'
-      return false
-    }
-    if (user.profileId === null) {
-      error.value = 'Please set up your profile before writing recipes.'
       return false
     }
 
@@ -185,7 +210,10 @@ export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
       return true
     } catch (e) {
       //a new recipe that got created part way still exists, so later saves need to update it, not make another
-      if (e instanceof PartialSaveError) recipe.value = e.recipe
+      if (e instanceof PartialSaveError) {
+        keepDraft = true
+        recipe.value = e.recipe
+      }
       error.value = e instanceof Error ? e.message : 'Something went wrong, please try again.'
       return false
     } finally {

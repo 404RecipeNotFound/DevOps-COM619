@@ -1,26 +1,24 @@
-//the signed in account, built from GET /recipe/me plus the profile (if they've made one)
+//the signed in account, built from GET /api/v1/auth/me
 export interface AuthUser {
-  //the username, which is what the backend identifies accounts by
+  //the account's uuid, which recipes and comments use to say who wrote them
   id: string
-  username: string
   email: string
-  //null until they've set up their profile, which recipes, comments and reactions need
-  profileId: number | null
-  firstName?: string
-  surname?: string
+  firstName: string
+  surname: string
   //first name and surname together, for showing on the page
-  name?: string
+  name: string
   //the profile picture as a data URL
   avatarUrl?: string
-  //ISO date string of when the profile was made, e.g. "2024-10-01T12:00:00Z"
+  //ISO date string of when the account was made
   createdAt?: string
 }
 
 export interface AuthCredentials {
-  username: string
+  email: string
   password: string
 }
 
 export interface RegisterDetails extends AuthCredentials {
-  email: string
+  firstName: string
+  surname: string
 }

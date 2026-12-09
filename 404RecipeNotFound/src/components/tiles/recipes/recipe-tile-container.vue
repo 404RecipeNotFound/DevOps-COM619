@@ -4,7 +4,12 @@ import { useRouter, useRoute } from 'vue-router'
 import RecipeTile from '@/components/tiles/recipes/recipe-tile.vue'
 import formError from '@/components/forms/alerts/form-error.vue'
 import { useAuthStore } from '@/stores/auth'
-import { getRecipeSummaries, setLiked, type RecipeSummary } from '@/services/recipe-service'
+import {
+  getRecipeSummaries,
+  setFavourited,
+  setLiked,
+  type RecipeSummary,
+} from '@/services/recipe-service'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -16,7 +21,7 @@ const error = ref('')
 
 onMounted(async () => {
   try {
-    recipes.value = await getRecipeSummaries(auth.user?.profileId ?? null)
+    recipes.value = await getRecipeSummaries(auth.isLoggedIn)
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Something went wrong, please try again.'
   } finally {
@@ -24,19 +29,24 @@ onMounted(async () => {
   }
 })
 
-//the backend only knows the author's profile id, so the only name it can give is the viewer's own
-const creatorOf = (recipe: RecipeSummary) =>
-  auth.user?.profileId != null && recipe.ownerId === String(auth.user.profileId)
-    ? 'Your recipe'
-    : ''
+//tiles only come with the author's id, so the only one it can name is the viewer
+const creatorOf = (recipe: RecipeSummary) => (recipe.ownerId === auth.user?.id ? 'Your recipe' : '')
 
-//liking needs an account, so signed out users are sent to sign in first
+//likes and favourites need an account, so signed out users are sent to sign in first
+const requireSignIn = async () => {
+  if (auth.isLoggedIn) return
+  await router.push({ name: 'guest.auth', query: { redirect: route.fullPath } })
+  throw new Error('Sign in to like and favourite recipes.')
+}
+
 const saveLike = (recipe: RecipeSummary) => async (liked: boolean) => {
-  if (!auth.isLoggedIn) {
-    await router.push({ name: 'guest.auth', query: { redirect: route.fullPath } })
-    throw new Error('Sign in to like recipes.')
-  }
+  await requireSignIn()
   await setLiked(recipe.id, liked)
+}
+
+const saveFavourite = (recipe: RecipeSummary) => async (favourited: boolean) => {
+  await requireSignIn()
+  await setFavourited(recipe.id, favourited)
 }
 </script>
 
@@ -58,7 +68,10 @@ const saveLike = (recipe: RecipeSummary) => async (liked: boolean) => {
         :likes="recipe.likes"
         :liked="recipe.liked"
         :save-like="saveLike(recipe)"
-        :favourites="0"
+        :favourites="recipe.favourites"
+        :favourited="recipe.favourited"
+        :save-favourite="saveFavourite(recipe)"
+        :image-url="recipe.imageUrl"
         :comments="recipe.comments"
       />
     </li>

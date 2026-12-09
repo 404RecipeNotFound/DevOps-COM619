@@ -1,39 +1,32 @@
-import { ref, computed } from 'vue'
-import { useAuthStore } from '@/stores/auth'
-import { getMyRecipes, type Recipe } from '@/services/recipe-service'
+import { ref, watch, toValue, type MaybeRefOrGetter } from 'vue'
+import { getMyRecipes, type RecipeFilter, type RecipeListItem } from '@/services/recipe-service'
 
-//the signed in user's own recipes for the My recipes page, drafts included
-export const useMyRecipes = () => {
-  const auth = useAuthStore()
-
-  const recipes = ref<Recipe[]>([])
+//the recipes for the My recipes page, loaded again whenever the filter changes
+export const useMyRecipes = (filter: MaybeRefOrGetter<RecipeFilter> = 'all') => {
+  const recipes = ref<RecipeListItem[]>([])
   const loading = ref(false)
   const error = ref('')
 
-  //drafts first so unfinished recipes are easy to get back to, then alphabetical
-  const sorted = computed(() =>
-    [...recipes.value].sort(
-      (a, b) => Number(b.isDraft) - Number(a.isDraft) || a.title.localeCompare(b.title),
-    ),
-  )
+  //bumped on every load so a slow response for an old filter can't overwrite a newer one
+  let latestRequest = 0
 
   const load = async () => {
-    const profileId = auth.user?.profileId
-    //no profile means they can't have written anything yet
-    if (profileId == null) return
-
+    const request = ++latestRequest
+    recipes.value = []
     loading.value = true
     error.value = ''
     try {
-      recipes.value = await getMyRecipes(profileId)
+      const loaded = await getMyRecipes(toValue(filter))
+      if (request === latestRequest) recipes.value = loaded
     } catch (e) {
+      if (request !== latestRequest) return
       error.value = e instanceof Error ? e.message : 'Something went wrong, please try again.'
     } finally {
-      loading.value = false
+      if (request === latestRequest) loading.value = false
     }
   }
 
-  load()
+  watch(() => toValue(filter), load, { immediate: true })
 
-  return { recipes: sorted, loading, error, load }
+  return { recipes, loading, error, load }
 }

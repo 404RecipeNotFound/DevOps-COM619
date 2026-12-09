@@ -10,7 +10,7 @@ import {
   createGalleryImage,
   validateGalleryImage,
 } from '@/composables/use-recipe-form'
-import type { NewRecipeImage } from '@/services/recipe-service'
+import { MAX_PHOTOS, type NewRecipeImage } from '@/services/recipe-service'
 
 const gallery = defineModel<NewRecipeImage[]>({ required: true })
 const { add, update, remove, moveUp, moveDown } = useEditableList(gallery)
@@ -99,7 +99,7 @@ const onFileChange = async (event: Event) => {
     <form-error :error="error" />
     <action-button label="+ Add photos" @click="pickImages()" />
     <span class="font-body text-[0.65rem] text-(--colour-text-muted)">
-      JPG, PNG or WebP, up to 5MB each.
+      JPG, PNG or WebP, up to 5MB each and {{ MAX_PHOTOS }} photos in total.
     </span>
     <input
       ref="fileInput"

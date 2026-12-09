@@ -1,375 +1,143 @@
 # Backend API reference for the frontend
 
-This document lists the HTTP endpoints currently implemented by the Spring backend and the frontend helpers that call them. Requests use the `/recipe` base path.
+Every endpoint the frontend uses on the Spring backend ([COM619-Controller](https://github.com/404RecipeNotFound/COM619-Controller)). The typed helpers are in [`src/auth/api/`](../src/auth/api/), one file per group below.
 
 ## Request setup
 
-In local development, Vite proxies `/recipe/*` to the backend on port `8082`. Use relative URLs so the browser treats the calls as same-origin.
+- In development Vite proxies `/api/v1`, `/guest` and `/recipe` to the backend (see [`vite.config.ts`](../vite.config.ts)), so use relative URLs.
+- Everything except signup and login needs the token from login, sent as `Authorization: Bearer <token>`. The helpers add it.
+- Requests and responses are JSON in camelCase, apart from photo uploads. Records are identified by `uuid`.
+- Errors have a `detail` saying what went wrong, which becomes the message of the `ApiError` the helpers throw. A request without a valid token gets a `403` with no body.
 
-- Use `credentials: "same-origin"` on requests. The browser sends the `AUTH_TOKEN` cookie automatically; frontend code must not read or store the JWT.
-- Every `POST` requires a CSRF token. Call `GET /recipe/csrf`, then pass the returned token in the `X-XSRF-TOKEN` header. The API helpers in [`src/auth/api/`](../src/auth/api/) (one file per endpoint group) do this for authentication and data POSTs.
-- Send JSON with `Content-Type: application/json`, except that image bytes are represented as Base64 strings inside JSON.
-- Public `GET` endpoints do not require a login. Authenticated requests may still include the cookie.
-- Do not add a Bearer token or manually construct the `Cookie` header.
+## Account
 
-Generic raw-fetch pattern for a write:
+| Endpoint                   | Body                                             | Returns                                                                                  |
+| -------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `POST /api/v1/auth/signup` | `{ emailAddress, password, firstName, surname }` | The new account. Doesn't sign in, and an email that's already in use is a `403` or `500` |
+| `POST /api/v1/auth/login`  | `{ emailAddress, password }`                     | `{ token, expiresIn }`, with `expiresIn` in milliseconds. Wrong details are `401`/`403`  |
+| `GET /api/v1/auth/me`      |                                                  | `{ uuid, email, firstName, surname, profilePictureThumbnail, createdAt, ... }`           |
 
-```ts
-const csrfResponse = await fetch('/recipe/csrf', { credentials: 'same-origin' })
-if (!csrfResponse.ok) throw new Error('Could not get CSRF token')
-const { token } = await csrfResponse.json()
-
-const response = await fetch('/recipe/ingredients', {
-  method: 'POST',
-  credentials: 'same-origin',
-  headers: {
-    'Content-Type': 'application/json',
-    'X-XSRF-TOKEN': token,
-  },
-  body: JSON.stringify({ name: 'Chickpeas' }),
-})
-if (!response.ok) throw new Error(`Request failed (${response.status})`)
-const ingredient = await response.json()
-```
-
-## Authentication and account endpoints
-
-| Method and path       | Access        | Purpose                                                            |
-| --------------------- | ------------- | ------------------------------------------------------------------ |
-| `GET /recipe/csrf`    | Public        | Get the CSRF token and set the `XSRF-TOKEN` cookie.                |
-| `POST /recipe/signup` | Public + CSRF | Create an account. Does not sign in automatically.                 |
-| `POST /recipe/login`  | Public + CSRF | Verify username/password and set the HttpOnly `AUTH_TOKEN` cookie. |
-| `POST /recipe/logout` | Public + CSRF | Expire the auth cookie.                                            |
-| `GET /recipe/me`      | Authenticated | Check the current login and return account details.                |
-
-### Signup
-
-```http
-POST /recipe/signup
-Content-Type: application/json
-X-XSRF-TOKEN: <csrf-token>
-```
-
-```json
-{
-  "username": "alice",
-  "emailAddress": "alice@example.com",
-  "password": "StrongPass1"
-}
-```
-
-Password requirements: 8–25 characters, containing uppercase, lowercase, and a number.
-
-| Status | Meaning                                       |
-| ------ | --------------------------------------------- |
-| `200`  | Account created; call login next.             |
-| `400`  | Missing/invalid username, email, or password. |
-| `409`  | Username or email is already in use.          |
-
-### Login
-
-```http
-POST /recipe/login
-Content-Type: application/json
-X-XSRF-TOKEN: <csrf-token>
-```
-
-```json
-{
-  "username": "alice",
-  "password": "StrongPass1"
-}
-```
-
-Success is `204 No Content`; the JWT is set as an HttpOnly cookie and is not in the response body. Invalid credentials return `401`; missing fields return `400`.
-
-### Current account and logout
-
-`GET /recipe/me` returns:
-
-```json
-{
-  "username": "alice",
-  "email": "alice@example.com",
-  "profileId": null
-}
-```
-
-`profileId` is `null` until the account has created its profile. An absent/expired login returns `401`.
-
-Call `POST /recipe/logout` with the CSRF header to expire the auth cookie. Success is `204 No Content`.
-
-## Ingredients
-
-| Method and path                             | Access               | Purpose                                    |
-| ------------------------------------------- | -------------------- | ------------------------------------------ |
-| `GET /recipe/ingredients`                   | Public               | List ingredients, alphabetically.          |
-| `POST /recipe/ingredients`                  | Authenticated + CSRF | Add an ingredient.                         |
-| `PUT /recipe/ingredients/{ingredientId}`    | Authenticated + CSRF | Replace an ingredient’s editable fields.   |
-| `DELETE /recipe/ingredients/{ingredientId}` | Authenticated + CSRF | Delete an ingredient not used by a recipe. |
-
-POST body:
-
-```json
-{
-  "name": "Chickpeas",
-  "description": "A cooked legume"
-}
-```
-
-`name` is required (up to 200 characters); `description` is optional (up to 10,000). Success is `201 Created` with the created record:
-
-```json
-{
-  "id": 1,
-  "uuid": "generated-uuid",
-  "name": "Chickpeas",
-  "description": "A cooked legume"
-}
-```
-
-Frontend helpers: `getIngredients()`, `addIngredient({ name, description? })`, `updateIngredient(ingredientId, { name, description? })`, `deleteIngredient(ingredientId)`.
-
-PUT accepts the same body as POST and returns the updated ingredient. DELETE returns `204 No Content`; if the ingredient is linked to a recipe, the database relationship prevents deletion and the API returns `409`.
+There is no logout endpoint, signing out forgets the token.
 
 ## Recipes
 
-| Method and path                     | Access                                                | Purpose                                                                             |
-| ----------------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `GET /recipe/recipes`               | Public                                                | List public recipes; signed-in users also see their own private recipes.            |
-| `GET /recipe/recipes/{recipeId}`    | Public for public recipes; author for private recipes | Fetch one recipe.                                                                   |
-| `POST /recipe/recipes`              | Authenticated + CSRF + profile required               | Create a recipe for the signed-in user.                                             |
-| `PUT /recipe/recipes/{recipeId}`    | Recipe author + profile + CSRF                        | Replace the recipe’s editable fields.                                               |
-| `DELETE /recipe/recipes/{recipeId}` | Recipe author + profile + CSRF                        | Delete the recipe and its steps, photos, comments, reactions, and ingredient links. |
+| Endpoint                | Who can use it                           | What it does                                                                                                          |
+| ----------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `GET /guest/tiles`      | Signed in users (meant to be for guests) | A page of published, public recipes, newest first, in `content`. Takes `page` (from 0) and `size` (100 by default)    |
+| `POST /recipe`          | Signed in users                          | Creates a private draft from an optional `{ title, description }`                                                     |
+| `GET /recipe/{uuid}`    | Signed in users, or the author if hidden | The whole recipe with its `steps`, `ingredients` and `photos`. Drafts and private recipes are `403` for everyone else |
+| `PUT /recipe/{uuid}`    | Recipe author                            | Replaces everything except the photos                                                                                 |
+| `DELETE /recipe/{uuid}` | Recipe author                            | Deletes the recipe and everything on it. The frontend doesn't use this yet                                            |
 
-POST body:
+`PUT` body:
 
 ```json
 {
-  "title": "Chickpea salad",
-  "description": "A quick lunch.",
-  "timeToCook": 10,
+  "title": "Scones",
+  "description": null,
   "preparationTime": 15,
-  "isPublic": true
+  "timeToCook": 12,
+  "yield": 8,
+  "isPublic": true,
+  "isDraft": false,
+  "steps": [{ "instruction": "Rub in the butter.", "orderId": 1 }],
+  "ingredients": [
+    { "ingredientUuid": "550e8400-e29b-41d4-a716-446655440008", "measurement": "50g" }
+  ]
 }
 ```
 
-`title` is required (up to 500 characters); `description` is optional (up to 50,000); time values are optional non-negative numbers; `isPublic` defaults to `true`. The backend supplies `created_by_profile_id` from the authenticated account; do not send an owner ID.
+- `isPublic`, `isDraft`, `steps` and `ingredients` are always required.
+- Times are 0 to 1440 minutes and `yield` is a whole number of at least 1.
+- Every ingredient needs a `measurement` of up to 100 characters, and can only be in a recipe once.
+- Published recipes (`isDraft: false`) need both times, a yield, a step and an ingredient.
 
-Responses include `id`, `uuid`, `created_by_profile_id`, `title`, `description`, `time_to_cook`, `preparation_time`, `is_public`, and `created_at`. Returned database fields use `snake_case`.
+## Photos
 
-`POST /recipe/recipes` returns `409` until the user has created a profile. A private or nonexistent recipe returns `404` to callers who are not its author.
+| Endpoint                                         | What it does                                                                      |
+| ------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `POST /recipe/{recipeUuid}/photos`               | Adds a photo after the others. Form data, with the file in a field called `photo` |
+| `DELETE /recipe/{recipeUuid}/photos/{photoUuid}` | Deletes a photo                                                                   |
 
-Frontend helpers: `getRecipes()`, `getRecipe(recipeId)`, `addRecipe(...)`, `updateRecipe(recipeId, ...)`, `deleteRecipe(recipeId)`.
+Both are for the recipe author. Photos are JPEG or PNG up to 5MB (`413` if larger), and a recipe can have 10 (`409` after that). They come back as Base64 in `imageData`. They can't be reordered, so the frontend uploads any that moved again.
 
-PUT uses the same JSON shape as creation and returns the updated recipe. Omitted optional fields are cleared (`null`) or restored to the default (`isPublic: true`). DELETE returns `204 No Content`.
+## Comments
 
-## Recipe ingredients
+| Endpoint                                             | Who can use it                          | What it does                                                          |
+| ---------------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------- |
+| `GET /recipe/{recipeUuid}/comments`                  | Anyone who can see the recipe           | Pinned first, then newest first, each with its `replies` oldest first |
+| `POST /recipe/{recipeUuid}/comments`                 | Anyone who can see the recipe           | `{ value, parentCommentUuid }`, where the parent is only for replies  |
+| `PATCH /recipe/{recipeUuid}/comments/{commentUuid}`  | Comment author, or recipe author to pin | `{ value }` to edit it, `{ isPinned }` to pin it (up to 3)            |
+| `DELETE /recipe/{recipeUuid}/comments/{commentUuid}` | Comment author or recipe author         | Deletes it and its replies                                            |
 
-| Method and path                                                | Access                                                  | Purpose                                    |
-| -------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------ |
-| `GET /recipe/recipes/{recipeId}/ingredients`                   | Public for a public recipe; author for a private recipe | List the recipe’s ingredients.             |
-| `POST /recipe/recipes/{recipeId}/ingredients`                  | Recipe author + profile + CSRF                          | Link an existing ingredient to the recipe. |
-| `DELETE /recipe/recipes/{recipeId}/ingredients/{ingredientId}` | Recipe author + profile + CSRF                          | Unlink an ingredient from the recipe.      |
+The frontend shows replies, but doesn't have a way to reply or pin yet.
 
-POST body:
+## Likes and favourites
 
-```json
-{ "ingredientId": 1 }
-```
+| Endpoint                                                   | What it does                                             |
+| ---------------------------------------------------------- | -------------------------------------------------------- |
+| `GET /recipe/{recipeUuid}/reactions`                       | `{ likesCount, favouritesCount, isLiked, isFavourited }` |
+| `PUT` or `DELETE /recipe/{recipeUuid}/reactions/like`      | Adds or removes the signed in user's like                |
+| `PUT` or `DELETE /recipe/{recipeUuid}/reactions/favourite` | Adds or removes it from the signed in user's favourites  |
 
-The read response contains the join row `id`/`uuid` plus `ingredient_id`, `ingredient_uuid`, `name`, and `description`. The write response contains `id`, `uuid`, `recipe_id`, and `ingredient_id`. Duplicate links return `409`.
+Repeating one changes nothing. `PUT` returns the same as `GET`.
 
-Frontend helpers: `getRecipeIngredients(recipeId)`, `addRecipeIngredient(recipeId, ingredientId)`, `deleteRecipeIngredient(recipeId, ingredientId)`.
+## Stats
 
-DELETE returns `204 No Content`. To change a recipe’s ingredient, delete the existing link and POST the new ingredient link.
+`GET /recipe/me/stats?days=15&timeZone=Europe/London` returns the signed in user's totals, likes per day and counts for each recipe. It only counts published, public recipes. `days` is 1 to 365, and `timeZone` decides when each day starts.
 
-## Recipe steps
+## Not in the backend yet
 
-| Method and path                                    | Access                                                  | Purpose                                 |
-| -------------------------------------------------- | ------------------------------------------------------- | --------------------------------------- |
-| `GET /recipe/recipes/{recipeId}/steps`             | Public for a public recipe; author for a private recipe | List steps in `order_id` order.         |
-| `POST /recipe/recipes/{recipeId}/steps`            | Recipe author + profile + CSRF                          | Add a step.                             |
-| `PUT /recipe/recipes/{recipeId}/steps/{stepId}`    | Recipe author + profile + CSRF                          | Replace the step instruction and order. |
-| `DELETE /recipe/recipes/{recipeId}/steps/{stepId}` | Recipe author + profile + CSRF                          | Delete a step.                          |
+The frontend already calls these three, and shows an error until they exist.
 
-POST body:
+### My recipes
 
-```json
-{ "instruction": "Mix the ingredients.", "orderId": 1 }
-```
+`GET /recipe/me/recipes` lists recipes for the My recipes page, most recently updated first. It returns `401` if nobody is signed in, and `[]` when nothing matches.
 
-Both fields are required; `instruction` allows up to 20,000 characters and `orderId` must be a positive integer. A repeated order for the same recipe returns `409`.
+Every filter is optional, and leaving one out means it isn't filtered on:
 
-Frontend helpers: `getRecipeSteps(recipeId)`, `addRecipeStep(recipeId, { instruction, orderId })`, `updateRecipeStep(recipeId, stepId, { instruction, orderId })`, `deleteRecipeStep(recipeId, stepId)`.
+| Parameter      | `true`                       | `false`                                              |
+| -------------- | ---------------------------- | ---------------------------------------------------- |
+| `isDraft`      | Drafts                       | Published recipes                                    |
+| `isPublic`     | Public recipes               | Private recipes                                      |
+| `belongsToYou` | The signed in user's recipes | Other people's, only if the user has favourited them |
+| `favourited`   | The user's favourites        | Anything else                                        |
 
-PUT accepts the same body as POST and returns the updated step. DELETE returns `204 No Content`.
-
-## Recipe photos
-
-| Method and path                                      | Access                                                  | Purpose                           |
-| ---------------------------------------------------- | ------------------------------------------------------- | --------------------------------- |
-| `GET /recipe/recipes/{recipeId}/photos`              | Public for a public recipe; author for a private recipe | List photos in `order_id` order.  |
-| `POST /recipe/recipes/{recipeId}/photos`             | Recipe author + profile + CSRF                          | Add a photo.                      |
-| `PUT /recipe/recipes/{recipeId}/photos/{photoId}`    | Recipe author + profile + CSRF                          | Replace a photo and/or its order. |
-| `DELETE /recipe/recipes/{recipeId}/photos/{photoId}` | Recipe author + profile + CSRF                          | Delete a photo.                   |
-
-POST body uses **raw Base64** (not a `data:image/...;base64,` URL):
+Other people's drafts and private recipes are never returned, even if they're favourites.
 
 ```json
-{ "imageData": "<base64-encoded-bytes>", "orderId": 1 }
+[
+  {
+    "uuid": "...",
+    "title": "Scones",
+    "description": null,
+    "isDraft": false,
+    "isPublic": true,
+    "belongsToYou": true,
+    "isFavourited": false,
+    "createdAt": "2026-12-08T22:43:44Z",
+    "updatedAt": "2026-12-08T22:50:12Z"
+  }
+]
 ```
 
-`imageData` is required and limited to 5 MB after decoding; `orderId` must be a positive integer. Returned `image_data` is Base64 JSON text. A repeated photo order for one recipe returns `409`.
+The `recipes` table needs an `updated_at` column for this, set whenever the recipe or its photos change.
 
-Frontend helpers: `getRecipePhotos(recipeId)`, `addRecipePhoto(recipeId, { imageData, orderId })`, `updateRecipePhoto(recipeId, photoId, { imageData, orderId })`, `deleteRecipePhoto(recipeId, photoId)`.
+### Profile
 
-PUT accepts the same body as POST and returns the updated photo. DELETE returns `204 No Content`.
+These are in `AccountController` on the backend's `feature/code-clean-up-hag` branch, but aren't in `Develop`. Both return the updated account.
 
-## Recipe comments
+| Endpoint                       | Body                                                                                                     |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `PUT /account`                 | `{ firstName, surname }`                                                                                 |
+| `PUT /account/profile-picture` | Form data, with the file in a field called `profilePicture`. The form allows JPG, PNG and WebP up to 2MB |
 
-| Method and path                                          | Access                                                           | Purpose                          |
-| -------------------------------------------------------- | ---------------------------------------------------------------- | -------------------------------- |
-| `GET /recipe/recipes/{recipeId}/comments`                | Public for a public recipe; author for a private recipe          | List comments in creation order. |
-| `POST /recipe/recipes/{recipeId}/comments`               | Authenticated + profile + CSRF; recipe must be visible to caller | Add a comment.                   |
-| `PUT /recipe/recipes/{recipeId}/comments/{commentId}`    | Comment author + profile + CSRF                                  | Edit your own comment.           |
-| `DELETE /recipe/recipes/{recipeId}/comments/{commentId}` | Comment author or recipe author + profile + CSRF                 | Delete a comment.                |
+### Other gaps
 
-POST body:
-
-```json
-{ "value": "This was delicious!" }
-```
-
-`value` is required (up to 10,000 characters). The backend supplies the profile ID; callers cannot pin their own comment. New comments have `is_pinned: false`.
-
-Frontend helpers: `getRecipeComments(recipeId)`, `addRecipeComment(recipeId, value)`, `updateRecipeComment(recipeId, commentId, value)`, `deleteRecipeComment(recipeId, commentId)`.
-
-PUT accepts `{ "value": "Updated comment" }` and returns the updated comment. DELETE returns `204 No Content`.
-
-## Reactions
-
-| Method and path                               | Access                                                           | Purpose                         |
-| --------------------------------------------- | ---------------------------------------------------------------- | ------------------------------- |
-| `GET /recipe/reactions`                       | Public                                                           | List available reaction types.  |
-| `POST /recipe/reactions`                      | `ROLE_ADMIN` + CSRF                                              | Add a reaction type.            |
-| `PUT /recipe/reactions/{reactionId}`          | `ROLE_ADMIN` + CSRF                                              | Replace a reaction type.        |
-| `DELETE /recipe/reactions/{reactionId}`       | `ROLE_ADMIN` + CSRF                                              | Delete an unused reaction type. |
-| `GET /recipe/recipes/{recipeId}/reactions`    | Public for a public recipe; author for a private recipe          | List reactions on the recipe.   |
-| `POST /recipe/recipes/{recipeId}/reactions`   | Authenticated + profile + CSRF; recipe must be visible to caller | React to a recipe.              |
-| `PUT /recipe/recipes/{recipeId}/reactions`    | Authenticated + profile + CSRF; recipe must be visible to caller | Change your existing reaction.  |
-| `DELETE /recipe/recipes/{recipeId}/reactions` | Authenticated + profile + CSRF; recipe must be visible to caller | Remove your reaction.           |
-
-Reaction catalog POST body:
-
-```json
-{ "name": "like", "description": "Like this recipe", "weighting": 1 }
-```
-
-`name` is required (up to 100 characters), description is optional (up to 10,000), and weighting defaults to `1` and cannot be negative. Catalog writes require `ROLE_ADMIN`; this project currently grants accounts `ROLE_USER`, so the frontend cannot create catalog entries until admin-role management is available.
-
-Recipe reaction POST body:
-
-```json
-{ "reactionId": 1 }
-```
-
-The backend supplies the profile ID. The same profile can add only one reaction per recipe; a second POST attempt returns `409`. Use PUT to replace that existing reaction and DELETE to remove it; DELETE returns `204 No Content`.
-
-Frontend helpers: `getReactions()`, `addReaction(...)`, `updateReaction(reactionId, ...)`, `deleteReaction(reactionId)`, `getRecipeReactions(recipeId)`, `addRecipeReaction(recipeId, reactionId)`, `updateRecipeReaction(recipeId, reactionId)`, `deleteRecipeReaction(recipeId)`.
-
-## Profiles
-
-| Method and path             | Access                           | Purpose                                                          |
-| --------------------------- | -------------------------------- | ---------------------------------------------------------------- |
-| `GET /recipe/me/profile`    | Authenticated + profile required | Read the signed-in user’s profile.                               |
-| `POST /recipe/me/profile`   | Authenticated + CSRF             | Create and link the signed-in user’s profile.                    |
-| `PUT /recipe/me/profile`    | Authenticated + profile + CSRF   | Replace the signed-in user’s profile fields.                     |
-| `DELETE /recipe/me/profile` | Authenticated + profile + CSRF   | Delete the signed-in user’s profile if it has no dependent data. |
-
-POST body:
-
-```json
-{
-  "firstName": "Alice",
-  "surname": "Baker",
-  "profilePictureThumbnail": "<optional raw Base64>"
-}
-```
-
-`firstName` and `surname` are required (up to 100 characters each); the optional thumbnail is raw Base64 up to 2 MB decoded. A profile can only be created once per account; duplicates return `409`. Signup intentionally remains username/email/password only, so profile setup happens afterward.
-
-Frontend helpers: `getMyProfile()`, `createMyProfile(...)`, `updateMyProfile(...)`, `deleteMyProfile()`.
-
-PUT accepts the same body as profile creation and returns the updated profile. If `profilePictureThumbnail` is omitted, the current thumbnail is cleared. DELETE returns `204 No Content`; it returns `409` if recipes, comments, reactions, preferences, or other records still reference the profile. Successful deletion unlinks the profile from the account.
-
-## Preference types, values, and user preferences
-
-| Method and path                                             | Access                           | Purpose                                         |
-| ----------------------------------------------------------- | -------------------------------- | ----------------------------------------------- |
-| `GET /recipe/preference-types`                              | Public                           | List preference categories.                     |
-| `POST /recipe/preference-types`                             | `ROLE_ADMIN` + CSRF              | Add a category.                                 |
-| `PUT /recipe/preference-types/{typeId}`                     | `ROLE_ADMIN` + CSRF              | Replace a category.                             |
-| `DELETE /recipe/preference-types/{typeId}`                  | `ROLE_ADMIN` + CSRF              | Delete an unused category.                      |
-| `GET /recipe/preference-types/{typeId}/values`              | Public                           | List values in a category.                      |
-| `POST /recipe/preference-types/{typeId}/values`             | `ROLE_ADMIN` + CSRF              | Add a value to a category.                      |
-| `PUT /recipe/preference-types/{typeId}/values/{valueId}`    | `ROLE_ADMIN` + CSRF              | Replace a value in the category.                |
-| `DELETE /recipe/preference-types/{typeId}/values/{valueId}` | `ROLE_ADMIN` + CSRF              | Delete an unused value.                         |
-| `GET /recipe/me/preferences`                                | Authenticated + profile required | Read the signed-in user’s preferences.          |
-| `POST /recipe/me/preferences`                               | Authenticated + profile + CSRF   | Add a preference for the signed-in user.        |
-| `PUT /recipe/me/preferences/{preferenceId}`                 | Authenticated + profile + CSRF   | Change one of the signed-in user’s preferences. |
-| `DELETE /recipe/me/preferences/{preferenceId}`              | Authenticated + profile + CSRF   | Remove one of the signed-in user’s preferences. |
-
-Category POST body:
-
-```json
-{ "name": "diet", "description": "Dietary preference category" }
-```
-
-Category name is required (up to 200 characters); description is optional (up to 10,000). Names are unique.
-
-Value POST body:
-
-```json
-{ "value": "vegetarian" }
-```
-
-The `typeId` is in the URL; `value` is required (up to 200 characters).
-
-User preference POST body:
-
-```json
-{ "preferenceTypeId": 1, "preferenceValueId": 2 }
-```
-
-Both IDs must be positive integers, and the selected value must belong to the selected type. A profile may have only one value per preference type; duplicates return `409`. The profile ID is always derived from the signed-in user.
-
-Frontend helpers: `getPreferenceTypes()`, `addPreferenceType(...)`, `updatePreferenceType(typeId, ...)`, `deletePreferenceType(typeId)`, `getPreferenceValues(typeId)`, `addPreferenceValue(typeId, value)`, `updatePreferenceValue(typeId, valueId, value)`, `deletePreferenceValue(typeId, valueId)`, `getMyPreferences()`, `addMyPreference(preferenceTypeId, preferenceValueId)`, `updateMyPreference(preferenceId, preferenceTypeId, preferenceValueId)`, `deleteMyPreference(preferenceId)`.
-
-Catalog PUTs accept their corresponding POST body and return the updated record. User preference PUT accepts the same body as POST and returns the updated link. Deletes return `204 No Content`; catalog records cannot be deleted while referenced. User preference deletes only affect the authenticated user’s profile.
-
-## Status, errors, and current API limits
-
-Common statuses:
-
-| Status | Meaning                                                                                                   |
-| ------ | --------------------------------------------------------------------------------------------------------- |
-| `200`  | Successful read or signup; `/recipe/up` currently returns the `ACCEPTED` enum value as its body.          |
-| `201`  | Record created.                                                                                           |
-| `204`  | Successful login, logout, or delete; no response body.                                                    |
-| `400`  | Invalid or incomplete request data.                                                                       |
-| `401`  | Missing/invalid/expired login for a protected operation, or invalid login credentials.                    |
-| `403`  | Missing/invalid CSRF token, insufficient role, or not the recipe owner for an owner-only write.           |
-| `404`  | Record not found or not visible to the caller, including a private recipe not owned by the caller.        |
-| `409`  | Duplicate/foreign-key conflict, existing profile, missing required profile setup, or uniqueness conflict. |
-
-Successful PUT requests return `200 OK` with the updated record.
-
-Other exposed backend endpoints:
-
-- `GET /recipe/up`: basic status endpoint; its handler currently returns the `ACCEPTED` enum value as the response body.
-- `GET /recipe/test`: authenticated diagnostic endpoint; responds with the text `test`.
-- `GET /actuator/health`: public health check.
-- `/v3/api-docs/**`, `/swagger-ui/**`, and `/swagger-ui.html`: Swagger/OpenAPI pages are public when enabled.
-
-All recipe-domain resources now expose the applicable GET, POST, PUT, and DELETE operations described above. Relationship records with no independently editable fields (recipe ingredients) can be removed and re-added; their data is not updated in place. The recipe API does not currently accept or return an `is_draft` field. Signup creates no profile; recipe creation, comments, reactions, and preferences need profile setup. There is no admin-role assignment UI/API, so preference/reaction catalog writes are not available to normal accounts.
+| Missing                                  | What happens for now                                                                                            |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Listing ingredients, and adding new ones | Recipes can only use a copy of the backend's seed data, [`src/data/ingredients.ts`](../src/data/ingredients.ts) |
+| Reading recipes and comments as a guest  | `GET /guest/tiles`, `GET /recipe/{uuid}` and its comments refuse guests, so they're asked to sign in            |
+| WebP recipe photos                       | The editor allows them, but the backend refuses the upload                                                      |
+| Step titles and photo captions           | They stay on the page after saving, but are gone after a reload                                                 |
+| Comment counts and author names on tiles | Counts take an extra request for every tile, and the author only shows on your own                              |

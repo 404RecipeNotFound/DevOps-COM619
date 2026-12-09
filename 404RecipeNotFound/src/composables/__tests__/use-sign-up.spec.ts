@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import router from '@/router'
 import { useSignUp } from '@/composables/use-sign-up'
-import { clearSession, isLoggedIn, currentUser } from '@/auth'
+import { isLoggedIn, currentUser } from '@/auth'
 import { useFakeBackend } from '@/testing/use-fake-backend'
 import type { FakeBackend } from '@/testing/fake-backend'
 
@@ -11,7 +11,6 @@ describe('useSignUp composable', () => {
 
   beforeEach(async () => {
     setActivePinia(createPinia())
-    clearSession()
     backend = useFakeBackend()
     await router.push('/')
   })
@@ -20,13 +19,27 @@ describe('useSignUp composable', () => {
     vi.unstubAllGlobals()
   })
 
-  it('validates username, email, password strength and matching passwords', async () => {
-    const { username, email, password, confirmPassword, error, submit } = useSignUp()
+  const filledIn = () => {
+    const form = useSignUp()
+    form.firstName.value = 'Gordon'
+    form.surname.value = 'Smith'
+    form.email.value = 'gordon@example.com'
+    form.password.value = 'ValidPass123'
+    form.confirmPassword.value = 'ValidPass123'
+    return form
+  }
+
+  it('validates name, email, password strength and matching passwords', async () => {
+    const { firstName, surname, email, password, confirmPassword, error, submit } = useSignUp()
 
     await submit()
-    expect(error.value).toBe('Please choose a username.')
+    expect(error.value).toBe('Please enter your first name.')
 
-    username.value = 'gordon'
+    firstName.value = 'Gordon'
+    await submit()
+    expect(error.value).toBe('Please enter your surname.')
+
+    surname.value = 'Smith'
     email.value = 'bad-email'
     await submit()
     expect(error.value).toBe('Please enter a valid email address.')
@@ -35,7 +48,7 @@ describe('useSignUp composable', () => {
     await submit()
     expect(error.value).toBe('Please enter your password.')
 
-    //no uppercase letter, which the backend needs
+    //no uppercase letter
     password.value = 'validpass123'
     await submit()
     expect(error.value).toBe(
@@ -50,33 +63,26 @@ describe('useSignUp composable', () => {
   })
 
   it('registers and automatically logs the user in', async () => {
-    const { username, email, password, confirmPassword, error, submit } = useSignUp()
-
-    username.value = 'gordon'
-    email.value = 'gordon@example.com'
-    password.value = 'ValidPass123'
-    confirmPassword.value = 'ValidPass123'
+    const { error, submit } = filledIn()
 
     await submit()
 
     expect(error.value).toBe('')
     expect(isLoggedIn.value).toBe(true)
-    expect(currentUser.value?.username).toBe('gordon')
+    expect(currentUser.value?.name).toBe('Gordon Smith')
     expect(currentUser.value?.email).toBe('gordon@example.com')
     expect(router.currentRoute.value.name).toBe('guest.home')
   })
 
-  it('reports a username or email that is already taken', async () => {
-    backend.addAccount({ username: 'gordon' })
-    const { username, email, password, confirmPassword, error, submit } = useSignUp()
+  it('reports an email that is already taken', async () => {
+    backend.addAccount('gordon')
+    const { error, submit } = filledIn()
 
-    username.value = 'gordon'
-    email.value = 'gordon2@example.com'
-    password.value = 'ValidPass123'
-    confirmPassword.value = 'ValidPass123'
     await submit()
 
-    expect(error.value).toBe('That username or email is already in use.')
+    expect(error.value).toBe(
+      'We could not create your account. That email address may already be in use.',
+    )
     expect(isLoggedIn.value).toBe(false)
   })
 })

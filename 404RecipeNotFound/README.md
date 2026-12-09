@@ -2,25 +2,21 @@
 
 ## Backend API
 
-The Spring backend is served under `/recipe/`. In development, `npm run dev` proxies `/recipe/` to `http://localhost:8082` (override with `VITE_API_PROXY_TARGET` in `.env.local`), so API calls and the HttpOnly auth cookie stay same-origin.
+In development, `npm run dev` proxies the backend's paths (`/api/v1`, `/guest` and `/recipe`) to `http://localhost:8080`. If yours is somewhere else, set `VITE_API_PROXY_TARGET` in `.env.local`, e.g. `http://localhost:6967` for the one in the backend's `compose.yml`.
 
-Typed helpers for every endpoint live in [`src/auth/api/`](src/auth/api/), one file per endpoint group (`recipes.ts`, `recipe-steps.ts`, `profile.ts`, ...), each listing the endpoints it covers at the top. They send the cookie with `credentials: 'same-origin'`, fetch a CSRF token for every write, and throw an `ApiError` with the HTTP status on failure:
+Typed helpers for every endpoint live in [`src/auth/api/`](src/auth/api/), one file per endpoint group, each listing the endpoints it covers at the top. They send the signed in user's token, and throw an `ApiError` with the HTTP status on failure:
 
 ```ts
-import { getRecipes, addIngredient } from '@/auth/api'
+import { getRecipe, addRecipeReaction } from '@/auth/api'
 
-const recipes = await getRecipes()
-const ingredient = await addIngredient({ name: 'Chickpeas' })
+const recipe = await getRecipe(recipeUuid)
+await addRecipeReaction(recipeUuid, 'like')
 ```
 
-See [docs/BACKEND_API.md](docs/BACKEND_API.md) for every endpoint, its request and response shapes, and its access rules.
+See [docs/BACKEND_API.md](docs/BACKEND_API.md) for every endpoint, its access rules, and what the backend can't do yet.
 
-The pages reach the API through `src/services/` (recipes, comments, profile) and `src/auth/` (sign in, sign up, sign out and the session). Who is signed in is only ever known from `GET /recipe/me`, nothing is kept in `localStorage`.
-
-Signup creates the account only. Users then add their first name and surname on the profile page, which recipes and comments need.
-
-The backend has no fields yet for recipe drafts, yield, ingredient quantities, step titles or photo captions. The editor still shows them and they stay on the page after saving, but they are blank after a reload. Comments only come back with the author's profile id, so other people's comments show a stand-in name. Favourites are not saved.
+The pages reach the API through `src/services/` (recipes, comments, stats) and `src/auth/` (sign in, sign up, sign out and the session). Signing in gives a token that lasts an hour, which is kept in `localStorage` ([`src/auth/token.ts`](src/auth/token.ts)).
 
 ## Tests
 
-Unit tests (`npm run test:unit`) and Playwright tests (`npm run test:e2e`) run against an in-memory fake of the backend, [`src/testing/fake-backend.ts`](src/testing/fake-backend.ts), so neither needs Spring running. Unit tests swap it in for `fetch` with `useFakeBackend()`, and every Playwright test gets one through the `backend` fixture in [`e2e/fixtures.ts`](e2e/fixtures.ts), which also seeds a `testuser` / `Password1` account.
+Unit tests (`npm run test:unit`) and Playwright tests (`npm run test:e2e`) run against an in-memory fake of the backend, [`src/testing/fake-backend.ts`](src/testing/fake-backend.ts), so neither needs Spring running. Unit tests swap it in for `fetch` with `useFakeBackend()`, and every Playwright test gets one through the `backend` fixture in [`e2e/fixtures.ts`](e2e/fixtures.ts), which also seeds a `testuser@example.com` / `Password1` account.

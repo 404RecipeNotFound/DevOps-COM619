@@ -12,7 +12,6 @@ const {
   error,
   success,
   loading,
-  hasProfile,
   avatarSrc,
   displayName,
   memberSince,
@@ -37,13 +36,6 @@ const onFileChange = (event: Event) => {
     <heading-text heading-text="My profile" class="text-4xl text-(--colour-accents) mb-2" />
     <p class="font-body text-xs text-(--colour-text-muted) mb-6">
       A few details to make this space your own.
-    </p>
-    <p
-      v-if="!hasProfile"
-      class="rounded-lg border border-(--colour-header-border) px-4 py-3 mb-6 font-body text-xs text-(--colour-text)"
-    >
-      Add your name to finish setting up your profile. You'll need one to write recipes and
-      comments.
     </p>
 
     <form class="flex flex-col gap-y-5" novalidate @submit.prevent="submit">
@@ -105,10 +97,6 @@ const onFileChange = (event: Event) => {
 
       <dl class="flex flex-col gap-y-5">
         <div class="flex flex-col gap-y-2">
-          <dt class="auth-label">Username</dt>
-          <dd class="font-body text-xs text-(--colour-text)">{{ auth.user?.username }}</dd>
-        </div>
-        <div class="flex flex-col gap-y-2">
           <dt class="auth-label">Email address</dt>
           <dd class="font-body text-xs text-(--colour-text)">{{ auth.user?.email }}</dd>
         </div>
@@ -141,7 +129,7 @@ const onFileChange = (event: Event) => {
           :disabled="loading || !hasChanges"
           class="py-2.5 px-4 rounded-lg bg-(--colour-accents) text-(--accent-text-colour) font-body text-xs hover:cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          {{ loading ? 'Please wait...' : hasProfile ? 'Save changes' : 'Create profile' }}
+          {{ loading ? 'Please wait...' : 'Save changes' }}
         </button>
       </div>
     </form>

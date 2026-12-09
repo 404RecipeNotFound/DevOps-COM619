@@ -7,7 +7,8 @@ export const useSignUp = () => {
   const vueRouter = useRouter()
   const vueRoute = useRoute()
 
-  const username = ref('')
+  const firstName = ref('')
+  const surname = ref('')
   const email = ref('')
   const password = ref('')
   const confirmPassword = ref('')
@@ -17,7 +18,8 @@ export const useSignUp = () => {
   const submit = async () => {
     error.value = validateRegister(
       {
-        username: username.value.trim(),
+        firstName: firstName.value.trim(),
+        surname: surname.value.trim(),
         email: email.value.trim(),
         password: password.value,
       },
@@ -28,7 +30,8 @@ export const useSignUp = () => {
     loading.value = true
     try {
       await executeRegister({
-        username: username.value.trim(),
+        firstName: firstName.value.trim(),
+        surname: surname.value.trim(),
         email: email.value.trim(),
         password: password.value,
       })
@@ -50,7 +53,8 @@ export const useSignUp = () => {
   }
 
   return {
-    username,
+    firstName,
+    surname,
     email,
     password,
     confirmPassword,

@@ -23,8 +23,8 @@ const router = createRouter({
 const comment = (overrides: Partial<RecipeComment> = {}): RecipeComment => ({
   id: 'c1',
   recipeId: '1',
-  //the profile id of testUser()
-  authorId: '1',
+  //the id of testUser()
+  authorId: 'chef-id',
   authorName: 'Chef John',
   body: 'Lovely bake',
   createdAt: '2026-11-19T10:00:00Z',
@@ -92,7 +92,7 @@ describe('CommentSection component', () => {
     expect(commentService.createComment).toHaveBeenCalledWith(
       '1',
       'So good',
-      expect.objectContaining({ profileId: 1 }),
+      expect.objectContaining({ id: 'chef-id' }),
     )
     expect(wrapper.text()).toContain('Comments (1)')
     expect(wrapper.find('article').text()).toContain('So good')
@@ -144,7 +144,7 @@ describe('CommentSection component', () => {
       '1',
       'c1',
       'Even better the next day',
-      expect.objectContaining({ profileId: 1 }),
+      expect.objectContaining({ id: 'chef-id' }),
     )
     expect(wrapper.find('article textarea').exists()).toBe(false)
     expect(wrapper.find('article').text()).toContain('Even better the next day')

@@ -1,4 +1,4 @@
-import { test, expect, signIn } from './fixtures'
+import { test, expect, signIn, submitSignIn } from './fixtures'
 import type { Page } from '@playwright/test'
 
 const postComment = async (page: Page, text: string) => {
@@ -12,38 +12,41 @@ test.describe('recipe comments', () => {
   let recipePath: string
 
   test.beforeEach(async ({ backend }) => {
-    const author = backend.addAccount({
-      username: 'author',
-      profile: { firstName: 'Recipe', surname: 'Author' },
-    })
-    recipePath = `/recipes/${backend.addRecipe(author.profileId!, { title: 'Toast' }).id}`
+    const recipe = backend.addRecipe(backend.addAccount('author'), { title: 'Toast' })
+    recipePath = `/recipes/${recipe.uuid}`
   })
 
-  test('signed out users are sent to sign in when they post, then brought back with their comment', async ({
+  test('signed out users sign in first, then are brought back to the recipe', async ({ page }) => {
+    await page.goto(recipePath)
+    await expect(page).toHaveURL(`/auth?redirect=${recipePath}`)
+
+    await submitSignIn(page)
+    await expect(page).toHaveURL(recipePath)
+    await expect(page.getByText('No comments yet.')).toBeVisible()
+  })
+
+  test('guests can read a recipe if the backend lets them, and sign in to post their comment', async ({
     page,
     backend,
   }) => {
+    backend.guestsCanRead = true
     await page.goto(recipePath)
-    await expect(page.getByRole('heading', { name: 'Comments' })).toBeVisible()
     await expect(page.getByText('No comments yet.')).toBeVisible()
 
     await page.getByLabel('Leave a comment').fill('Can I freeze this?')
     await page.getByRole('button', { name: 'Post comment' }).click()
     await expect(page).toHaveURL(`/auth?redirect=${recipePath}`)
 
-    await page.getByPlaceholder('Your username').fill('testuser')
-    await page.getByPlaceholder('Enter your password').fill('Password1')
-    await page.locator('form').getByRole('button', { name: 'Sign in' }).click()
+    await submitSignIn(page)
     await expect(page).toHaveURL(recipePath)
     await expect(page.getByLabel('Leave a comment')).toHaveValue('Can I freeze this?')
-
     await page.getByRole('button', { name: 'Post comment' }).click()
     await expect(page.getByRole('article').filter({ hasText: 'Can I freeze this?' })).toBeVisible()
     expect(backend.comments.map((c) => c.value)).toEqual(['Can I freeze this?'])
   })
 
   test('the comment icon on a recipe tile opens its comments', async ({ page }) => {
-    await page.goto('/')
+    await signIn(page)
     await page.getByRole('link', { name: 'Comments on Toast' }).first().click()
     await expect(page).toHaveURL(`${recipePath}#comments`)
     await expect(page.getByRole('heading', { name: 'Comments' })).toBeVisible()

@@ -1,14 +1,16 @@
 //An in-memory stand-in for the Spring backend, following docs/BACKEND_API.md, so tests can run without it.
 //Unit tests swap it in for fetch (see use-fake-backend.ts), and the Playwright tests serve it through page.route
-//(see e2e/fixtures.ts). It has no imports so both can load it, and it's never part of the app bundle.
-//The cookie is modelled as a single signed in account, which is all one browser needs.
+//(see e2e/fixtures.ts). Imports are relative so both can load it, and it's never part of the app bundle.
+import { INGREDIENTS } from '../data/ingredients'
 
 export interface FakeRequest {
   method: string
-  //path and query, e.g. /recipe/recipes/1
+  //path and query, e.g. /recipe/me/stats?days=15
   path: string
   headers?: Record<string, string>
   body?: string | null
+  //the uploaded file as Base64, for photo and profile picture uploads
+  file?: string
 }
 
 export interface FakeResponse {
@@ -16,202 +18,192 @@ export interface FakeResponse {
   body?: unknown
 }
 
-interface Account {
-  username: string
+export interface FakeAccount {
+  uuid: string
   email: string
   password: string
-  profileId: number | null
-}
-
-interface Row {
-  id: number
-  uuid: string
-}
-
-interface Profile extends Row {
-  first_name: string
+  firstName: string
   surname: string
-  profile_picture_thumbnail: string | null
-  created_at: string
+  picture: string | null
+  createdAt: string
 }
 
-interface Ingredient extends Row {
-  name: string
-  description: string | null
+interface Photo {
+  uuid: string
+  imageData: string
+  orderId: number
+  createdAt: string
 }
 
-interface Recipe extends Row {
-  created_by_profile_id: number
+export interface FakeRecipe {
+  uuid: string
+  authorUuid: string
   title: string
   description: string | null
-  time_to_cook: number | null
-  preparation_time: number | null
-  is_public: boolean
-  created_at: string
+  timeToCook: number | null
+  preparationTime: number | null
+  yield: number | null
+  isPublic: boolean
+  isDraft: boolean
+  createdAt: string
+  updatedAt: string
+  steps: { uuid: string; instruction: string; orderId: number }[]
+  ingredients: {
+    uuid: string
+    ingredientUuid: string
+    ingredientName: string
+    measurement: string
+    description: string | null
+  }[]
+  photos: Photo[]
 }
 
-interface RecipeIngredientLink extends Row {
-  recipe_id: number
-  ingredient_id: number
-}
-
-interface Step extends Row {
-  recipe_id: number
-  instruction: string
-  order_id: number
-}
-
-interface Photo extends Row {
-  recipe_id: number
-  image_data: string
-  order_id: number
-  created_at: string
-}
-
-interface Comment extends Row {
-  recipe_id: number
-  created_by_profile_id: number
+interface Comment {
+  uuid: string
+  recipeUuid: string
+  authorUuid: string
+  parentCommentUuid: string | null
   value: string
-  is_pinned: boolean
-  created_at: string
-  last_modified: string
+  isPinned: boolean
+  createdAt: string
+  lastModified: string
 }
 
-interface Reaction extends Row {
-  name: string
-  description: string | null
-  weighting: number
-}
-
-interface RecipeReaction extends Row {
-  recipe_id: number
-  profile_id: number
-  reaction_id: number
+interface Reaction {
+  recipeUuid: string
+  userUuid: string
+  type: 'like' | 'favourite'
+  //YYYY-MM-DD
+  date: string
 }
 
 export interface SeedRecipe {
   title: string
   description?: string
-  timeToCook?: number
-  preparationTime?: number
   isPublic?: boolean
+  isDraft?: boolean
   steps?: string[]
+  //names from src/data/ingredients.ts
   ingredients?: string[]
 }
 
-const PASSWORD_RULE = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,25}$/
+type Json = Record<string, unknown>
+
+const MAX_PHOTOS = 10
 
 const ok = (body?: unknown): FakeResponse => ({ status: 200, body })
 const created = (body: unknown): FakeResponse => ({ status: 201, body })
 const noContent = (): FakeResponse => ({ status: 204 })
-const fail = (status: number, message: string): FakeResponse => ({ status, body: { message } })
+const fail = (status: number, detail: string): FakeResponse => ({
+  status,
+  body: { status, detail },
+})
+//what Spring Security sends when nobody is signed in
+const forbidden = (): FakeResponse => ({ status: 403 })
 
 //thrown inside a handler to send an error response straight back
 class Reject {
   constructor(public readonly response: FakeResponse) {}
 }
 
-const reject = (status: number, message: string): never => {
-  throw new Reject(fail(status, message))
+const reject = (status: number, detail: string): never => {
+  throw new Reject(fail(status, detail))
 }
 
-const text = (value: unknown, field: string, max: number, required = true): string | null => {
-  if (value === undefined || value === null || value === '') {
-    if (required) reject(400, `${field} is required`)
-    return null
-  }
-  if (typeof value !== 'string' || (required && !value.trim()) || value.length > max) {
-    reject(400, `${field} is invalid`)
-  }
-  return value as string
+const check = (condition: unknown, detail: string) => {
+  if (!condition) reject(400, detail)
 }
 
-const positiveInt = (value: unknown, field: string): number => {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
-    reject(400, `${field} must be a positive integer`)
-  }
-  return value as number
-}
-
-const optionalMinutes = (value: unknown, field: string): number | null => {
-  if (value === undefined || value === null) return null
-  if (typeof value !== 'number' || value < 0) reject(400, `${field} cannot be negative`)
-  return value as number
-}
+const isText = (value: unknown): value is string => typeof value === 'string' && !!value.trim()
 
 export class FakeBackend {
-  readonly csrfToken = 'fake-csrf-token'
   //every request received, for tests that want to check what was sent
   readonly requests: FakeRequest[] = []
 
-  accounts: Account[] = []
-  signedIn: string | null = null
-  profiles: Profile[] = []
-  ingredients: Ingredient[] = []
-  recipes: Recipe[] = []
-  links: RecipeIngredientLink[] = []
-  steps: Step[] = []
-  photos: Photo[] = []
+  accounts: FakeAccount[] = []
+  recipes: FakeRecipe[] = []
   comments: Comment[] = []
   reactions: Reaction[] = []
-  recipeReactions: RecipeReaction[] = []
+  //the real backend only lets signed in users see recipes at the moment
+  guestsCanRead = false
 
   private nextId = 1
   private tick = 0
 
   //---- seeding helpers for tests ----
 
-  addAccount(account: {
-    username: string
-    email?: string
-    password?: string
-    profile?: { firstName: string; surname: string }
-  }): Account {
-    const row: Account = {
-      username: account.username,
-      email: account.email ?? `${account.username}@example.com`,
-      password: account.password ?? 'Password1',
-      profileId: null,
+  //chef becomes chef@example.com / Password1
+  addAccount(name: string, details: Partial<FakeAccount> = {}): FakeAccount {
+    const account: FakeAccount = {
+      uuid: this.newUuid(),
+      email: `${name}@example.com`,
+      password: 'Password1',
+      firstName: name,
+      surname: 'Cook',
+      picture: null,
+      createdAt: this.now(),
+      ...details,
     }
-    this.accounts.push(row)
-    if (account.profile) {
-      const profile = this.insert(this.profiles, {
-        first_name: account.profile.firstName,
-        surname: account.profile.surname,
-        profile_picture_thumbnail: null,
-        created_at: this.now(),
-      })
-      row.profileId = profile.id
-    }
-    return row
+    this.accounts.push(account)
+    return account
   }
 
-  signIn(username: string) {
-    this.signedIn = username
+  tokenFor(account: FakeAccount) {
+    return `token-${account.uuid}`
   }
 
-  addReactionType(name: string): Reaction {
-    return this.insert(this.reactions, { name, description: null, weighting: 1 })
-  }
-
-  addRecipe(profileId: number, recipe: SeedRecipe): Recipe {
-    const row = this.insert(this.recipes, {
-      created_by_profile_id: profileId,
+  addRecipe(author: FakeAccount, recipe: SeedRecipe): FakeRecipe {
+    const steps = recipe.steps ?? ['Mix it all together.']
+    const ingredients = recipe.ingredients ?? ['Caster Sugar']
+    const now = this.now()
+    const row: FakeRecipe = {
+      uuid: this.newUuid(),
+      authorUuid: author.uuid,
       title: recipe.title,
       description: recipe.description ?? null,
-      time_to_cook: recipe.timeToCook ?? null,
-      preparation_time: recipe.preparationTime ?? null,
-      is_public: recipe.isPublic ?? true,
-      created_at: this.now(),
-    })
-    recipe.steps?.forEach((instruction, index) =>
-      this.insert(this.steps, { recipe_id: row.id, instruction, order_id: index + 1 }),
-    )
-    recipe.ingredients?.forEach((name) => {
-      const ingredient = this.findOrAddIngredient(name)
-      this.insert(this.links, { recipe_id: row.id, ingredient_id: ingredient.id })
-    })
+      timeToCook: 10,
+      preparationTime: 5,
+      yield: 4,
+      isPublic: recipe.isPublic ?? true,
+      isDraft: recipe.isDraft ?? false,
+      createdAt: now,
+      updatedAt: now,
+      steps: this.toSteps(steps.map((instruction, i) => ({ instruction, orderId: i + 1 }))),
+      ingredients: this.toIngredients(
+        ingredients.map((name) => ({
+          ingredientUuid: INGREDIENTS.find((ingredient) => ingredient.name === name)?.uuid,
+          measurement: '100g',
+        })),
+      ),
+      photos: [],
+    }
+    this.recipes.push(row)
     return row
+  }
+
+  addComment(recipe: FakeRecipe, author: FakeAccount, value: string, parent?: Comment): Comment {
+    const now = this.now()
+    const comment: Comment = {
+      uuid: this.newUuid(),
+      recipeUuid: recipe.uuid,
+      authorUuid: author.uuid,
+      parentCommentUuid: parent?.uuid ?? null,
+      value,
+      isPinned: false,
+      createdAt: now,
+      lastModified: now,
+    }
+    this.comments.push(comment)
+    return comment
+  }
+
+  addReaction(recipe: FakeRecipe, user: FakeAccount, type: Reaction['type']) {
+    this.reactions.push({
+      recipeUuid: recipe.uuid,
+      userUuid: user.uuid,
+      type,
+      date: this.daysAgo(0),
+    })
   }
 
   //---- transports ----
@@ -220,13 +212,18 @@ export class FakeBackend {
   fetch = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const parsed = new URL(url, 'http://localhost')
+    const file =
+      init.body instanceof FormData
+        ? (init.body.get('photo') ?? init.body.get('profilePicture'))
+        : null
     const result = this.handle({
       method: init.method ?? 'GET',
       path: parsed.pathname + parsed.search,
       headers: Object.fromEntries(new Headers(init.headers).entries()),
       body: typeof init.body === 'string' ? init.body : null,
+      file: file instanceof Blob ? await this.toBase64(file) : undefined,
     })
-    const hasBody = result.status !== 204 && result.body !== undefined
+    const hasBody = result.body !== undefined
     return new Response(hasBody ? JSON.stringify(result.body) : null, {
       status: result.status,
       headers: hasBody ? { 'Content-Type': 'application/json' } : {},
@@ -247,436 +244,362 @@ export class FakeBackend {
 
   private now() {
     //always moving forward, so an edit is always later than what it edited
-    return new Date(Date.UTC(2026, 0, 1) + this.tick++ * 1000).toISOString()
+    return new Date(Date.UTC(2026, 0, 1, 12) + this.tick++ * 1000).toISOString()
   }
 
-  private insert<T extends Row>(table: T[], values: Omit<T, 'id' | 'uuid'>): T {
-    const id = this.nextId++
-    const row = { id, uuid: `uuid-${id}`, ...values } as T
-    table.push(row)
-    return row
+  private daysAgo(days: number) {
+    return new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
   }
 
-  private remove<T extends Row>(table: T[], row: T) {
-    table.splice(table.indexOf(row), 1)
+  private newUuid() {
+    return `00000000-0000-4000-8000-${String(this.nextId++).padStart(12, '0')}`
   }
 
-  private findOrAddIngredient(name: string): Ingredient {
-    return (
-      this.ingredients.find((i) => i.name.toLowerCase() === name.toLowerCase()) ??
-      this.insert(this.ingredients, { name, description: null })
+  private toBase64(file: Blob) {
+    return new Promise<string>((resolve) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve((reader.result as string).split(',')[1] ?? '')
+      reader.readAsDataURL(file)
+    })
+  }
+
+  private toSteps(steps: Json[]): FakeRecipe['steps'] {
+    return steps.map((step) => {
+      check(isText(step.instruction), 'Every step needs an instruction')
+      return {
+        uuid: this.newUuid(),
+        instruction: step.instruction as string,
+        orderId: step.orderId as number,
+      }
+    })
+  }
+
+  private toIngredients(ingredients: Json[]): FakeRecipe['ingredients'] {
+    const used = new Set(ingredients.map((ingredient) => ingredient.ingredientUuid))
+    check(used.size === ingredients.length, 'An ingredient can only be added to a recipe once')
+    return ingredients.map(({ ingredientUuid, measurement }) => {
+      const ingredient =
+        INGREDIENTS.find((i) => i.uuid === ingredientUuid) ?? reject(400, 'Unknown ingredient')
+      check(isText(measurement), 'Every ingredient needs a measurement')
+      return {
+        uuid: this.newUuid(),
+        ingredientUuid: ingredient.uuid,
+        ingredientName: ingredient.name,
+        measurement: measurement as string,
+        description: null,
+      }
+    })
+  }
+
+  private updateRecipe(recipe: FakeRecipe, data: Json) {
+    const flags = [data.isDraft, data.isPublic]
+    check(
+      flags.every((flag) => typeof flag === 'boolean'),
+      'isDraft and isPublic are required',
     )
-  }
-
-  private account(): Account | null {
-    return this.accounts.find((a) => a.username === this.signedIn) ?? null
-  }
-
-  private requireAccount(): Account {
-    return this.account() ?? reject(401, 'Not signed in')
-  }
-
-  private requireProfile(): number {
-    const profileId = this.requireAccount().profileId
-    return profileId ?? reject(409, 'Create a profile first')
-  }
-
-  private visibleRecipe(recipeId: number): Recipe {
-    const recipe = this.recipes.find((r) => r.id === recipeId)
-    const viewer = this.account()?.profileId ?? null
-    if (!recipe || (!recipe.is_public && recipe.created_by_profile_id !== viewer)) {
-      reject(404, 'Recipe not found')
+    check(data.steps && data.ingredients, 'steps and ingredients are required')
+    check(data.yield === null || (data.yield as number) >= 1, 'Yield must be at least 1')
+    const steps = data.steps as Json[]
+    const ingredients = data.ingredients as Json[]
+    if (!data.isDraft) {
+      check(steps.length, 'A published recipe needs at least one step')
+      check(ingredients.length, 'A published recipe needs at least one ingredient')
+      check(data.yield !== null, 'A published recipe needs a yield')
     }
-    return recipe as Recipe
+    Object.assign(recipe, {
+      title: isText(data.title) ? data.title : 'Untitled Recipe',
+      description: data.description ?? null,
+      timeToCook: data.timeToCook ?? null,
+      preparationTime: data.preparationTime ?? null,
+      yield: data.yield,
+      isPublic: data.isPublic,
+      isDraft: data.isDraft,
+      updatedAt: this.now(),
+      steps: this.toSteps(steps),
+      ingredients: this.toIngredients(ingredients),
+    })
   }
 
-  //for author-only writes: 404 if the caller can't see it, 403 if they can but it isn't theirs
-  private ownRecipe(recipeId: number): Recipe {
-    const profileId = this.requireProfile()
-    const recipe = this.visibleRecipe(recipeId)
-    if (recipe.created_by_profile_id !== profileId) reject(403, 'Not the recipe author')
-    return recipe
+  private accountView({ uuid, email, firstName, surname, picture, createdAt }: FakeAccount) {
+    return { uuid, email, firstName, surname, createdAt, profilePictureThumbnail: picture }
   }
 
-  private recipeFields(body: Record<string, unknown>) {
+  private commentView(comment: Comment): Json {
+    const author = this.accounts.find((account) => account.uuid === comment.authorUuid)
     return {
-      title: text(body.title, 'title', 500) as string,
-      description: text(body.description, 'description', 50_000, false),
-      time_to_cook: optionalMinutes(body.timeToCook, 'timeToCook'),
-      preparation_time: optionalMinutes(body.preparationTime, 'preparationTime'),
-      is_public: body.isPublic === undefined ? true : body.isPublic === true,
+      ...comment,
+      authorDisplayName: `${author?.firstName} ${author?.surname}`,
+      replies: this.comments
+        .filter((reply) => reply.parentCommentUuid === comment.uuid)
+        .map((reply) => this.commentView(reply)),
     }
   }
 
-  private profileFields(body: Record<string, unknown>) {
+  private reactionsTo(recipe: FakeRecipe, type: Reaction['type']) {
+    return this.reactions.filter((r) => r.recipeUuid === recipe.uuid && r.type === type)
+  }
+
+  private reactionsView(recipe: FakeRecipe, user: FakeAccount) {
+    const likes = this.reactionsTo(recipe, 'like')
+    const favourites = this.reactionsTo(recipe, 'favourite')
     return {
-      first_name: text(body.firstName, 'firstName', 100) as string,
-      surname: text(body.surname, 'surname', 100) as string,
-      profile_picture_thumbnail: text(
-        body.profilePictureThumbnail,
-        'profilePictureThumbnail',
-        3_000_000,
-        false,
-      ),
+      likesCount: likes.length,
+      favouritesCount: favourites.length,
+      isLiked: likes.some((r) => r.userUuid === user.uuid),
+      isFavourited: favourites.some((r) => r.userUuid === user.uuid),
     }
   }
 
-  private recipeReactionView(row: RecipeReaction) {
-    const reaction = this.reactions.find((r) => r.id === row.reaction_id)
-    return { ...row, name: reaction?.name ?? '', weighting: reaction?.weighting ?? 0 }
+  private myRecipesView(user: FakeAccount, filters: URLSearchParams) {
+    const matches = (name: string, value: boolean) =>
+      !filters.has(name) || filters.get(name) === String(value)
+    return this.recipes
+      .map((recipe) => ({
+        uuid: recipe.uuid,
+        title: recipe.title,
+        description: recipe.description,
+        isDraft: recipe.isDraft,
+        isPublic: recipe.isPublic,
+        belongsToYou: recipe.authorUuid === user.uuid,
+        isFavourited: this.reactionsView(recipe, user).isFavourited,
+        createdAt: recipe.createdAt,
+        updatedAt: recipe.updatedAt,
+      }))
+      .filter((r) => r.belongsToYou || (r.isFavourited && r.isPublic && !r.isDraft))
+      .filter(
+        (r) =>
+          matches('isDraft', r.isDraft) &&
+          matches('isPublic', r.isPublic) &&
+          matches('belongsToYou', r.belongsToYou) &&
+          matches('favourited', r.isFavourited),
+      )
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   }
 
-  private route({ method, path, headers = {}, body }: FakeRequest): FakeResponse {
-    const pathname = new URL(path, 'http://localhost').pathname
-    if (!pathname.startsWith('/recipe/')) return fail(404, 'Not found')
-    const route = pathname.slice('/recipe'.length).replace(/\/$/, '')
-    const verb = method.toUpperCase()
-    const lowerHeaders = Object.fromEntries(
-      Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]),
+  private statsView(user: FakeAccount, days: number) {
+    const shared = this.recipes.filter(
+      (recipe) => recipe.authorUuid === user.uuid && recipe.isPublic && !recipe.isDraft,
+    )
+    const likes = shared.flatMap((recipe) => this.reactionsTo(recipe, 'like'))
+    const recipes = shared.map((recipe) => ({
+      recipeUuid: recipe.uuid,
+      title: recipe.title,
+      likes: this.reactionsTo(recipe, 'like').length,
+      favourites: this.reactionsTo(recipe, 'favourite').length,
+      comments: this.comments.filter((c) => c.recipeUuid === recipe.uuid).length,
+    }))
+    return {
+      sharedRecipes: shared.length,
+      totalLikes: likes.length,
+      totalFavourites: recipes.reduce((total, recipe) => total + recipe.favourites, 0),
+      totalComments: recipes.reduce((total, recipe) => total + recipe.comments, 0),
+      dailyLikes: Array.from({ length: days }, (_, index) => {
+        const date = this.daysAgo(days - 1 - index)
+        return { date, likes: likes.filter((like) => like.date === date).length }
+      }),
+      likesPreviousPeriod: 0,
+      recipes: recipes.sort((a, b) => b.likes - a.likes || a.title.localeCompare(b.title)),
+    }
+  }
+
+  private route(request: FakeRequest): FakeResponse {
+    const { pathname, searchParams } = new URL(request.path, 'http://localhost')
+    const route = `${request.method} ${pathname}`
+    const data = (request.body ? JSON.parse(request.body) : {}) as Json
+    const headers = new Headers(request.headers)
+    const user = this.accounts.find(
+      (account) => headers.get('Authorization') === `Bearer ${this.tokenFor(account)}`,
     )
 
-    if (route === '/csrf' && verb === 'GET') return ok({ token: this.csrfToken })
-    if (verb !== 'GET' && lowerHeaders['x-xsrf-token'] !== this.csrfToken) {
-      return fail(403, 'Invalid CSRF token')
+    //---- public ----
+    if (route === 'POST /api/v1/auth/signup') {
+      //the real one doesn't say why either
+      if (this.accounts.some((account) => account.email === data.emailAddress)) return forbidden()
+      const account = this.addAccount('new', {
+        email: data.emailAddress as string,
+        password: data.password as string,
+        firstName: data.firstName as string,
+        surname: data.surname as string,
+      })
+      return ok(this.accountView(account))
     }
-
-    let data: Record<string, unknown> = {}
-    if (body) {
-      try {
-        data = JSON.parse(body) as Record<string, unknown>
-      } catch {
-        return fail(400, 'Invalid JSON')
-      }
-    }
-
-    const match = (pattern: string) => {
-      const regex = new RegExp(`^${pattern.replace(/:\w+/g, '(\\d+)')}$`)
-      const found = regex.exec(route)
-      return found ? found.slice(1).map(Number) : null
-    }
-    let params: number[] | null
-
-    //---- authentication ----
-    if (route === '/signup' && verb === 'POST') {
-      const username = text(data.username, 'username', 100) as string
-      const email = text(data.emailAddress, 'emailAddress', 320) as string
-      if (!email.includes('@')) return fail(400, 'emailAddress is invalid')
-      if (typeof data.password !== 'string' || !PASSWORD_RULE.test(data.password)) {
-        return fail(400, 'password is invalid')
-      }
-      if (this.accounts.some((a) => a.username === username || a.email === email)) {
-        return fail(409, 'Username or email already in use')
-      }
-      this.accounts.push({ username, email, password: data.password, profileId: null })
-      return ok({ message: 'Account created' })
-    }
-    if (route === '/login' && verb === 'POST') {
-      text(data.username, 'username', 100)
-      text(data.password, 'password', 100)
+    if (route === 'POST /api/v1/auth/login') {
       const account = this.accounts.find(
-        (a) => a.username === data.username && a.password === data.password,
+        (a) => a.email === data.emailAddress && a.password === data.password,
       )
-      if (!account) return fail(401, 'Invalid username or password')
-      this.signedIn = account.username
-      return noContent()
+      return account ? ok({ token: this.tokenFor(account), expiresIn: 3_600_000 }) : forbidden()
     }
-    if (route === '/logout' && verb === 'POST') {
-      this.signedIn = null
-      return noContent()
-    }
-    if (route === '/me' && verb === 'GET') {
-      const account = this.requireAccount()
-      return ok({ username: account.username, email: account.email, profileId: account.profileId })
-    }
-
-    //---- profile ----
-    if (route === '/me/profile') {
-      const account = this.requireAccount()
-      const profile = this.profiles.find((p) => p.id === account.profileId)
-      if (verb === 'POST') {
-        if (profile) return fail(409, 'Profile already exists')
-        const row = this.insert(this.profiles, {
-          ...this.profileFields(data),
-          created_at: this.now(),
-        })
-        account.profileId = row.id
-        return created(row)
-      }
-      if (!profile) return fail(409, 'Create a profile first')
-      if (verb === 'GET') return ok(profile)
-      if (verb === 'PUT') return ok(Object.assign(profile, this.profileFields(data)))
-      if (verb === 'DELETE') {
-        if (this.recipes.some((r) => r.created_by_profile_id === profile.id)) {
-          return fail(409, 'Profile is still referenced')
-        }
-        this.remove(this.profiles, profile)
-        account.profileId = null
-        return noContent()
-      }
+    if (route === 'GET /guest/tiles' && (user || this.guestsCanRead)) {
+      const shared = this.recipes.filter((recipe) => recipe.isPublic && !recipe.isDraft)
+      return ok({
+        content: shared.reverse().map((recipe) => ({
+          uuid: recipe.uuid,
+          title: recipe.title,
+          description: recipe.description,
+          authorUuid: recipe.authorUuid,
+          photo: recipe.photos[0]?.imageData ?? null,
+          likesCount: this.reactionsTo(recipe, 'like').length,
+          favouritesCount: this.reactionsTo(recipe, 'favourite').length,
+        })),
+      })
     }
 
-    //---- ingredients ----
-    if (route === '/ingredients') {
-      if (verb === 'GET') {
-        return ok([...this.ingredients].sort((a, b) => a.name.localeCompare(b.name)))
-      }
-      if (verb === 'POST') {
-        this.requireAccount()
-        return created(
-          this.insert(this.ingredients, {
-            name: text(data.name, 'name', 200) as string,
-            description: text(data.description, 'description', 10_000, false),
-          }),
-        )
-      }
-    }
-    if ((params = match('/ingredients/:id'))) {
-      this.requireAccount()
-      const ingredient = this.ingredients.find((i) => i.id === params![0])
-      if (!ingredient) return fail(404, 'Ingredient not found')
-      if (verb === 'PUT') {
-        return ok(
-          Object.assign(ingredient, {
-            name: text(data.name, 'name', 200) as string,
-            description: text(data.description, 'description', 10_000, false),
-          }),
-        )
-      }
-      if (verb === 'DELETE') {
-        if (this.links.some((l) => l.ingredient_id === ingredient.id)) {
-          return fail(409, 'Ingredient is used by a recipe')
-        }
-        this.remove(this.ingredients, ingredient)
-        return noContent()
-      }
+    if (!user) {
+      const isRead = /^GET \/recipe\/[\da-f-]{36}(\/comments)?$/.test(route)
+      return this.guestsCanRead && isRead
+        ? this.recipeRoute(request, pathname, data, null)
+        : forbidden()
     }
 
-    //---- recipes ----
-    if (route === '/recipes') {
-      if (verb === 'GET') {
-        const viewer = this.account()?.profileId ?? null
-        return ok(this.recipes.filter((r) => r.is_public || r.created_by_profile_id === viewer))
+    //---- signed in ----
+    if (route === 'GET /api/v1/auth/me') return ok(this.accountView(user))
+    if (route === 'PUT /account') {
+      user.firstName = data.firstName as string
+      user.surname = data.surname as string
+      return ok(this.accountView(user))
+    }
+    if (route === 'PUT /account/profile-picture') {
+      check(request.file, 'Profile picture file is required')
+      user.picture = request.file!
+      return ok(this.accountView(user))
+    }
+    if (route === 'GET /recipe/me/stats') {
+      return ok(this.statsView(user, Number(searchParams.get('days') ?? 15)))
+    }
+    if (route === 'GET /recipe/me/recipes') return ok(this.myRecipesView(user, searchParams))
+    if (route === 'POST /recipe') {
+      const now = this.now()
+      const recipe: FakeRecipe = {
+        uuid: this.newUuid(),
+        authorUuid: user.uuid,
+        title: isText(data.title) ? data.title : 'Untitled Recipe',
+        description: null,
+        timeToCook: null,
+        preparationTime: null,
+        yield: null,
+        isPublic: false,
+        isDraft: true,
+        createdAt: now,
+        updatedAt: now,
+        steps: [],
+        ingredients: [],
+        photos: [],
       }
-      if (verb === 'POST') {
-        const profileId = this.requireProfile()
-        return created(
-          this.insert(this.recipes, {
-            created_by_profile_id: profileId,
-            ...this.recipeFields(data),
-            created_at: this.now(),
-          }),
-        )
+      this.recipes.push(recipe)
+      return created(recipe)
+    }
+    return this.recipeRoute(request, pathname, data, user)
+  }
+
+  //everything about one recipe: /recipe/{recipeUuid}/{section}/{item}
+  private recipeRoute(
+    { method, file: photo = '' }: FakeRequest,
+    pathname: string,
+    data: Json,
+    viewer: FakeAccount | null,
+  ): FakeResponse {
+    const [, root, recipeUuid = '', section = '', item] = pathname.split('/')
+    if (root !== 'recipe') return fail(404, 'Not found')
+    check(/^[\da-f-]{36}$/.test(recipeUuid), "Failed to convert 'uuid'")
+    const recipe =
+      this.recipes.find((r) => r.uuid === recipeUuid) ?? reject(404, 'Recipe not found')
+    const isRecipeAuthor = recipe.authorUuid === viewer?.uuid
+    const requireVisible = () => {
+      if ((recipe.isDraft || !recipe.isPublic) && !isRecipeAuthor) {
+        reject(403, 'Recipe is not accessible')
       }
     }
-    if ((params = match('/recipes/:id'))) {
-      const [recipeId] = params as [number]
-      if (verb === 'GET') return ok(this.visibleRecipe(recipeId))
-      const recipe = this.ownRecipe(recipeId)
-      if (verb === 'PUT') return ok(Object.assign(recipe, this.recipeFields(data)))
-      if (verb === 'DELETE') {
-        const ofRecipe = <T extends { recipe_id: number }>(rows: T[]) =>
-          rows.filter((row) => row.recipe_id !== recipeId)
-        this.links = ofRecipe(this.links)
-        this.steps = ofRecipe(this.steps)
-        this.photos = ofRecipe(this.photos)
-        this.comments = ofRecipe(this.comments)
-        this.recipeReactions = ofRecipe(this.recipeReactions)
-        this.remove(this.recipes, recipe)
-        return noContent()
-      }
+    const requireRecipeAuthor = () => {
+      if (!isRecipeAuthor) reject(403, 'Only the recipe author can change this recipe')
     }
 
-    //---- recipe ingredients ----
-    if ((params = match('/recipes/:id/ingredients'))) {
-      const [recipeId] = params as [number]
-      if (verb === 'GET') {
-        this.visibleRecipe(recipeId)
-        return ok(
-          this.links
-            .filter((l) => l.recipe_id === recipeId)
-            .map((link) => {
-              const ingredient = this.ingredients.find((i) => i.id === link.ingredient_id)!
-              return {
-                id: link.id,
-                uuid: link.uuid,
-                ingredient_id: ingredient.id,
-                ingredient_uuid: ingredient.uuid,
-                name: ingredient.name,
-                description: ingredient.description,
-              }
-            }),
-        )
-      }
-      if (verb === 'POST') {
-        this.ownRecipe(recipeId)
-        const ingredientId = positiveInt(data.ingredientId, 'ingredientId')
-        if (!this.ingredients.some((i) => i.id === ingredientId)) {
-          return fail(404, 'Ingredient not found')
-        }
-        if (this.links.some((l) => l.recipe_id === recipeId && l.ingredient_id === ingredientId)) {
-          return fail(409, 'Ingredient already linked')
-        }
-        return created(
-          this.insert(this.links, { recipe_id: recipeId, ingredient_id: ingredientId }),
-        )
-      }
+    //---- what guests could read too ----
+    if (method === 'GET' && !section) {
+      requireVisible()
+      return ok(recipe)
     }
-    if ((params = match('/recipes/:id/ingredients/:ingredientId')) && verb === 'DELETE') {
-      const [recipeId, ingredientId] = params as [number, number]
-      this.ownRecipe(recipeId)
-      const link = this.links.find(
-        (l) => l.recipe_id === recipeId && l.ingredient_id === ingredientId,
+    if (method === 'GET' && section === 'comments') {
+      requireVisible()
+      return ok(
+        this.comments
+          .filter((c) => c.recipeUuid === recipe.uuid && !c.parentCommentUuid)
+          .reverse()
+          .map((comment) => this.commentView(comment)),
       )
-      if (!link) return fail(404, 'Link not found')
-      this.remove(this.links, link)
-      return noContent()
     }
 
-    //---- steps and photos share the same shape ----
-    for (const [segment, table, field, max] of [
-      ['steps', this.steps, 'instruction', 20_000],
-      ['photos', this.photos, 'imageData', 7_000_000],
-    ] as const) {
-      const rows = table as (Step | Photo)[]
-      const fields = () => {
-        const value = text(data[field], field, max) as string
-        const orderId = positiveInt(data.orderId, 'orderId')
-        return segment === 'steps'
-          ? { instruction: value, order_id: orderId }
-          : { image_data: value, order_id: orderId }
-      }
-      const clash = (recipeId: number, orderId: number, except?: Row) =>
-        rows.some((r) => r.recipe_id === recipeId && r.order_id === orderId && r !== except)
-
-      if ((params = match(`/recipes/:id/${segment}`))) {
-        const [recipeId] = params as [number]
-        if (verb === 'GET') {
-          this.visibleRecipe(recipeId)
-          return ok(
-            rows.filter((r) => r.recipe_id === recipeId).sort((a, b) => a.order_id - b.order_id),
-          )
-        }
-        if (verb === 'POST') {
-          this.ownRecipe(recipeId)
-          const values = fields()
-          if (clash(recipeId, values.order_id)) return fail(409, 'Order already used')
-          const extra = segment === 'photos' ? { created_at: this.now() } : {}
-          return created(
-            this.insert(rows as Row[], { recipe_id: recipeId, ...values, ...extra } as never),
-          )
-        }
-      }
-      if ((params = match(`/recipes/:id/${segment}/:rowId`))) {
-        const [recipeId, rowId] = params as [number, number]
-        this.ownRecipe(recipeId)
-        const row = rows.find((r) => r.id === rowId && r.recipe_id === recipeId)
-        if (!row) return fail(404, 'Not found')
-        if (verb === 'PUT') {
-          const values = fields()
-          if (clash(recipeId, values.order_id, row)) return fail(409, 'Order already used')
-          return ok(Object.assign(row, values))
-        }
-        if (verb === 'DELETE') {
-          this.remove(rows as Row[], row)
-          return noContent()
-        }
-      }
-    }
-
-    //---- comments ----
-    if ((params = match('/recipes/:id/comments'))) {
-      const [recipeId] = params as [number]
-      if (verb === 'GET') {
-        this.visibleRecipe(recipeId)
-        return ok(this.comments.filter((c) => c.recipe_id === recipeId))
-      }
-      if (verb === 'POST') {
-        const profileId = this.requireProfile()
-        this.visibleRecipe(recipeId)
-        const now = this.now()
-        return created(
-          this.insert(this.comments, {
-            recipe_id: recipeId,
-            created_by_profile_id: profileId,
-            value: text(data.value, 'value', 10_000) as string,
-            is_pinned: false,
-            created_at: now,
-            last_modified: now,
-          }),
-        )
-      }
-    }
-    if ((params = match('/recipes/:id/comments/:commentId'))) {
-      const [recipeId, commentId] = params as [number, number]
-      const profileId = this.requireProfile()
-      const recipe = this.visibleRecipe(recipeId)
-      const comment = this.comments.find((c) => c.id === commentId && c.recipe_id === recipeId)
-      if (!comment) return fail(404, 'Comment not found')
-      const isAuthor = comment.created_by_profile_id === profileId
-      if (verb === 'PUT') {
-        if (!isAuthor) return fail(403, 'Not the comment author')
-        comment.value = text(data.value, 'value', 10_000) as string
-        comment.last_modified = this.now()
-        return ok(comment)
-      }
-      if (verb === 'DELETE') {
-        if (!isAuthor && recipe.created_by_profile_id !== profileId) {
-          return fail(403, 'Not allowed')
-        }
-        this.remove(this.comments, comment)
-        return noContent()
-      }
-    }
-
-    //---- reactions ----
-    if (route === '/reactions') {
-      if (verb === 'GET') return ok(this.reactions)
-      this.requireAccount()
-      return fail(403, 'ROLE_ADMIN required')
-    }
-    if (match('/reactions/:id')) {
-      this.requireAccount()
-      return fail(403, 'ROLE_ADMIN required')
-    }
-    if ((params = match('/recipes/:id/reactions'))) {
-      const [recipeId] = params as [number]
-      if (verb === 'GET') {
-        this.visibleRecipe(recipeId)
-        return ok(
-          this.recipeReactions
-            .filter((r) => r.recipe_id === recipeId)
-            .map((r) => this.recipeReactionView(r)),
-        )
-      }
-      const profileId = this.requireProfile()
-      this.visibleRecipe(recipeId)
-      const existing = this.recipeReactions.find(
-        (r) => r.recipe_id === recipeId && r.profile_id === profileId,
+    if (!viewer) return forbidden()
+    const user = viewer
+    const findComment = () =>
+      this.comments.find((c) => c.uuid === item && c.recipeUuid === recipe.uuid) ??
+      reject(404, 'Comment not found')
+    const removeReaction = () => {
+      if (item !== 'like' && item !== 'favourite') reject(404, 'Not found')
+      const mine = this.reactionsTo(recipe, item as Reaction['type']).filter(
+        (r) => r.userUuid === user.uuid,
       )
-      if (verb === 'DELETE') {
-        if (!existing) return fail(404, 'No reaction')
-        this.remove(this.recipeReactions, existing)
-        return noContent()
-      }
-      const reactionId = positiveInt(data.reactionId, 'reactionId')
-      if (!this.reactions.some((r) => r.id === reactionId)) return fail(404, 'Unknown reaction')
-      if (verb === 'POST') {
-        if (existing) return fail(409, 'Already reacted')
-        return created(
-          this.insert(this.recipeReactions, {
-            recipe_id: recipeId,
-            profile_id: profileId,
-            reaction_id: reactionId,
-          }),
-        )
-      }
-      if (verb === 'PUT') {
-        if (!existing) return fail(404, 'No reaction')
-        existing.reaction_id = reactionId
-        return ok(existing)
-      }
+      this.reactions = this.reactions.filter((r) => !mine.includes(r))
     }
 
+    switch (`${method} ${section}${item ? '/item' : ''}`) {
+      case 'PUT ':
+        requireRecipeAuthor()
+        this.updateRecipe(recipe, data)
+        return ok(recipe)
+
+      case 'POST photos': {
+        requireRecipeAuthor()
+        check(/^(\/9j\/|iVBORw0KGgo)/.test(photo), 'Photo must be a JPEG or PNG image')
+        if (recipe.photos.length >= MAX_PHOTOS) {
+          return fail(409, `A recipe can have at most ${MAX_PHOTOS} photos`)
+        }
+        const added: Photo = {
+          uuid: this.newUuid(),
+          imageData: photo,
+          orderId: Math.max(0, ...recipe.photos.map((p) => p.orderId)) + 1,
+          createdAt: this.now(),
+        }
+        recipe.photos.push(added)
+        return created(added)
+      }
+      case 'DELETE photos/item':
+        requireRecipeAuthor()
+        if (!recipe.photos.some((p) => p.uuid === item)) return fail(404, 'Photo not found')
+        recipe.photos = recipe.photos.filter((p) => p.uuid !== item)
+        return noContent()
+
+      case 'POST comments':
+        requireVisible()
+        check(isText(data.value), 'Comment text is required')
+        return created(this.commentView(this.addComment(recipe, user, data.value as string)))
+      case 'PATCH comments/item': {
+        const comment = findComment()
+        if (comment.authorUuid !== user.uuid) {
+          return fail(403, 'Only the comment author can edit its text')
+        }
+        comment.value = data.value as string
+        comment.lastModified = this.now()
+        return ok(this.commentView(comment))
+      }
+      case 'DELETE comments/item':
+        if (findComment().authorUuid !== user.uuid && !isRecipeAuthor) {
+          return fail(403, 'Only the comment author or recipe author can delete this comment')
+        }
+        this.comments = this.comments.filter((c) => c.uuid !== item && c.parentCommentUuid !== item)
+        return noContent()
+
+      case 'GET reactions':
+        requireVisible()
+        return ok(this.reactionsView(recipe, user))
+      case 'PUT reactions/item':
+        requireVisible()
+        removeReaction()
+        this.addReaction(recipe, user, item as Reaction['type'])
+        return ok(this.reactionsView(recipe, user))
+      case 'DELETE reactions/item':
+        removeReaction()
+        return noContent()
+    }
     return fail(404, 'Not found')
   }
 }

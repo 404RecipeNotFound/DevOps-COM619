@@ -224,8 +224,9 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
           <labelled-input
             v-model="draft.yield"
             class="col-span-2 grow"
-            label="Yield"
-            placeholder="e.g. 8 cookies"
+            type="number"
+            label="Yield (how many it makes)"
+            placeholder="e.g. 8"
           />
           <labelled-input v-model="draft.prepMinutes" type="number" label="Prep (mins)" />
           <labelled-input v-model="draft.cookMinutes" type="number" label="Cook (mins)" />

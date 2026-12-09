@@ -1,4 +1,4 @@
-import { test, expect, signIn, testUserProfileId } from './fixtures'
+import { test, expect, signIn, testUser } from './fixtures'
 
 test.describe('my stats page', () => {
   test('sends signed out users to the sign in page', async ({ page }) => {
@@ -23,7 +23,7 @@ test.describe('my stats page', () => {
 
     test('asks for a public recipe before there are any stats', async ({ page, backend }) => {
       //private recipes can't be liked, so they don't count
-      backend.addRecipe(testUserProfileId(backend), { title: 'Secret stew', isPublic: false })
+      backend.addRecipe(testUser(backend), { title: 'Secret stew', isPublic: false })
       await page.goto('/profile/stats')
       await expect(page.getByText('Your stats will appear here')).toBeVisible()
       await page.getByRole('link', { name: 'Go to my recipes' }).click()
@@ -31,7 +31,9 @@ test.describe('my stats page', () => {
     })
 
     test('shows the most liked recipe, totals and the daily chart', async ({ page, backend }) => {
-      backend.addRecipe(testUserProfileId(backend), { title: 'Buttered toast' })
+      const author = testUser(backend)
+      const toast = backend.addRecipe(author, { title: 'Buttered toast' })
+      backend.addReaction(toast, author, 'like')
       await page.goto('/profile/stats')
 
       await expect(page.getByRole('heading', { name: 'Likes in the last 15 days' })).toBeVisible()
@@ -42,7 +44,7 @@ test.describe('my stats page', () => {
 
       const top = page.getByRole('region', { name: 'Your most loved recipe' })
       await top.getByRole('link', { name: 'Buttered toast' }).click()
-      await expect(page).toHaveURL(/\/recipes\/\d+$/)
+      await expect(page).toHaveURL(/\/recipes\/[\da-f-]{36}$/)
     })
   })
 })

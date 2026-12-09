@@ -2,7 +2,6 @@ import { ref, computed, onBeforeUnmount } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 
 export const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-//the backend takes profile pictures up to 2MB
 export const AVATAR_MAX_BYTES = 2 * 1024 * 1024
 export const NAME_MAX_LENGTH = 100
 
@@ -18,14 +17,11 @@ export const useProfileForm = () => {
   const success = ref('')
   const loading = ref(false)
 
-  //signup only makes the account, recipes and comments need a profile too
-  const hasProfile = computed(() => auth.user?.profileId != null)
-
   //show the newly picked picture first, then the saved one, otherwise the avatar falls back to initials
   const avatarSrc = computed(() => avatarPreview.value || auth.user?.avatarUrl || '')
-  const displayName = computed(() => auth.user?.name || auth.user?.username || '?')
+  const displayName = computed(() => auth.user?.name || '?')
 
-  //e.g. "October 2024", or empty before they've made a profile
+  //e.g. "October 2024"
   const memberSince = computed(() =>
     auth.user?.createdAt
       ? new Date(auth.user.createdAt).toLocaleDateString('en-GB', {
@@ -78,8 +74,7 @@ export const useProfileForm = () => {
     success.value = ''
   }
 
-  //returns an error message if the form is invalid, otherwise an empty string.
-  //the backend needs both names on every save, even when only the picture is changing
+  //returns an error message if the form is invalid, otherwise an empty string
   const validate = () => {
     if (!firstName.value.trim()) return 'Please enter your first name.'
     if (!surname.value.trim()) return 'Please enter your surname.'
@@ -97,7 +92,6 @@ export const useProfileForm = () => {
     error.value = validate()
     if (error.value) return
 
-    const created = !hasProfile.value
     loading.value = true
     try {
       await auth.updateProfile({
@@ -108,7 +102,7 @@ export const useProfileForm = () => {
       clearPreview()
       firstName.value = auth.user?.firstName ?? ''
       surname.value = auth.user?.surname ?? ''
-      success.value = created ? 'Your profile has been created.' : 'Your profile has been updated.'
+      success.value = 'Your profile has been updated.'
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Something went wrong, please try again.'
     } finally {
@@ -122,7 +116,6 @@ export const useProfileForm = () => {
     error,
     success,
     loading,
-    hasProfile,
     avatarSrc,
     displayName,
     memberSince,

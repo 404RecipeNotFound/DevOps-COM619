@@ -1,39 +1,22 @@
-//Recipe photos
-//  GET    /recipe/recipes/{recipeId}/photos             public, or author if private      getRecipePhotos(recipeId)
-//  POST   /recipe/recipes/{recipeId}/photos             recipe author + profile + CSRF    addRecipePhoto(recipeId, photo)
-//  PUT    /recipe/recipes/{recipeId}/photos/{photoId}   recipe author + profile + CSRF    updateRecipePhoto(recipeId, photoId, photo)
-//  DELETE /recipe/recipes/{recipeId}/photos/{photoId}   recipe author + profile + CSRF    deleteRecipePhoto(recipeId, photoId)
-import { request, type ApiRow } from './client'
+//Photos on a recipe, which come back with the recipe itself
+//  POST   /recipe/{recipeUuid}/photos               recipe author   addRecipePhoto(recipeUuid, photo)
+//  DELETE /recipe/{recipeUuid}/photos/{photoUuid}   recipe author   deleteRecipePhoto(recipeUuid, photoUuid)
+import { request } from './client'
 
-export interface RecipePhotoInput {
-  //raw Base64, not a data:image/...;base64, URL. 5MB max once decoded
-  imageData: string
-  //positive, and unique within the recipe (409 otherwise)
-  orderId: number
-}
-
-export interface ApiRecipePhoto extends ApiRow {
-  recipe_id: number
+export interface ApiRecipePhoto {
+  uuid: string
   //Base64
-  image_data: string
-  order_id: number
-  created_at: string
+  imageData: string
+  orderId: number
+  createdAt: string
 }
 
-//in order_id order
-export const getRecipePhotos = (recipeId: number): Promise<ApiRecipePhoto[]> =>
-  request('GET', `/recipes/${recipeId}/photos`)
+//JPEG or PNG up to 5MB, added after the recipe's other photos. A recipe can have up to 10
+export const addRecipePhoto = (recipeUuid: string, photo: Blob): Promise<ApiRecipePhoto> => {
+  const form = new FormData()
+  form.append('photo', photo, 'photo')
+  return request('POST', `/recipe/${recipeUuid}/photos`, form)
+}
 
-export const addRecipePhoto = (
-  recipeId: number,
-  photo: RecipePhotoInput,
-): Promise<ApiRecipePhoto> => request('POST', `/recipes/${recipeId}/photos`, photo)
-
-export const updateRecipePhoto = (
-  recipeId: number,
-  photoId: number,
-  photo: RecipePhotoInput,
-): Promise<ApiRecipePhoto> => request('PUT', `/recipes/${recipeId}/photos/${photoId}`, photo)
-
-export const deleteRecipePhoto = (recipeId: number, photoId: number): Promise<void> =>
-  request('DELETE', `/recipes/${recipeId}/photos/${photoId}`)
+export const deleteRecipePhoto = (recipeUuid: string, photoUuid: string): Promise<void> =>
+  request('DELETE', `/recipe/${recipeUuid}/photos/${photoUuid}`)

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useId } from 'vue'
+
 const model = defineModel<string>({ default: '' })
 
 //type="textarea" swaps the input for a multi-line textarea, rows sets how tall it starts
@@ -12,6 +14,8 @@ withDefaults(
     id?: string
     maxlength?: number
     rows?: number
+    //offered as they type, but anything can still be entered
+    suggestions?: string[]
   }>(),
   {
     label: '',
@@ -22,8 +26,11 @@ withDefaults(
     id: undefined,
     maxlength: undefined,
     rows: 3,
+    suggestions: () => [],
   },
 )
+
+const suggestionsId = useId()
 </script>
 
 <template>
@@ -47,8 +54,12 @@ withDefaults(
       :placeholder="placeholder"
       :autocomplete="autocomplete"
       :maxlength="maxlength"
+      :list="suggestions.length ? suggestionsId : undefined"
       class="auth-input"
     />
+    <datalist v-if="suggestions.length" :id="suggestionsId">
+      <option v-for="suggestion in suggestions" :key="suggestion" :value="suggestion" />
+    </datalist>
     <span v-if="hint" class="font-body text-[0.65rem] text-(--colour-text-muted)">
       {{ hint }}
     </span>

@@ -11,7 +11,7 @@ import Icons from 'unplugin-icons/vite'
 import IconsResolver from 'unplugin-icons/resolver'
 import Components from 'unplugin-vue-components/vite'
 
-//lets a .env.local point the proxy at a backend somewhere other than localhost:8082
+//lets a .env.local point the proxy at a backend somewhere other than localhost:8080
 const env = loadEnv('development', process.cwd(), '')
 
 // https://vite.dev/config/
@@ -40,13 +40,13 @@ export default defineConfig({
       //Huzzah smaller file sizes!
     }),
   ],
-  //the Spring backend lives under /recipe/ (see docs/BACKEND_API.md). Proxying it keeps API calls and the auth cookie
-  //same-origin. The trailing slash matters: '/recipe' alone would also catch the app's own /recipes/... pages.
+  //the Spring backend's paths (see docs/BACKEND_API.md), proxied so API calls are same-origin.
+  //this has to match /recipe and /recipe/... but not the app's own /recipes/... pages.
   //preview (used by the e2e tests on CI) reuses this proxy
   server: {
     proxy: {
-      '/recipe/': {
-        target: env.VITE_API_PROXY_TARGET || 'http://localhost:8082',
+      '^/(account|api/v1|guest|recipe)(/|\\?|$)': {
+        target: env.VITE_API_PROXY_TARGET || 'http://localhost:8080',
         changeOrigin: true,
       },
     },

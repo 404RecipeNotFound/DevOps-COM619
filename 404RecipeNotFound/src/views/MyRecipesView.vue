@@ -1,12 +1,30 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
+import { computed } from 'vue'
+import { RouterLink, useRoute } from 'vue-router'
 import layout from '@/components/layouts/account-layout.vue'
 import headingText from '@/components/text/heading-text.vue'
 import formError from '@/components/forms/alerts/form-error.vue'
+import myRecipeFilters from '@/components/recipes/my-recipe-filters.vue'
 import myRecipeRow from '@/components/recipes/my-recipe-row.vue'
 import { useMyRecipes } from '@/composables/use-my-recipes'
+import type { RecipeFilter } from '@/services/recipe-service'
 
-const { recipes, loading, error } = useMyRecipes()
+//what to say when there's nothing to list
+const emptyMessages: Record<RecipeFilter, string> = {
+  all: 'You haven\'t written any recipes yet. Hit "New recipe" to get started.',
+  drafts: "You don't have any drafts.",
+  published: "You haven't published any recipes yet.",
+  private: "You don't have any private recipes.",
+  favourites: "You haven't added any recipes to your favourites yet.",
+}
+
+const route = useRoute()
+const filter = computed<RecipeFilter>(() => {
+  const show = String(route.query.show)
+  return Object.keys(emptyMessages).includes(show) ? (show as RecipeFilter) : 'all'
+})
+
+const { recipes, loading, error } = useMyRecipes(filter)
 </script>
 
 <template>
@@ -30,18 +48,20 @@ const { recipes, loading, error } = useMyRecipes()
           </RouterLink>
         </div>
 
+        <my-recipe-filters :current="filter" class="mb-4" />
+
         <form-error :error="error" class="mb-4" />
 
         <p v-if="loading && !recipes.length" class="font-body text-sm text-(--colour-text-muted)">
           Loading your recipes...
         </p>
         <p
-          v-else-if="!recipes.length"
+          v-else-if="!recipes.length && !error"
           class="rounded-xl border border-dashed border-(--colour-header-border) px-4 py-8 text-center font-body text-sm text-(--colour-text-muted)"
         >
-          You haven't written any recipes yet. Hit "New recipe" to get started.
+          {{ emptyMessages[filter] }}
         </p>
-        <ul v-else class="flex flex-col gap-y-3" aria-label="Your recipes">
+        <ul v-else-if="recipes.length" class="flex flex-col gap-y-3" aria-label="Your recipes">
           <my-recipe-row v-for="recipe in recipes" :key="recipe.id" :recipe="recipe" />
         </ul>
       </div>

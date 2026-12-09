@@ -13,7 +13,7 @@ defineEmits<{
   (e: 'switch-to-sign-in'): void
 }>()
 
-const { username, email, password, confirmPassword, error, loading, submit } = useSignUp()
+const { firstName, surname, email, password, confirmPassword, error, loading, submit } = useSignUp()
 </script>
 
 <template>
@@ -25,10 +25,19 @@ const { username, email, password, confirmPassword, error, loading, submit } = u
 
     <form class="flex flex-col gap-y-4" novalidate @submit.prevent="submit">
       <labelledInput
-        v-model="username"
-        label="Username"
-        placeholder="Choose a username"
-        autocomplete="username"
+        v-model="firstName"
+        label="First name"
+        placeholder="Your first name"
+        autocomplete="given-name"
+        :maxlength="100"
+      />
+
+      <labelledInput
+        v-model="surname"
+        label="Surname"
+        placeholder="Your surname"
+        autocomplete="family-name"
+        :maxlength="100"
       />
 
       <emailInput v-model="email" />

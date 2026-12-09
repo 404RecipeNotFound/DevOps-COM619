@@ -13,21 +13,6 @@ test.describe('profile page', () => {
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
   })
 
-  test('a new account creates its profile from here', async ({ page, backend }) => {
-    backend.addAccount({ username: 'newuser' })
-    await signIn(page, 'newuser')
-    await page.goto('/profile')
-
-    await expect(page.getByText('Add your name to finish setting up your profile.')).toBeVisible()
-    await page.getByPlaceholder('Your first name').fill('New')
-    await page.getByPlaceholder('Your surname').fill('Cook')
-    await page.getByRole('button', { name: 'Create profile' }).click()
-    await expect(page.getByRole('status')).toHaveText('Your profile has been created.')
-
-    expect(backend.profiles.at(-1)).toMatchObject({ first_name: 'New', surname: 'Cook' })
-    await expect(page.getByText('Add your name to finish setting up your profile.')).toHaveCount(0)
-  })
-
   test.describe('when signed in', () => {
     test.beforeEach(async ({ page }) => {
       await signIn(page)
@@ -50,7 +35,7 @@ test.describe('profile page', () => {
       await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled()
     })
 
-    test('header shows the user and can log out', async ({ page, backend }) => {
+    test('header shows the user and can log out', async ({ page }) => {
       const header = page.getByRole('banner')
       const badge = header.getByRole('button', { name: 'Test User' })
       await expect(badge).toBeVisible()
@@ -59,7 +44,10 @@ test.describe('profile page', () => {
       await header.getByRole('button', { name: 'Sign out' }).click()
       await expect(page).toHaveURL('/')
       await expect(header.getByRole('link', { name: 'Sign in' })).toBeVisible()
-      expect(backend.signedIn).toBeNull()
+
+      //and stays signed out
+      await page.reload()
+      await expect(header.getByRole('link', { name: 'Sign in' })).toBeVisible()
     })
 
     test('can change name and it is kept after a refresh', async ({ page }) => {

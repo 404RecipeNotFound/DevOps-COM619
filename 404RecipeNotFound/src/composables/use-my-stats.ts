@@ -1,5 +1,4 @@
 import { ref, computed } from 'vue'
-import { useAuthStore } from '@/stores/auth'
 import { getMyStats, type UserStats } from '@/services/stats-service'
 
 //the highlights the stats page leads with, worked out from what the API sends back.
@@ -36,8 +35,6 @@ export const summariseStats = (stats: UserStats) => {
 
 //the signed in user's stats for the My stats page
 export const useMyStats = () => {
-  const auth = useAuthStore()
-
   const stats = ref<UserStats | null>(null)
   const loading = ref(false)
   const error = ref('')
@@ -45,14 +42,10 @@ export const useMyStats = () => {
   const summary = computed(() => (stats.value ? summariseStats(stats.value) : null))
 
   const load = async () => {
-    const profileId = auth.user?.profileId
-    //no profile means they can't have shared anything yet
-    if (profileId == null) return
-
     loading.value = true
     error.value = ''
     try {
-      stats.value = await getMyStats(profileId)
+      stats.value = await getMyStats()
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Something went wrong, please try again.'
     } finally {

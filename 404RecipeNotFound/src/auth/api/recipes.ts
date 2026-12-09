@@ -1,48 +1,79 @@
-//Recipes
-//  GET    /recipe/recipes               public (+ your own private ones)    getRecipes()
-//  GET    /recipe/recipes/{recipeId}    public, or author if private       getRecipe(recipeId)
-//  POST   /recipe/recipes               authenticated + profile + CSRF     addRecipe(recipe)
-//  PUT    /recipe/recipes/{recipeId}    recipe author + profile + CSRF     updateRecipe(recipeId, recipe)
-//  DELETE /recipe/recipes/{recipeId}    recipe author + profile + CSRF     deleteRecipe(recipeId)
-import { request, type ApiRow } from './client'
+//Recipes, including their steps and ingredients
+//  GET    /guest/tiles     published, public recipes, newest first   getRecipeTiles()
+//  POST   /recipe          authenticated                             createRecipeDraft(draft)
+//  GET    /recipe/{uuid}   authenticated, author only if private     getRecipe(recipeUuid)
+//  PUT    /recipe/{uuid}   recipe author                             updateRecipe(recipeUuid, recipe)
+import { request } from './client'
+import type { ApiRecipePhoto } from './recipe-photos'
 
-//the backend sets the owner from the signed in account, so never send one
-export interface RecipeInput {
-  //up to 500 characters
-  title: string
-  //up to 50,000 characters
-  description?: string
-  timeToCook?: number
-  preparationTime?: number
-  //defaults to true when left out
-  isPublic?: boolean
-}
-
-export interface ApiRecipe extends ApiRow {
-  created_by_profile_id: number
+export interface ApiRecipeTile {
+  uuid: string
   title: string
   description: string | null
-  time_to_cook: number | null
-  preparation_time: number | null
-  is_public: boolean
-  created_at: string
+  authorUuid: string
+  //the recipe's first photo, Base64
+  photo: string | null
+  likesCount: number
+  favouritesCount: number
 }
 
-//public recipes, plus the signed in user's own private ones
-export const getRecipes = (): Promise<ApiRecipe[]> => request('GET', '/recipes')
+export interface ApiRecipeStep {
+  uuid: string
+  instruction: string
+  orderId: number
+}
 
-//404 for a private recipe unless you're its author
-export const getRecipe = (recipeId: number): Promise<ApiRecipe> =>
-  request('GET', `/recipes/${recipeId}`)
+export interface ApiRecipeIngredient {
+  uuid: string
+  ingredientUuid: string
+  ingredientName: string
+  measurement: string
+  description: string | null
+}
 
-//409 until the user has created a profile
-export const addRecipe = (recipe: RecipeInput): Promise<ApiRecipe> =>
-  request('POST', '/recipes', recipe)
+export interface ApiRecipe {
+  uuid: string
+  authorUuid: string
+  title: string
+  description: string | null
+  //minutes
+  timeToCook: number | null
+  preparationTime: number | null
+  yield: number | null
+  isPublic: boolean
+  isDraft: boolean
+  createdAt: string
+  ingredients: ApiRecipeIngredient[]
+  photos: ApiRecipePhoto[]
+  steps: ApiRecipeStep[]
+}
 
-//optional fields left out are cleared, and isPublic goes back to true
-export const updateRecipe = (recipeId: number, recipe: RecipeInput): Promise<ApiRecipe> =>
-  request('PUT', `/recipes/${recipeId}`, recipe)
+//replaces the whole recipe apart from its photos. Published recipes need a yield, both times, a step and an ingredient
+export interface RecipeInput {
+  title: string
+  description: string | null
+  //0 to 1440 minutes
+  timeToCook: number | null
+  preparationTime: number | null
+  //at least 1
+  yield: number | null
+  isPublic: boolean
+  isDraft: boolean
+  steps: { instruction: string; orderId: number }[]
+  //each ingredient can only be used once, measurement is up to 100 characters
+  ingredients: { ingredientUuid: string; measurement: string }[]
+}
 
-//also deletes its steps, photos, comments, reactions and ingredient links
-export const deleteRecipe = (recipeId: number): Promise<void> =>
-  request('DELETE', `/recipes/${recipeId}`)
+//the backend sends them a page at a time, this is the newest 100
+export const getRecipeTiles = async (): Promise<ApiRecipeTile[]> =>
+  (await request<{ content: ApiRecipeTile[] }>('GET', '/guest/tiles?page=0&size=100')).content
+
+//new recipes always start as a private draft, updateRecipe fills in the rest
+export const createRecipeDraft = (draft: { title: string }): Promise<ApiRecipe> =>
+  request('POST', '/recipe', draft)
+
+export const getRecipe = (recipeUuid: string): Promise<ApiRecipe> =>
+  request('GET', `/recipe/${recipeUuid}`)
+
+export const updateRecipe = (recipeUuid: string, recipe: RecipeInput): Promise<ApiRecipe> =>
+  request('PUT', `/recipe/${recipeUuid}`, recipe)

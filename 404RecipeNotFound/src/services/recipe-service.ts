@@ -1,18 +1,22 @@
-//Recipes, through the /recipe/recipes endpoints (see src/auth/api/recipes.ts and the recipe-*.ts files beside it).
-//A recipe on the page is put together from the recipe itself plus its steps, ingredient links and photos,
-//and saving it writes each of those back.
+//Recipes, through the /recipe endpoints (see src/auth/api/recipes.ts and the recipe-*.ts files beside it).
+//Steps and ingredients are saved with the recipe, photos are uploaded and deleted one at a time afterwards.
 //
-//The backend has nowhere to keep a few things the editor lets you fill in: whether it's a draft, the yield,
-//ingredient quantities, step titles and photo captions. Those stay on the page after saving but aren't stored,
-//so they're gone after a reload.
+//The backend has nowhere to keep step titles and photo captions. Those stay on the page after saving but aren't
+//stored, so they're gone after a reload.
 import * as api from '@/auth/api'
 import { ApiError } from '@/auth/api'
-import { toBase64, toDataUrl } from '@/utils/base64-image'
+import { getToken } from '@/auth/token'
+import { findIngredient } from '@/data/ingredients'
+import { toDataUrl } from '@/utils/base64-image'
+import { dataUrlToBlob } from '@/utils/data-url-to-blob'
+
+export const MAX_PHOTOS = 10
 
 export interface RecipeIngredient {
   id: string
-  //e.g. "200g", "2 tbsp" - not stored by the backend yet
+  //e.g. "200g", "2 tbsp"
   quantity: string
+  //has to be one of the ingredients in src/data/ingredients.ts
   name: string
 }
 
@@ -31,20 +35,19 @@ export interface RecipeImage {
 }
 
 export interface Recipe {
-  //the backend's numeric id as a string, empty for a new recipe that hasn't been saved
+  //the backend's uuid, empty for a new recipe that hasn't been saved
   id: string
-  //the profile id of whoever wrote it, compared against the signed in user to decide who can edit
+  //the id of whoever wrote it, compared against the signed in user to decide who can edit
   ownerId: string
   title: string
   description: string
-  //e.g. "8 cookies" - not stored by the backend yet
+  //how many it makes, a whole number as text or empty if it's not been filled in
   yield: string
   prepMinutes: number
   cookMinutes: number
   ingredients: RecipeIngredient[]
   instructions: RecipeInstruction[]
   gallery: RecipeImage[]
-  //not stored by the backend yet, every recipe loaded from it counts as published
   isDraft: boolean
   //private recipes are only ever shown to their owner
   isPublic: boolean
@@ -59,21 +62,40 @@ export interface RecipeChanges extends Omit<Recipe, 'gallery'> {
   gallery: NewRecipeImage[]
 }
 
+//a row on the My recipes page
+export interface RecipeListItem {
+  id: string
+  title: string
+  isDraft: boolean
+  isPublic: boolean
+  //false for someone else's recipe that's one of their favourites, which they can't edit
+  isOwner: boolean
+  isFavourited: boolean
+  //ISO date string
+  updatedAt: string
+}
+
+//the filters on the My recipes page
+export type RecipeFilter = 'all' | 'drafts' | 'published' | 'private' | 'favourites'
+
 //a recipe tile on the home page
 export interface RecipeSummary {
   id: string
   ownerId: string
   title: string
   description: string
-  isPublic: boolean
+  //the recipe's first photo, if it has any
+  imageUrl?: string
   likes: number
+  favourites: number
   comments: number
-  //whether the signed in user has reacted to it
+  //whether the signed in user has liked or favourited it
   liked: boolean
+  favourited: boolean
 }
 
-//thrown when a new recipe was created but something after that (steps, photos...) failed, so the page can
-//carry on from the saved recipe instead of creating it again
+//thrown when a recipe was stored but not all of it (a photo failed to upload...), so the page can carry on from what
+//was saved instead of starting again
 export class PartialSaveError extends Error {
   constructor(
     message: string,
@@ -82,6 +104,9 @@ export class PartialSaveError extends Error {
     super(message)
   }
 }
+
+//thrown when the backend won't show a recipe to someone who isn't signed in
+export class SignInNeededError extends Error {}
 
 //what the editor starts from for "New recipe" - it only lives in the page until it's saved.
 //the empty id is how the rest of the app tells it apart from a saved recipe
@@ -104,188 +129,114 @@ export const isUnsaved = (recipe: Recipe) => !recipe.id
 
 const NOT_FOUND = 'We could not find that recipe.'
 
-const errorMessage = (e: unknown): string => {
+const errorMessage = (e: unknown, forbidden: string): string => {
   if (e instanceof ApiError) {
     if (e.status === 401) return 'You need to be signed in to do that.'
-    if (e.status === 403) return 'You can only edit recipes you own.'
+    if (e.status === 403) return forbidden
     if (e.status === 404) return NOT_FOUND
-    if (e.status === 409) return 'Please set up your profile before writing recipes.'
-    if (e.status === 400) return 'Please check your recipe, something in it was not accepted.'
+    if (e.status === 413) return 'One of your photos is too large.'
+    //the backend's message says what was wrong, e.g. "A published recipe needs a yield"
+    if (e.status === 400 || e.status === 409) return e.message
+    return 'Something went wrong, please try again.'
   }
   return e instanceof Error ? e.message : 'Something went wrong, please try again.'
 }
 
-const friendly = async <T>(action: () => Promise<T>): Promise<T> => {
+//forbidden is what to say for a 403, which means something different for each action
+const friendly = async <T>(forbidden: string, action: () => Promise<T>): Promise<T> => {
   try {
     return await action()
   } catch (e) {
-    if (e instanceof PartialSaveError) throw e
-    throw new Error(errorMessage(e))
+    if (e instanceof PartialSaveError || e instanceof SignInNeededError) throw e
+    throw new Error(errorMessage(e, forbidden))
   }
 }
 
-const toApiId = (recipeId: string) => {
-  const id = Number(recipeId)
-  if (!Number.isInteger(id) || id < 1) throw new Error(NOT_FOUND)
-  return id
-}
+const byOrder = <T extends { orderId: number }>(rows: T[]) =>
+  [...rows].sort((a, b) => a.orderId - b.orderId)
 
-const byOrder = <T extends { order_id: number }>(rows: T[]) =>
-  [...rows].sort((a, b) => a.order_id - b.order_id)
-
-const fromApi = (
-  recipe: api.ApiRecipe,
-  steps: api.ApiRecipeStep[] = [],
-  ingredients: api.ApiRecipeIngredient[] = [],
-  photos: api.ApiRecipePhoto[] = [],
-): Recipe => ({
-  id: String(recipe.id),
-  ownerId: String(recipe.created_by_profile_id),
+const fromApi = (recipe: api.ApiRecipe): Recipe => ({
+  id: recipe.uuid,
+  ownerId: recipe.authorUuid,
   title: recipe.title,
   description: recipe.description ?? '',
-  yield: '',
-  prepMinutes: recipe.preparation_time ?? 0,
-  cookMinutes: recipe.time_to_cook ?? 0,
-  instructions: byOrder(steps).map((step) => ({
-    id: String(step.id),
+  yield: recipe.yield === null ? '' : String(recipe.yield),
+  prepMinutes: recipe.preparationTime ?? 0,
+  cookMinutes: recipe.timeToCook ?? 0,
+  instructions: byOrder(recipe.steps).map((step) => ({
+    id: step.uuid,
     title: '',
     body: step.instruction,
   })),
-  ingredients: ingredients.map((ingredient) => ({
-    id: String(ingredient.ingredient_id),
-    quantity: '',
-    name: ingredient.name,
+  ingredients: recipe.ingredients.map((ingredient) => ({
+    id: ingredient.uuid,
+    quantity: ingredient.measurement,
+    name: ingredient.ingredientName,
   })),
-  gallery: byOrder(photos).map((photo) => ({
-    id: String(photo.id),
-    url: toDataUrl(photo.image_data),
+  gallery: byOrder(recipe.photos).map((photo) => ({
+    id: photo.uuid,
+    url: toDataUrl(photo.imageData),
     caption: '',
   })),
-  isDraft: false,
-  isPublic: recipe.is_public,
+  isDraft: recipe.isDraft,
+  isPublic: recipe.isPublic,
 })
-
-const loadRecipe = async (id: number): Promise<Recipe> => {
-  const [recipe, steps, ingredients, photos] = await Promise.all([
-    api.getRecipe(id),
-    api.getRecipeSteps(id),
-    api.getRecipeIngredients(id),
-    api.getRecipePhotos(id),
-  ])
-  return fromApi(recipe, steps, ingredients, photos)
-}
 
 const toInput = (changes: RecipeChanges): api.RecipeInput => ({
   title: changes.title,
-  ...(changes.description && { description: changes.description }),
+  description: changes.description || null,
   timeToCook: changes.cookMinutes,
   preparationTime: changes.prepMinutes,
+  yield: changes.yield ? Number(changes.yield) : null,
   isPublic: changes.isPublic,
+  isDraft: changes.isDraft,
+  steps: changes.instructions.map((step, index) => ({
+    instruction: step.body,
+    orderId: index + 1,
+  })),
+  ingredients: changes.ingredients.map(({ name, quantity }) => {
+    const ingredient = findIngredient(name)
+    if (!ingredient) throw new Error(`"${name}" is not in our list of ingredients.`)
+    return { ingredientUuid: ingredient.uuid, measurement: quantity }
+  }),
 })
 
-const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
-const sameList = <T>(a: T[], b: T[]) => a.length === b.length && a.every((item, i) => item === b[i])
-
-//steps are rewritten in order whenever any of them change, as order_id has to stay unique while moving them
-const saveSteps = async (
-  recipeId: number,
-  changes: RecipeChanges,
-  current: api.ApiRecipeStep[],
-) => {
-  const wanted = changes.instructions.map((step) => step.body)
-  const existing = byOrder(current)
-  if (
-    sameList(
-      wanted,
-      existing.map((step) => step.instruction),
-    )
-  )
-    return
-
-  for (const step of existing) await api.deleteRecipeStep(recipeId, step.id)
-  for (const [index, instruction] of wanted.entries()) {
-    await api.addRecipeStep(recipeId, { instruction, orderId: index + 1 })
-  }
-}
-
-//ingredients come from the shared catalogue, so each name is matched to an existing one or added to it,
-//then linked to the recipe in the same order as the form
-const saveIngredients = async (
-  recipeId: number,
-  changes: RecipeChanges,
-  current: api.ApiRecipeIngredient[],
-) => {
-  //a recipe can only link an ingredient once
-  const names = changes.ingredients
-    .map((ingredient) => ingredient.name)
-    .filter((name, index, all) => all.findIndex((other) => sameName(other, name)) === index)
-  const currentIds = current.map((ingredient) => ingredient.ingredient_id)
-  if (
-    sameList(
-      names.map((n) => n.toLowerCase()),
-      current.map((i) => i.name.toLowerCase()),
-    )
-  )
-    return
-
-  const catalogue = names.length ? await api.getIngredients() : []
-  const wantedIds: number[] = []
-  for (const name of names) {
-    const found = catalogue.find((ingredient) => sameName(ingredient.name, name))
-    wantedIds.push(found ? found.id : (await api.addIngredient({ name })).id)
+//new photos always go on the end, so this keeps every saved photo it can from the start of the gallery and uploads
+//the rest again in order. Old ones are only deleted once their replacements are up, unless there's no room
+const savePhotos = async (recipeId: string, wanted: NewRecipeImage[], saved: RecipeImage[]) => {
+  const unwanted = [...saved]
+  let kept = 0
+  let from = 0
+  for (const image of wanted) {
+    const index = image.file ? -1 : unwanted.findIndex((s, i) => i >= from && s.id === image.id)
+    if (index === -1) break
+    unwanted.splice(index, 1)
+    from = index
+    kept++
   }
 
-  for (const id of currentIds) await api.deleteRecipeIngredient(recipeId, id)
-  for (const id of wantedIds) await api.addRecipeIngredient(recipeId, id)
-}
-
-//photos are re-uploaded in order whenever one is added, removed, replaced or moved
-const savePhotos = async (
-  recipeId: number,
-  changes: RecipeChanges,
-  current: api.ApiRecipePhoto[],
-) => {
-  const existing = byOrder(current)
-  const unchanged =
-    changes.gallery.every((image) => !image.file) &&
-    sameList(
-      changes.gallery.map((image) => image.id),
-      existing.map((photo) => String(photo.id)),
-    )
-  if (unchanged) return
-
-  for (const photo of existing) await api.deleteRecipePhoto(recipeId, photo.id)
-  for (const [index, image] of changes.gallery.entries()) {
-    await api.addRecipePhoto(recipeId, { imageData: toBase64(image.url), orderId: index + 1 })
+  let count = saved.length
+  const removeOld = async () => {
+    const old = unwanted.shift()
+    if (!old) return
+    await api.deleteRecipePhoto(recipeId, old.id)
+    count--
   }
-}
 
-const saveChildren = async (
-  recipeId: number,
-  changes: RecipeChanges,
-  current: {
-    steps: api.ApiRecipeStep[]
-    ingredients: api.ApiRecipeIngredient[]
-    photos: api.ApiRecipePhoto[]
-  },
-) => {
-  await saveSteps(recipeId, changes, current.steps)
-  await saveIngredients(recipeId, changes, current.ingredients)
-  await savePhotos(recipeId, changes, current.photos)
+  for (const image of wanted.slice(kept)) {
+    if (count >= MAX_PHOTOS) await removeOld()
+    await api.addRecipePhoto(recipeId, image.file ?? dataUrlToBlob(image.url))
+    count++
+  }
+  while (unwanted.length) await removeOld()
 }
 
 //puts back what the backend can't store, so the page still shows what was just typed
 const keepUnstored = (saved: Recipe, changes: RecipeChanges): Recipe => ({
   ...saved,
-  isDraft: changes.isDraft,
-  yield: changes.yield,
   instructions: saved.instructions.map((step, index) => ({
     ...step,
     title: changes.instructions[index]?.title ?? '',
-  })),
-  ingredients: saved.ingredients.map((ingredient) => ({
-    ...ingredient,
-    quantity: changes.ingredients.find((c) => sameName(c.name, ingredient.name))?.quantity ?? '',
   })),
   gallery: saved.gallery.map((image, index) => ({
     ...image,
@@ -293,91 +244,121 @@ const keepUnstored = (saved: Recipe, changes: RecipeChanges): Recipe => ({
   })),
 })
 
-//the backend hides private recipes from everyone but the owner (404), so this only ever loads what they can see
-export const getRecipe = (recipeId: string) => friendly(() => loadRecipe(toApiId(recipeId)))
+const NOT_YOURS = 'You can only edit recipes you own.'
 
-//every recipe the signed in user has written, private ones included. Only the top level fields are loaded,
-//which is all the My recipes list shows
-export const getMyRecipes = (profileId: number) =>
-  friendly(async () =>
-    (await api.getRecipes())
-      .filter((recipe) => recipe.created_by_profile_id === profileId)
-      .map((recipe) => fromApi(recipe)),
-  )
-
-//the home page tiles, with how many comments and reactions each has
-export const getRecipeSummaries = (viewerProfileId: number | null) =>
-  friendly(async () => {
-    const recipes = await api.getRecipes()
-    return Promise.all(
-      recipes.map(async (recipe): Promise<RecipeSummary> => {
-        //a failed count shouldn't stop the tile showing
-        const [comments, reactions] = await Promise.all([
-          api.getRecipeComments(recipe.id).catch(() => []),
-          api.getRecipeReactions(recipe.id).catch(() => []),
-        ])
-        return {
-          id: String(recipe.id),
-          ownerId: String(recipe.created_by_profile_id),
-          title: recipe.title,
-          description: recipe.description ?? '',
-          isPublic: recipe.is_public,
-          comments: comments.length,
-          likes: reactions.length,
-          liked: reactions.some((reaction) => reaction.profile_id === viewerProfileId),
-        }
-      }),
-    )
+//drafts and private recipes only load for their owner
+export const getRecipe = (recipeId: string) =>
+  friendly(NOT_FOUND, async () => {
+    try {
+      return fromApi(await api.getRecipe(recipeId))
+    } catch (e) {
+      //an id that isn't a uuid, like a link from before recipes had them
+      if (e instanceof ApiError && e.status === 400) throw new Error(NOT_FOUND)
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403) && !getToken()) {
+        throw new SignInNeededError('Sign in to see this recipe.')
+      }
+      throw e
+    }
   })
 
-//saves a new recipe for the first time
+//what each filter on the My recipes page asks for. Only favourites includes other people's recipes
+const FILTERS: Record<RecipeFilter, api.MyRecipeFilters> = {
+  all: { belongsToYou: true },
+  drafts: { belongsToYou: true, isDraft: true },
+  published: { belongsToYou: true, isDraft: false },
+  private: { belongsToYou: true, isPublic: false },
+  favourites: { favourited: true },
+}
+
+//most recently edited first
+export const getMyRecipes = async (filter: RecipeFilter): Promise<RecipeListItem[]> => {
+  try {
+    return (await api.getMyRecipes(FILTERS[filter])).map((recipe) => ({
+      id: recipe.uuid,
+      title: recipe.title,
+      isDraft: recipe.isDraft,
+      isPublic: recipe.isPublic,
+      isOwner: recipe.belongsToYou,
+      isFavourited: recipe.isFavourited,
+      updatedAt: recipe.updatedAt,
+    }))
+  } catch (e) {
+    const signedOut = e instanceof ApiError && (e.status === 401 || e.status === 403)
+    throw new Error(
+      signedOut
+        ? 'You need to be signed in to do that.'
+        : 'Your recipes could not be loaded, please try again later.',
+    )
+  }
+}
+
+//the home page tiles. Only signed in users can have liked something
+export const getRecipeSummaries = (signedIn: boolean) =>
+  friendly('Sign in to see the recipes people have shared.', async () =>
+    Promise.all(
+      (await api.getRecipeTiles()).map(async (tile): Promise<RecipeSummary> => {
+        //a failed count shouldn't stop the tile showing
+        const [comments, reactions] = await Promise.all([
+          api.getRecipeComments(tile.uuid).catch(() => []),
+          signedIn ? api.getRecipeReactions(tile.uuid).catch(() => null) : null,
+        ])
+        return {
+          id: tile.uuid,
+          ownerId: tile.authorUuid,
+          title: tile.title,
+          description: tile.description ?? '',
+          imageUrl: tile.photo ? toDataUrl(tile.photo) : undefined,
+          comments: comments.reduce((total, comment) => total + 1 + comment.replies.length, 0),
+          likes: tile.likesCount,
+          favourites: tile.favouritesCount,
+          liked: reactions?.isLiked ?? false,
+          favourited: reactions?.isFavourited ?? false,
+        }
+      }),
+    ),
+  )
+
+const save = async (recipeId: string, input: api.RecipeInput, changes: RecipeChanges) => {
+  const saved = fromApi(await api.updateRecipe(recipeId, input))
+  try {
+    await savePhotos(recipeId, changes.gallery, saved.gallery)
+    return keepUnstored(fromApi(await api.getRecipe(recipeId)), changes)
+  } catch (e) {
+    throw new PartialSaveError(
+      `Your recipe was saved, but not all of its photos: ${errorMessage(e, NOT_YOURS)} Please try saving again.`,
+      keepUnstored(await api.getRecipe(recipeId).then(fromApi, () => saved), changes),
+    )
+  }
+}
+
+//saves a new recipe for the first time. The backend makes an empty draft, then the rest is saved like any other change
 export const createRecipe = (changes: RecipeChanges) =>
-  friendly(async () => {
-    const created = await api.addRecipe(toInput(changes))
+  friendly(NOT_YOURS, async () => {
+    //worked out first, so a problem with the ingredients doesn't leave an empty draft behind
+    const input = toInput(changes)
+    const created = fromApi(await api.createRecipeDraft({ title: changes.title }))
     try {
-      await saveChildren(created.id, changes, { steps: [], ingredients: [], photos: [] })
+      return await save(created.id, input, changes)
     } catch (e) {
-      const saved = await loadRecipe(created.id).catch(() => fromApi(created))
+      if (e instanceof PartialSaveError) throw e
       throw new PartialSaveError(
-        `Your recipe was saved, but not all of it: ${errorMessage(e)} Please try saving again.`,
-        keepUnstored(saved, changes),
+        `Only the title of your recipe was saved: ${errorMessage(e, NOT_YOURS)} Please try saving again.`,
+        created,
       )
     }
-    return keepUnstored(await loadRecipe(created.id), changes)
   })
 
 //the backend checks the signed in user owns the recipe (403 otherwise)
 export const updateRecipe = (changes: RecipeChanges) =>
-  friendly(async () => {
-    const id = toApiId(changes.id)
-    await api.updateRecipe(id, toInput(changes))
-    const [steps, ingredients, photos] = await Promise.all([
-      api.getRecipeSteps(id),
-      api.getRecipeIngredients(id),
-      api.getRecipePhotos(id),
-    ])
-    await saveChildren(id, changes, { steps, ingredients, photos })
-    return keepUnstored(await loadRecipe(id), changes)
+  friendly(NOT_YOURS, async () => save(changes.id, toInput(changes), changes))
+
+const setReaction = (recipeId: string, type: api.ReactionType, active: boolean) =>
+  friendly(NOT_FOUND, async () => {
+    if (active) await api.addRecipeReaction(recipeId, type)
+    else await api.deleteRecipeReaction(recipeId, type)
   })
 
-let likeReaction: Promise<api.ApiReaction | undefined> | null = null
+export const setLiked = (recipeId: string, liked: boolean) => setReaction(recipeId, 'like', liked)
 
-//likes are the "like" reaction type, which an admin has to add to the catalogue first.
-//liked says whether they've already reacted, which flips it
-export const setLiked = (recipeId: string, liked: boolean) =>
-  friendly(async () => {
-    const id = toApiId(recipeId)
-    if (!liked) {
-      await api.deleteRecipeReaction(id)
-      return
-    }
-    likeReaction ??= api
-      .getReactions()
-      .then((reactions) => reactions.find((reaction) => sameName(reaction.name, 'like')))
-    const reaction = await likeReaction
-    if (!reaction) {
-      likeReaction = null
-      throw new Error('Likes are not available yet.')
-    }
-    await api.addRecipeReaction(id, reaction.id)
-  })
+export const setFavourited = (recipeId: string, favourited: boolean) =>
+  setReaction(recipeId, 'favourite', favourited)

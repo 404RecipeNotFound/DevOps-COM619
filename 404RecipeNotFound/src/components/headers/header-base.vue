@@ -67,7 +67,7 @@ const handleLogout = () => {
               class="cursor-pointer focus:outline-hidden"
             >
               <UserProfileBadge
-                :name="currentUser?.name || currentUser?.username || 'User'"
+                :name="currentUser?.name || 'User'"
                 :avatar-url="currentUser?.avatarUrl"
               />
             </button>
@@ -136,7 +136,7 @@ const handleLogout = () => {
     <!-- Hamburger Avatar Badge (Picture on top, name/email underneath) -->
     <template v-if="isLoggedIn">
       <HamburgerAvatarBadge
-        :name="currentUser?.name || currentUser?.username || 'User'"
+        :name="currentUser?.name || 'User'"
         :email="currentUser?.email"
         :avatar-url="currentUser?.avatarUrl"
       />

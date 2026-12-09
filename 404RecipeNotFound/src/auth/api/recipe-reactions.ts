@@ -1,41 +1,29 @@
-//Reactions on a recipe (one per profile per recipe)
-//  GET    /recipe/recipes/{recipeId}/reactions   public, or author if private                     getRecipeReactions(recipeId)
-//  POST   /recipe/recipes/{recipeId}/reactions   authenticated + profile + CSRF, recipe visible   addRecipeReaction(recipeId, reactionId)
-//  PUT    /recipe/recipes/{recipeId}/reactions   authenticated + profile + CSRF, recipe visible   updateRecipeReaction(recipeId, reactionId)
-//  DELETE /recipe/recipes/{recipeId}/reactions   authenticated + profile + CSRF, recipe visible   deleteRecipeReaction(recipeId)
-import { request, type ApiRow } from './client'
+//Likes and favourites, for anyone signed in who can see the recipe. Someone can have both on the same recipe
+//  GET    /recipe/{recipeUuid}/reactions             getRecipeReactions(recipeUuid)
+//  PUT    /recipe/{recipeUuid}/reactions/like        addRecipeReaction(recipeUuid, 'like')
+//  DELETE /recipe/{recipeUuid}/reactions/like        deleteRecipeReaction(recipeUuid, 'like')
+//  PUT    /recipe/{recipeUuid}/reactions/favourite   addRecipeReaction(recipeUuid, 'favourite')
+//  DELETE /recipe/{recipeUuid}/reactions/favourite   deleteRecipeReaction(recipeUuid, 'favourite')
+import { request } from './client'
 
-export interface ApiRecipeReaction extends ApiRow {
-  recipe_id: number
-  profile_id: number
-  reaction_id: number
-  name: string
-  weighting: number
+export type ReactionType = 'like' | 'favourite'
+
+export interface ApiRecipeReactions {
+  likesCount: number
+  favouritesCount: number
+  //whether the signed in user has added them
+  isLiked: boolean
+  isFavourited: boolean
 }
 
-//what POST and PUT return
-export interface ApiRecipeReactionLink extends ApiRow {
-  recipe_id: number
-  profile_id: number
-  reaction_id: number
-}
+export const getRecipeReactions = (recipeUuid: string): Promise<ApiRecipeReactions> =>
+  request('GET', `/recipe/${recipeUuid}/reactions`)
 
-export const getRecipeReactions = (recipeId: number): Promise<ApiRecipeReaction[]> =>
-  request('GET', `/recipes/${recipeId}/reactions`)
-
-//a second POST from the same profile gets 409, use updateRecipeReaction to change it
+//adding one that's already there, or removing one that isn't, changes nothing
 export const addRecipeReaction = (
-  recipeId: number,
-  reactionId: number,
-): Promise<ApiRecipeReactionLink> =>
-  request('POST', `/recipes/${recipeId}/reactions`, { reactionId })
+  recipeUuid: string,
+  type: ReactionType,
+): Promise<ApiRecipeReactions> => request('PUT', `/recipe/${recipeUuid}/reactions/${type}`)
 
-export const updateRecipeReaction = (
-  recipeId: number,
-  reactionId: number,
-): Promise<ApiRecipeReactionLink> =>
-  request('PUT', `/recipes/${recipeId}/reactions`, { reactionId })
-
-//removes the signed in user's reaction
-export const deleteRecipeReaction = (recipeId: number): Promise<void> =>
-  request('DELETE', `/recipes/${recipeId}/reactions`)
+export const deleteRecipeReaction = (recipeUuid: string, type: ReactionType): Promise<void> =>
+  request('DELETE', `/recipe/${recipeUuid}/reactions/${type}`)

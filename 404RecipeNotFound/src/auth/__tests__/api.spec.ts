@@ -1,193 +1,145 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   ApiError,
-  addRecipe,
   addRecipePhoto,
-  deleteIngredient,
+  addRecipeReaction,
+  createRecipeDraft,
   deleteRecipeReaction,
   getMe,
-  getRecipes,
+  getRecipe,
+  getUserStats,
   login,
-  logout,
   signup,
-  updateIngredient,
 } from '@/auth/api'
+import { clearToken, getToken, setToken } from '@/auth/token'
 
-const jsonResponse = (status: number, body: unknown): Response =>
-  ({
-    ok: status >= 200 && status < 300,
-    status,
-    json: vi.fn().mockResolvedValue(body),
-    text: vi.fn().mockResolvedValue(body === null ? '' : JSON.stringify(body)),
-  }) as unknown as Response
-
-const csrf = () => jsonResponse(200, { token: 'csrf-token' })
+const respond = (status: number, body?: unknown) =>
+  vi
+    .mocked(fetch)
+    .mockResolvedValueOnce(
+      new Response(body === undefined ? null : JSON.stringify(body), { status }),
+    )
 
 describe('backend API client', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn())
+    clearToken()
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     vi.unstubAllGlobals()
   })
 
-  it('gets a CSRF token before logging in, and sends the cookie instead of reading a JWT', async () => {
-    const fetchMock = vi.mocked(fetch)
-    fetchMock.mockResolvedValueOnce(csrf()).mockResolvedValueOnce(jsonResponse(204, null))
+  it('logs in with an email address and gives back the token', async () => {
+    respond(200, { token: 'jwt', expiresIn: 1000 })
 
-    await expect(login({ username: 'alice', password: 'StrongPass1' })).resolves.toBeUndefined()
+    await expect(
+      login({ emailAddress: 'alice@example.com', password: 'StrongPass1' }),
+    ).resolves.toEqual({ token: 'jwt', expiresIn: 1000 })
 
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/recipe/csrf', { credentials: 'same-origin' })
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/recipe/login', {
+    expect(fetch).toHaveBeenCalledWith('/api/v1/auth/login', {
       method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': 'csrf-token' },
-      body: JSON.stringify({ username: 'alice', password: 'StrongPass1' }),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ emailAddress: 'alice@example.com', password: 'StrongPass1' }),
     })
   })
 
-  it('signs up with username, emailAddress and password', async () => {
-    const fetchMock = vi.mocked(fetch)
-    fetchMock.mockResolvedValueOnce(csrf()).mockResolvedValueOnce(jsonResponse(200, null))
+  it('signs up with a name, email address and password', async () => {
+    respond(200, { uuid: 'a' })
+    const details = {
+      emailAddress: 'alice@example.com',
+      password: 'StrongPass1',
+      firstName: 'Alice',
+      surname: 'Smith',
+    }
 
-    await signup({ username: 'alice', emailAddress: 'alice@example.com', password: 'StrongPass1' })
+    await signup(details)
 
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      '/recipe/signup',
-      expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify({
-          username: 'alice',
-          emailAddress: 'alice@example.com',
-          password: 'StrongPass1',
-        }),
-      }),
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/v1/auth/signup',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify(details) }),
     )
   })
 
-  it('throws an ApiError carrying the status, e.g. 409 for a taken username', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(csrf()).mockResolvedValueOnce(jsonResponse(409, null))
+  it('sends the token with every request once signed in', async () => {
+    setToken('jwt', 1000)
+    respond(200, { uuid: 'r1' })
 
-    const error = await signup({
-      username: 'alice',
-      emailAddress: 'alice@example.com',
-      password: 'StrongPass1',
-    }).catch((e: unknown) => e)
+    await getRecipe('r1')
+
+    expect(fetch).toHaveBeenCalledWith('/recipe/r1', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer jwt' },
+    })
+  })
+
+  it('throws the token away once it expires instead of sending it', async () => {
+    vi.useFakeTimers()
+    setToken('jwt', 1000)
+    vi.advanceTimersByTime(1000)
+    respond(403)
+
+    await expect(getRecipe('r1')).rejects.toBeInstanceOf(ApiError)
+
+    expect(fetch).toHaveBeenCalledWith('/recipe/r1', { method: 'GET', headers: {} })
+    expect(getToken()).toBeNull()
+    expect(localStorage.getItem('auth.token')).toBeNull()
+  })
+
+  it('throws an ApiError with the status and the reason the server gave', async () => {
+    respond(400, { status: 400, detail: 'A published recipe needs a yield' })
+
+    const error = await createRecipeDraft({ title: 'Toast' }).catch((e: unknown) => e)
 
     expect(error).toBeInstanceOf(ApiError)
-    expect((error as ApiError).status).toBe(409)
+    expect(error).toMatchObject({ status: 400, message: 'A published recipe needs a yield' })
   })
 
-  it('uses the message the server sends back when there is one', async () => {
-    vi.mocked(fetch)
-      .mockResolvedValueOnce(csrf())
-      .mockResolvedValueOnce(jsonResponse(400, { message: 'Title is required' }))
-
-    await expect(addRecipe({ title: '' })).rejects.toThrow('Title is required')
-  })
-
-  it('sends logout with CSRF and no body', async () => {
-    const fetchMock = vi.mocked(fetch)
-    fetchMock.mockResolvedValueOnce(csrf()).mockResolvedValueOnce(jsonResponse(204, null))
-
-    await logout()
-
-    expect(fetchMock).toHaveBeenNthCalledWith(2, '/recipe/logout', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'X-XSRF-TOKEN': 'csrf-token' },
-    })
-  })
-
-  it('returns the current account from /recipe/me', async () => {
-    const fetchMock = vi.mocked(fetch)
-    const me = { username: 'alice', email: 'alice@example.com', profileId: null }
-    fetchMock.mockResolvedValueOnce(jsonResponse(200, me))
-
-    await expect(getMe()).resolves.toEqual(me)
-    expect(fetchMock).toHaveBeenCalledWith('/recipe/me', {
-      method: 'GET',
-      credentials: 'same-origin',
-      headers: {},
-    })
-  })
-
-  it('treats a missing or expired cookie as signed out', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(401, null))
-
+  it('treats a token the backend refuses, or ignores, as signed out', async () => {
+    respond(403)
+    await expect(getMe()).resolves.toBeNull()
+    respond(401)
+    await expect(getMe()).resolves.toBeNull()
+    respond(200)
     await expect(getMe()).resolves.toBeNull()
   })
 
-  it('reads public data without a CSRF token and writes with one', async () => {
-    const fetchMock = vi.mocked(fetch)
-    fetchMock
-      .mockResolvedValueOnce(jsonResponse(200, [{ id: 1, uuid: 'a', title: 'Salad' }]))
-      .mockResolvedValueOnce(csrf())
-      .mockResolvedValueOnce(jsonResponse(201, { id: 2, uuid: 'b', title: 'Soup' }))
+  it('uploads photos as form data, leaving the content type to the browser', async () => {
+    respond(201, { uuid: 'p1' })
 
-    await expect(getRecipes()).resolves.toEqual([{ id: 1, uuid: 'a', title: 'Salad' }])
-    await expect(addRecipe({ title: 'Soup', isPublic: false })).resolves.toMatchObject({ id: 2 })
+    await addRecipePhoto('r1', new Blob(['image'], { type: 'image/png' }))
 
-    expect(fetchMock).toHaveBeenNthCalledWith(1, '/recipe/recipes', {
-      method: 'GET',
-      credentials: 'same-origin',
+    const [path, init] = vi.mocked(fetch).mock.calls[0]!
+    expect(path).toBe('/recipe/r1/photos')
+    expect(init?.headers).toEqual({})
+    expect((init!.body as FormData).get('photo')).toBeInstanceOf(Blob)
+  })
+
+  it('adds and removes reactions, handling an empty 204', async () => {
+    respond(200, { likesCount: 1 })
+    respond(204)
+
+    await expect(addRecipeReaction('r1', 'like')).resolves.toEqual({ likesCount: 1 })
+    await expect(deleteRecipeReaction('r1', 'favourite')).resolves.toBeUndefined()
+
+    expect(fetch).toHaveBeenNthCalledWith(1, '/recipe/r1/reactions/like', {
+      method: 'PUT',
       headers: {},
     })
-    expect(fetchMock).toHaveBeenNthCalledWith(3, '/recipe/recipes', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': 'csrf-token' },
-      body: JSON.stringify({ title: 'Soup', isPublic: false }),
-    })
-  })
-
-  it('uses CSRF-protected PUT and DELETE, and handles empty 204 responses', async () => {
-    const fetchMock = vi.mocked(fetch)
-    fetchMock
-      .mockResolvedValueOnce(csrf())
-      .mockResolvedValueOnce(jsonResponse(200, { id: 1, uuid: 'a', name: 'Chickpeas' }))
-      .mockResolvedValueOnce(csrf())
-      .mockResolvedValueOnce(jsonResponse(204, null))
-
-    await expect(updateIngredient(1, { name: 'Chickpeas' })).resolves.toMatchObject({
-      name: 'Chickpeas',
-    })
-    await expect(deleteIngredient(1)).resolves.toBeUndefined()
-
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      '/recipe/ingredients/1',
-      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ name: 'Chickpeas' }) }),
-    )
-    expect(fetchMock).toHaveBeenNthCalledWith(4, '/recipe/ingredients/1', {
+    expect(fetch).toHaveBeenNthCalledWith(2, '/recipe/r1/reactions/favourite', {
       method: 'DELETE',
-      credentials: 'same-origin',
-      headers: { 'X-XSRF-TOKEN': 'csrf-token' },
+      headers: {},
     })
   })
 
-  it('builds nested recipe paths', async () => {
-    const fetchMock = vi.mocked(fetch)
-    fetchMock
-      .mockResolvedValueOnce(csrf())
-      .mockResolvedValueOnce(jsonResponse(201, { id: 3 }))
-      .mockResolvedValueOnce(csrf())
-      .mockResolvedValueOnce(jsonResponse(204, null))
+  it('asks for stats in a time zone', async () => {
+    respond(200, {})
 
-    await addRecipePhoto(7, { imageData: 'aGVsbG8=', orderId: 1 })
-    await deleteRecipeReaction(7)
+    await getUserStats(15, 'Europe/London')
 
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      '/recipe/recipes/7/photos',
-      expect.objectContaining({ body: JSON.stringify({ imageData: 'aGVsbG8=', orderId: 1 }) }),
-    )
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      4,
-      '/recipe/recipes/7/reactions',
-      expect.objectContaining({ method: 'DELETE' }),
+    expect(vi.mocked(fetch).mock.calls[0]![0]).toBe(
+      '/recipe/me/stats?days=15&timeZone=Europe%2FLondon',
     )
   })
 })

@@ -1,15 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { clearSession, refreshSession } from '@/auth'
+import { clearSession } from '@/auth'
 import {
   useComments,
   useCommentForm,
   validateComment,
   COMMENT_MAX_LENGTH,
 } from '@/composables/use-comments'
-import { OTHER_AUTHOR_NAME } from '@/services/comment-service'
-import { addSignedInChef, useFakeBackend } from '@/testing/use-fake-backend'
-import type { FakeBackend } from '@/testing/fake-backend'
+import { signInAs, useFakeBackend } from '@/testing/use-fake-backend'
+import type { FakeAccount, FakeBackend, FakeRecipe } from '@/testing/fake-backend'
 
 describe('validateComment', () => {
   it('rejects empty and whitespace only comments', () => {
@@ -27,26 +26,17 @@ describe('validateComment', () => {
 
 describe('useComments composable', () => {
   let backend: FakeBackend
-  let recipeId: string
-  let otherRecipeId: string
+  let chef: FakeAccount
+  let author: FakeAccount
+  let toast: FakeRecipe
 
-  //signs in on the fake backend and loads that into the page's session, like signing in for real
-  const signInAs = async (username: string) => {
-    if (!backend.accounts.some((a) => a.username === username)) addSignedInChef(backend, username)
-    backend.signIn(username)
-    await refreshSession()
-  }
-
-  beforeEach(() => {
+  beforeEach(async () => {
     setActivePinia(createPinia())
-    clearSession()
     backend = useFakeBackend()
-    const author = backend.addAccount({
-      username: 'author',
-      profile: { firstName: 'Recipe', surname: 'Author' },
-    })
-    recipeId = String(backend.addRecipe(author.profileId!, { title: 'Toast' }).id)
-    otherRecipeId = String(backend.addRecipe(author.profileId!, { title: 'Jam' }).id)
+    author = backend.addAccount('author')
+    chef = backend.addAccount('chef', { firstName: 'Chef', surname: 'John' })
+    toast = backend.addRecipe(author, { title: 'Toast' })
+    await signInAs(backend, chef)
   })
 
   afterEach(() => {
@@ -54,7 +44,7 @@ describe('useComments composable', () => {
   })
 
   it('loads an empty list for a recipe with no comments', async () => {
-    const { comments, loading, error, load } = useComments(recipeId)
+    const { comments, loading, error, load } = useComments(toast.uuid)
     await load()
 
     expect(comments.value).toEqual([])
@@ -63,35 +53,33 @@ describe('useComments composable', () => {
   })
 
   it('adds a comment as the signed in user, newest first, and keeps it after a reload', async () => {
-    await signInAs('chef')
-    const { comments, addComment, isOwnComment } = useComments(recipeId)
+    const { comments, addComment, isOwnComment } = useComments(toast.uuid)
 
     await addComment('First!')
     await addComment('Second')
 
     expect(comments.value.map((c) => c.body)).toEqual(['Second', 'First!'])
-    expect(comments.value[0]).toMatchObject({ recipeId, authorName: 'Chef John' })
+    expect(comments.value[0]).toMatchObject({ recipeId: toast.uuid, authorName: 'Chef John' })
     expect(isOwnComment(comments.value[0]!)).toBe(true)
 
-    const reloaded = useComments(recipeId)
+    const reloaded = useComments(toast.uuid)
     await reloaded.load()
     expect(reloaded.comments.value.map((c) => c.body)).toEqual(['Second', 'First!'])
-    expect(backend.comments.map((c) => c.value)).toEqual(['First!', 'Second'])
   })
 
   it('keeps comments separate for each recipe', async () => {
-    await signInAs('chef')
-    await useComments(recipeId).addComment('On recipe one')
+    const jam = backend.addRecipe(author, { title: 'Jam' })
+    await useComments(toast.uuid).addComment('On toast')
 
-    const other = useComments(otherRecipeId)
+    const other = useComments(jam.uuid)
     await other.load()
     expect(other.comments.value).toEqual([])
   })
 
   it('edits a comment and marks it as edited', async () => {
-    await signInAs('chef')
-    const { comments, addComment, editComment } = useComments(recipeId)
+    const { comments, addComment, editComment } = useComments(toast.uuid)
     await addComment('Too much salt')
+    expect(comments.value[0]!.updatedAt).toBeUndefined()
 
     await editComment(comments.value[0]!.id, 'Just the right amount of salt')
 
@@ -99,26 +87,30 @@ describe('useComments composable', () => {
     expect(comments.value[0]!.updatedAt).toBeTruthy()
   })
 
-  it('deletes a comment', async () => {
-    await signInAs('chef')
-    const { comments, addComment, removeComment } = useComments(recipeId)
-    await addComment('Delete me')
-
-    await removeComment(comments.value[0]!.id)
-
-    expect(comments.value).toEqual([])
-    expect(backend.comments).toEqual([])
-  })
-
-  it('only lets the author edit their comment, and shows a stand-in name for other people', async () => {
-    await signInAs('chef')
-    await useComments(recipeId).addComment('Mine')
-
-    await signInAs('someone')
-    const { comments, load, editComment, isOwnComment } = useComments(recipeId)
+  it('shows replies after the comment they answer, and deletes them with it', async () => {
+    const question = backend.addComment(toast, chef, 'Can I freeze this?')
+    backend.addComment(toast, author, 'Yes!', question)
+    backend.addComment(toast, author, 'Enjoy')
+    const { comments, load, removeComment } = useComments(toast.uuid)
     await load()
 
-    expect(comments.value[0]!.authorName).toBe(OTHER_AUTHOR_NAME)
+    expect(comments.value.map((c) => c.body)).toEqual(['Enjoy', 'Can I freeze this?', 'Yes!'])
+    expect(comments.value[2]!.parentId).toBe(question.uuid)
+
+    await removeComment(question.uuid)
+
+    expect(comments.value.map((c) => c.body)).toEqual(['Enjoy'])
+    expect(backend.comments.map((c) => c.value)).toEqual(['Enjoy'])
+  })
+
+  it("shows other people's names, and only lets the author edit their comment", async () => {
+    await useComments(toast.uuid).addComment('Mine')
+
+    await signInAs(backend, author)
+    const { comments, load, editComment, isOwnComment } = useComments(toast.uuid)
+    await load()
+
+    expect(comments.value[0]!.authorName).toBe('Chef John')
     expect(isOwnComment(comments.value[0]!)).toBe(false)
     await expect(editComment(comments.value[0]!.id, 'Not mine')).rejects.toThrow(
       'You can only change your own comments.',
@@ -127,18 +119,9 @@ describe('useComments composable', () => {
   })
 
   it('needs the user to be signed in to comment', async () => {
-    const { addComment } = useComments(recipeId)
+    clearSession()
+    const { addComment } = useComments(toast.uuid)
     await expect(addComment('Hello')).rejects.toThrow('You need to be signed in to do that.')
-  })
-
-  it('needs a profile before commenting', async () => {
-    backend.addAccount({ username: 'newbie' })
-    await signInAs('newbie')
-
-    const { addComment } = useComments(recipeId)
-    await expect(addComment('Hello')).rejects.toThrow(
-      'Please set up your profile before commenting.',
-    )
   })
 })
 

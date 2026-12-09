@@ -64,7 +64,7 @@ const postComment = async (body: string) => {
     />
 
     <ul v-if="comments.length" class="flex flex-col gap-y-3">
-      <li v-for="comment in comments" :key="comment.id">
+      <li v-for="comment in comments" :key="comment.id" :class="comment.parentId && 'ml-8'">
         <commentItem
           :comment="comment"
           :can-manage="isOwnComment(comment)"

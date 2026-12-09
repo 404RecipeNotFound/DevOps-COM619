@@ -25,11 +25,9 @@ export const useComments = (recipeId: string) => {
   const loading = ref(false)
   const error = ref('')
 
-  //the cookie is what actually signs the request, this just saves a pointless round trip
+  //the token is what actually signs the request, this just saves a pointless round trip
   const requireUser = () => {
     if (!auth.user) throw new Error('You need to be signed in to do that.')
-    if (auth.user.profileId === null)
-      throw new Error('Please set up your profile before commenting.')
     return auth.user
   }
 
@@ -58,12 +56,12 @@ export const useComments = (recipeId: string) => {
   const removeComment = async (commentId: string) => {
     requireUser()
     await commentService.deleteComment(recipeId, commentId)
-    comments.value = comments.value.filter((c) => c.id !== commentId)
+    //its replies are deleted with it
+    comments.value = comments.value.filter((c) => c.id !== commentId && c.parentId !== commentId)
   }
 
   //only the author gets the edit and delete buttons, the API still checks this too
-  const isOwnComment = (comment: RecipeComment) =>
-    auth.user?.profileId != null && comment.authorId === String(auth.user.profileId)
+  const isOwnComment = (comment: RecipeComment) => comment.authorId === auth.user?.id
 
   return { comments, loading, error, load, addComment, editComment, removeComment, isOwnComment }
 }

@@ -1,4 +1,5 @@
 export * from './types'
+export * from './token'
 export * from './session'
 export * from './api'
 export * from './login'

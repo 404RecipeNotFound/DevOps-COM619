@@ -2,14 +2,13 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import router from '@/router'
 import { useSignIn } from '@/composables/use-sign-in'
-import { clearSession, isLoggedIn, currentUser } from '@/auth'
+import { isLoggedIn, currentUser } from '@/auth'
 import { useFakeBackend } from '@/testing/use-fake-backend'
 
 describe('useSignIn composable', () => {
   beforeEach(async () => {
     setActivePinia(createPinia())
-    clearSession()
-    useFakeBackend().addAccount({ username: 'chef', email: 'chef@example.com' })
+    useFakeBackend().addAccount('chef')
     await router.push('/')
   })
 
@@ -17,32 +16,32 @@ describe('useSignIn composable', () => {
     vi.unstubAllGlobals()
   })
 
-  it('needs a username and password', async () => {
-    const { username, password, error, submit } = useSignIn()
+  it('needs an email address and password', async () => {
+    const { email, error, submit } = useSignIn()
 
     await submit()
-    expect(error.value).toBe('Please enter your username.')
+    expect(error.value).toBe('Please enter your email address.')
 
-    username.value = 'chef'
+    email.value = 'chef@example.com'
     await submit()
     expect(error.value).toBe('Please enter your password.')
   })
 
   it('shows the error for the wrong password', async () => {
-    const { username, password, error, submit } = useSignIn()
+    const { email, password, error, submit } = useSignIn()
 
-    username.value = 'chef'
+    email.value = 'chef@example.com'
     password.value = 'NotRight1'
     await submit()
 
-    expect(error.value).toBe('Username or password is incorrect.')
+    expect(error.value).toBe('Email address or password is incorrect.')
     expect(isLoggedIn.value).toBe(false)
   })
 
   it('logs in and redirects to home', async () => {
-    const { username, password, error, submit } = useSignIn()
+    const { email, password, error, submit } = useSignIn()
 
-    username.value = 'chef'
+    email.value = 'chef@example.com'
     password.value = 'Password1'
     await submit()
 

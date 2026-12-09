@@ -2,10 +2,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { summariseStats, useMyStats } from '@/composables/use-my-stats'
-import { lastDays, STATS_PERIOD_DAYS, type UserStats } from '@/services/stats-service'
-import { clearSession, refreshSession } from '@/auth'
-import { addSignedInChef, useFakeBackend } from '@/testing/use-fake-backend'
-import type { FakeBackend } from '@/testing/fake-backend'
+import { STATS_PERIOD_DAYS, type UserStats } from '@/services/stats-service'
+import { signInAs, useFakeBackend } from '@/testing/use-fake-backend'
+import type { FakeAccount, FakeBackend } from '@/testing/fake-backend'
 
 //stats with the given likes per day, oldest first and today last
 const statsWith = (likes: number[], changes: Partial<UserStats> = {}): UserStats => ({
@@ -56,79 +55,53 @@ describe('summariseStats', () => {
   })
 })
 
-describe('lastDays', () => {
-  it('ends on today and goes back the right number of days, across a month end', () => {
-    expect(lastDays(3, new Date(2026, 11, 1))).toEqual(['2026-11-29', '2026-11-30', '2026-12-01'])
-  })
-})
-
 describe('useMyStats', () => {
   let backend: FakeBackend
-  let profileId: number
+  let me: FakeAccount
 
   beforeEach(async () => {
     setActivePinia(createPinia())
-    clearSession()
     backend = useFakeBackend()
-    profileId = addSignedInChef(backend).profileId!
-    await refreshSession()
+    me = backend.addAccount('chef')
+    await signInAs(backend, me)
   })
 
   afterEach(() => {
     vi.unstubAllGlobals()
   })
 
-  it("only counts the user's own public recipes", async () => {
-    const shared = backend.addRecipe(profileId, { title: 'Shared' })
-    backend.addRecipe(profileId, { title: 'Private', isPublic: false })
-    const someoneElse = backend.addAccount({
-      username: 'other',
-      profile: { firstName: 'Other', surname: 'Cook' },
+  it("loads the user's likes, favourites and comments from the backend", async () => {
+    const fan = backend.addAccount('fan')
+    const toast = backend.addRecipe(me, { title: 'Toast' })
+    backend.addRecipe(me, { title: 'Private', isPublic: false })
+    backend.addRecipe(fan, { title: 'Not mine' })
+    backend.addReaction(toast, fan, 'like')
+    backend.addReaction(toast, fan, 'favourite')
+    backend.addComment(toast, fan, 'Lovely')
+
+    const { stats, summary, error } = useMyStats()
+    await flushPromises()
+
+    expect(error.value).toBe('')
+    expect(stats.value).toMatchObject({
+      sharedRecipes: 1,
+      totalLikes: 1,
+      totalFavourites: 1,
+      totalComments: 1,
+      recipes: [{ recipeId: toast.uuid, title: 'Toast', likes: 1, favourites: 1, comments: 1 }],
     })
-    backend.addRecipe(someoneElse.profileId!, { title: 'Not mine' })
-
-    const { stats } = useMyStats()
-    await flushPromises()
-
-    expect(stats.value?.sharedRecipes).toBe(1)
-    expect(stats.value?.recipes.map((r) => r.recipeId)).toEqual([String(shared.id)])
     expect(stats.value?.dailyLikes).toHaveLength(STATS_PERIOD_DAYS)
-    //the total includes every recent like
-    const recent = stats.value!.dailyLikes.reduce((n, d) => n + d.likes, 0)
-    expect(stats.value!.totalLikes).toBeGreaterThanOrEqual(recent)
+    expect(summary.value).toMatchObject({ recentLikes: 1, streak: 1 })
   })
 
-  it('counts the comments on each recipe from the backend', async () => {
-    const recipe = backend.addRecipe(profileId, { title: 'Toast' })
-    backend.comments.push(
-      ...[1, 2].map((n) => ({
-        id: 1000 + n,
-        uuid: `comment-${n}`,
-        recipe_id: recipe.id,
-        created_by_profile_id: profileId,
-        value: `Comment ${n}`,
-        is_pinned: false,
-        created_at: '2026-12-01T00:00:00Z',
-        last_modified: '2026-12-01T00:00:00Z',
-      })),
-    )
+  it('shows an error when the stats cannot be loaded', async () => {
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 500 }))
 
-    const { stats } = useMyStats()
+    const { stats, error, loading } = useMyStats()
     await flushPromises()
 
-    expect(stats.value?.recipes[0]?.comments).toBe(2)
-    expect(stats.value?.totalComments).toBe(2)
-  })
-
-  it('gives the same numbers every time it loads', async () => {
-    backend.addRecipe(profileId, { title: 'Toast' })
-
-    const first = useMyStats()
-    await flushPromises()
-    const second = useMyStats()
-    await flushPromises()
-
-    expect(first.stats.value).not.toBeNull()
-    expect(second.stats.value).toEqual(first.stats.value)
+    expect(stats.value).toBeNull()
+    expect(error.value).toBe('Something went wrong, please try again.')
+    expect(loading.value).toBe(false)
   })
 })

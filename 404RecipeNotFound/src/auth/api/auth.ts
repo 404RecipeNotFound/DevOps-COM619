@@ -1,46 +1,52 @@
 //Authentication and account
-//  POST /recipe/signup   public + CSRF        signup(details)
-//  POST /recipe/login    public + CSRF        login(credentials)
-//  POST /recipe/logout   public + CSRF        logout()
-//  GET  /recipe/me       authenticated        getMe()
+//  POST /api/v1/auth/signup   public          signup(details)
+//  POST /api/v1/auth/login    public          login(credentials)
+//  GET  /api/v1/auth/me       authenticated   getMe()
+//There's no logout endpoint, signing out is just forgetting the token.
 import { ApiError, request } from './client'
 
 export interface SignupInput {
-  username: string
   emailAddress: string
-  //8-25 characters with uppercase, lowercase and a number
   password: string
+  firstName: string
+  surname: string
 }
 
 export interface LoginInput {
-  username: string
+  emailAddress: string
   password: string
 }
 
-export interface CurrentUser {
-  username: string
-  email: string
-  //null until the account has created its profile
-  profileId: number | null
+export interface LoginResult {
+  token: string
+  //how long the token lasts, in milliseconds
+  expiresIn: number
 }
 
-//creates the account but doesn't sign in, call login next. 409 means the username or email is taken
-export const signup = (details: SignupInput): Promise<void> =>
-  request('POST', '/signup', details).then(() => undefined)
+export interface ApiUser {
+  uuid: string
+  email: string
+  firstName: string
+  surname: string
+  //Base64
+  profilePictureThumbnail: string | null
+  createdAt: string
+}
 
-//sets the HttpOnly AUTH_TOKEN cookie, nothing comes back in the body. 401 means wrong username or password
-export const login = (credentials: LoginInput): Promise<void> =>
-  request('POST', '/login', credentials).then(() => undefined)
+//creates the account but doesn't sign in, call login next
+export const signup = (details: SignupInput): Promise<ApiUser> =>
+  request('POST', '/api/v1/auth/signup', details)
 
-//expires the auth cookie
-export const logout = (): Promise<void> => request('POST', '/logout')
+export const login = (credentials: LoginInput): Promise<LoginResult> =>
+  request('POST', '/api/v1/auth/login', credentials)
 
-//the signed in account, or null when there's no valid cookie
-export const getMe = async (): Promise<CurrentUser | null> => {
+//the signed in account, or null when the token is missing or no longer accepted
+export const getMe = async (): Promise<ApiUser | null> => {
   try {
-    return await request<CurrentUser>('GET', '/me')
+    //a token the backend can't read can come back as an empty 200
+    return (await request<ApiUser | undefined>('GET', '/api/v1/auth/me')) ?? null
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) return null
+    if (e instanceof ApiError && (e.status === 401 || e.status === 403)) return null
     throw e
   }
 }

@@ -23,7 +23,7 @@ const router = createRouter({
 })
 
 //authGuard sends anyone not signed in away from meta.requiresAuth routes.
-//the first navigation waits for GET /recipe/me, as the auth cookie is the only record of who's signed in
+//the first navigation waits for the stored token to be checked, so a refresh doesn't look signed out
 router.beforeEach(async (to) => {
   await restoreSession()
 

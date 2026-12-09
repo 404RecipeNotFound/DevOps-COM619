@@ -18,7 +18,8 @@ export const guestRoutes: RouteRecordRaw[] = [
     meta: { title: 'Sign in', guestOnly: true },
   },
   {
-    //anyone can read a recipe and its comments, signing in is only needed to comment
+    //anyone can read a recipe and its comments, signing in is only needed to comment.
+    //the backend refuses guests for now, so useRecipe sends them to sign in when that happens
     path: '/recipes/:recipeId',
     name: 'guest.recipe',
     component: RecipeView,
