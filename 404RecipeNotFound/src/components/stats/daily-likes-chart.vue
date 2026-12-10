@@ -74,7 +74,7 @@ const bars = computed(() =>
           >
             <span
               v-if="bar.likes > 0"
-              class="relative block w-full max-w-6 rounded-t-[4px] bg-(--colour-accents) transition-opacity group-hover:opacity-75 group-focus-visible:opacity-75"
+              class="relative block w-full max-w-6 xl:max-w-12 rounded-t-[4px] bg-(--colour-accents) transition-opacity group-hover:opacity-75 group-focus-visible:opacity-75"
               :style="{ height: `${bar.height}%` }"
             >
               <!-- value on the cap of the highlighted day -->
