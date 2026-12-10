@@ -22,6 +22,7 @@ import successBanner from '@/components/forms/alerts/success-banner.vue'
 import commentSection from '@/components/comments/comment-section.vue'
 import { useRecipe } from '@/composables/use-recipe'
 import { useRecipeForm } from '@/composables/use-recipe-form'
+import { reportHref } from '@/config/app'
 
 //one page for reading a recipe (guest.recipe, open to anyone), editing it (auth.recipe.edit, owner only)
 //and writing a new one (auth.recipe.new, where recipeId is empty)
@@ -69,6 +70,14 @@ const showComments = computed(() => !!recipe.value && !recipe.value.isDraft && !
 //where the edit icon on the hero goes, keeping the section that's open. undefined hides it
 const editRoute = computed(() =>
   isOwner.value ? { ...viewRoute.value, name: 'auth.recipe.edit' } : undefined,
+)
+
+//the flag icon on the hero emails the team (Online Safety Act reporting), the subject names the recipe.
+//the owner doesn't get one, and a new recipe has nothing to report yet
+const recipeReportHref = computed(() =>
+  recipe.value?.id && !isOwner.value
+    ? reportHref(`Report a recipe: ${recipe.value.title} (recipe ${recipe.value.id})`)
+    : undefined,
 )
 
 //the comments start closed and are opened by the icon on the hero, or by arriving on a link to #comments.
@@ -218,6 +227,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             :has-comments="showComments"
             :comments-open="commentsOpen"
             :edit-route="editRoute"
+            :report-href="recipeReportHref"
             @toggle-comments="toggleComments"
           />
         </template>

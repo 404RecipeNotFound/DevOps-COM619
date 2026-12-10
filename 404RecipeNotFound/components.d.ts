@@ -50,6 +50,7 @@ declare module 'vue' {
     ILucideEye: typeof import('~icons/lucide/eye')['default']
     ILucideEyeOff: typeof import('~icons/lucide/eye-off')['default']
     ILucideFileClock: typeof import('~icons/lucide/file-clock')['default']
+    ILucideFlag: typeof import('~icons/lucide/flag')['default']
     ILucideFlame: typeof import('~icons/lucide/flame')['default']
     ILucideGlobe: typeof import('~icons/lucide/globe')['default']
     ILucideHeart: typeof import('~icons/lucide/heart')['default']

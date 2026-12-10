@@ -21,6 +21,7 @@ export const useAuthForm = () => {
     signUp.email.value = ''
     signUp.password.value = ''
     signUp.confirmPassword.value = ''
+    signUp.agreedToPolicies.value = false
     signUp.error.value = ''
   }
 

@@ -71,8 +71,47 @@ test.describe('auth form', () => {
     await page.getByPlaceholder('you@example.com').fill('another@example.com')
     await page.getByPlaceholder('Create a password').fill('Password1')
     await page.getByPlaceholder('Re-enter your password').fill('Password1')
+    await page.getByRole('checkbox', { name: /I agree to the Privacy Policy/ }).check()
     await page.getByRole('button', { name: 'Create account' }).click()
     await expect(page.getByRole('alert')).toHaveText('That username or email is already in use.')
+  })
+
+  test('sign up links to both policies, which open in a new tab', async ({ page }) => {
+    await page.getByRole('button', { name: 'Sign up' }).first().click()
+    const form = page.locator('form')
+    await expect(form.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute(
+      'href',
+      '/policies/privacy-policy',
+    )
+    await expect(form.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute(
+      'target',
+      '_blank',
+    )
+    await expect(form.getByRole('link', { name: 'Terms of Use' })).toHaveAttribute(
+      'href',
+      '/policies/terms-of-use',
+    )
+    await expect(form.getByRole('link', { name: 'Terms of Use' })).toHaveAttribute(
+      'target',
+      '_blank',
+    )
+  })
+
+  test('sign up is blocked until the policies are agreed to', async ({ page, backend }) => {
+    await page.getByRole('button', { name: 'Sign up' }).first().click()
+    const agree = page.getByRole('checkbox', { name: /I agree to the Privacy Policy/ })
+    await expect(agree).not.toBeChecked()
+
+    await page.getByPlaceholder('Choose a username').fill('newuser')
+    await page.getByPlaceholder('you@example.com').fill('new@example.com')
+    await page.getByPlaceholder('Create a password').fill('Password1')
+    await page.getByPlaceholder('Re-enter your password').fill('Password1')
+    await page.getByRole('button', { name: 'Create account' }).click()
+
+    await expect(page.getByRole('alert')).toHaveText(
+      'Please agree to the Privacy Policy and Terms of Use.',
+    )
+    expect(backend.accounts.map((a) => a.username)).not.toContain('newuser')
   })
 
   test('sign up creates the account and signs in', async ({ page, backend }) => {
@@ -81,6 +120,7 @@ test.describe('auth form', () => {
     await page.getByPlaceholder('you@example.com').fill('new@example.com')
     await page.getByPlaceholder('Create a password').fill('Password1')
     await page.getByPlaceholder('Re-enter your password').fill('Password1')
+    await page.getByRole('checkbox', { name: /I agree to the Privacy Policy/ }).check()
     await page.getByRole('button', { name: 'Create account' }).click()
 
     await expect(page).toHaveURL('/')

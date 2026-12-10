@@ -11,6 +11,8 @@ const props = defineProps<{
   commentsOpen?: boolean
   //only passed for the owner, the edit icon is hidden without it
   editRoute?: RouteLocationRaw
+  //a mailto link for reporting the recipe, only passed to people who don't own it
+  reportHref?: string
 }>()
 
 defineEmits<{
@@ -65,5 +67,14 @@ const onClass = 'bg-(--colour-accents) text-(--accent-text-colour)'
     >
       <i-lucide-pencil class="size-5" aria-hidden="true" />
     </RouterLink>
+    <a
+      v-if="reportHref"
+      :href="reportHref"
+      aria-label="Report recipe"
+      title="Report recipe"
+      :class="[iconClass, buttonClass, offClass]"
+    >
+      <i-lucide-flag class="size-5" aria-hidden="true" />
+    </a>
   </div>
 </template>

@@ -17,6 +17,12 @@ const router = createRouter({
     { path: '/', name: 'guest.home', component: { template: '<div>Home</div>' } },
     { path: '/auth', name: 'guest.auth', component: { template: '<div>Auth</div>' } },
     { path: '/recipes/:recipeId', name: 'guest.recipe', component: { template: '<div />' } },
+    //the commenting rules link here
+    {
+      path: '/policies/terms-of-use',
+      name: 'guest.terms-of-use',
+      component: { template: '<div />' },
+    },
   ],
 })
 
@@ -52,6 +58,18 @@ describe('CommentSection component', () => {
     vi.resetAllMocks()
     vi.mocked(commentService.getComments).mockResolvedValue([])
     await router.push('/recipes/1')
+  })
+
+  it('links to the Terms of Use and lets readers report a comment by email', async () => {
+    const wrapper = await mountSection()
+    const rules = wrapper.find('[aria-label="Commenting rules"]')
+
+    expect(rules.find('a[href="/policies/terms-of-use"]').text()).toBe('Terms of Use')
+    const report = rules.find('a[href^="mailto:"]')
+    expect(report.text()).toBe('404.recipe.not.found@spudsstuff.uk')
+    expect(report.attributes('href')).toBe(
+      `mailto:404.recipe.not.found@spudsstuff.uk?subject=${encodeURIComponent('Report a comment (recipe 1)')}`,
+    )
   })
 
   it('shows guests the comments and an empty state', async () => {
