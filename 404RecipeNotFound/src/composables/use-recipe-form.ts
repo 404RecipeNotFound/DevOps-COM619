@@ -76,7 +76,8 @@ const toDraft = (recipe: Recipe | null): RecipeDraft => ({
   isPublic: recipe?.isPublic ?? true,
 })
 
-const isWholeNumber = (value: string) => /^\d+$/.test(value.trim())
+//v-model on a type="number" input gives back a number once something is typed, so take either
+const isWholeNumber = (value: string | number) => /^\d+$/.test(String(value).trim())
 
 //all the state and logic behind editing a recipe, so the view only has to worry about the template
 export const useRecipeForm = (recipe: Ref<Recipe | null>) => {

@@ -13,7 +13,8 @@ defineEmits<{
   (e: 'switch-to-sign-in'): void
 }>()
 
-const { username, email, password, confirmPassword, error, loading, submit } = useSignUp()
+const { username, email, password, confirmPassword, agreedToPolicies, error, loading, submit } =
+  useSignUp()
 </script>
 
 <template>
@@ -28,7 +29,7 @@ const { username, email, password, confirmPassword, error, loading, submit } = u
         v-model="username"
         label="Username"
         placeholder="Choose a username"
-        autocomplete="username"
+        autofill="username"
       />
 
       <emailInput v-model="email" />
@@ -37,7 +38,7 @@ const { username, email, password, confirmPassword, error, loading, submit } = u
         v-model="password"
         label="Password"
         placeholder="Create a password"
-        autocomplete="new-password"
+        autofill="new-password"
         :hint="PASSWORD_HINT"
       />
 
@@ -45,8 +46,34 @@ const { username, email, password, confirmPassword, error, loading, submit } = u
         v-model="confirmPassword"
         label="Confirm password"
         placeholder="Re-enter your password"
-        autocomplete="new-password"
+        autofill="new-password"
       />
+
+      <!--agreeing to the two documents, not consent to all data processing. the links open in a new tab
+      so what's been typed here isn't lost-->
+      <label class="flex flex-row items-start gap-x-2 font-body text-xs text-(--colour-text)">
+        <input
+          v-model="agreedToPolicies"
+          type="checkbox"
+          class="mt-0.5 size-4 shrink-0 accent-(--colour-accents) hover:cursor-pointer"
+        />
+        <span>
+          I agree to the
+          <RouterLink
+            :to="{ name: 'guest.privacy-policy' }"
+            target="_blank"
+            class="underline text-(--colour-accents)"
+            >Privacy Policy</RouterLink
+          >
+          and
+          <RouterLink
+            :to="{ name: 'guest.terms-of-use' }"
+            target="_blank"
+            class="underline text-(--colour-accents)"
+            >Terms of Use</RouterLink
+          >
+        </span>
+      </label>
 
       <formError :error="error" />
 

@@ -9,13 +9,13 @@ withDefaults(
   defineProps<{
     label?: string
     placeholder?: string
-    autocomplete?: string
+    autofill?: string
     hint?: string
   }>(),
   {
     label: 'Password',
     placeholder: '',
-    autocomplete: 'current-password',
+    autofill: 'current-password',
     hint: '',
   },
 )
@@ -29,7 +29,7 @@ withDefaults(
       :aria-label="label"
       v-model="model"
       :placeholder="placeholder"
-      :autocomplete="autocomplete"
+      :autofill="autofill"
     />
     <span v-if="hint" class="font-body text-[0.65rem] text-(--colour-text-muted)">
       {{ hint }}

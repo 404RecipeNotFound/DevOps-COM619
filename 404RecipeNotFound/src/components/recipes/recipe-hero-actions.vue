@@ -11,6 +11,8 @@ const props = defineProps<{
   commentsOpen?: boolean
   //only passed for the owner, the edit icon is hidden without it
   editRoute?: RouteLocationRaw
+  //a mailto link for reporting the recipe, only passed to people who don't own it
+  reportHref?: string
 }>()
 
 defineEmits<{
@@ -31,18 +33,15 @@ const onClass = 'bg-(--colour-accents) text-(--accent-text-colour)'
 
 <template>
   <div class="flex flex-row items-center gap-x-2">
-    <span
-      v-if="isDraft"
-      role="img"
-      aria-label="Draft"
-      title="Draft"
-      :class="[iconClass, statusClass]"
-    >
+    <!-- status icons: the title is the hover tooltip, the sr-only text is what screen readers read out -->
+    <span v-if="isDraft" title="Draft" :class="[iconClass, statusClass]">
       <i-lucide-file-clock class="size-5" aria-hidden="true" />
+      <span class="sr-only">Draft</span>
     </span>
-    <span role="img" :aria-label="visibility" :title="visibility" :class="[iconClass, statusClass]">
+    <span :title="visibility" :class="[iconClass, statusClass]">
       <i-lucide-globe v-if="isPublic" class="size-5" aria-hidden="true" />
       <i-lucide-lock v-else class="size-5" aria-hidden="true" />
+      <span class="sr-only">{{ visibility }}</span>
     </span>
     <button
       v-if="hasComments"
@@ -65,5 +64,14 @@ const onClass = 'bg-(--colour-accents) text-(--accent-text-colour)'
     >
       <i-lucide-pencil class="size-5" aria-hidden="true" />
     </RouterLink>
+    <a
+      v-if="reportHref"
+      :href="reportHref"
+      aria-label="Report recipe"
+      title="Report recipe"
+      :class="[iconClass, buttonClass, offClass]"
+    >
+      <i-lucide-flag class="size-5" aria-hidden="true" />
+    </a>
   </div>
 </template>

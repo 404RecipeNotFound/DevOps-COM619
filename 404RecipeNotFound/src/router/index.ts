@@ -19,7 +19,7 @@ const router = createRouter({
     const target = to.hash && document.getElementById(to.hash.slice(1))
     //the router ignores scroll-margin, so pass it on to stop the sticky header covering the target
     if (target)
-      return { el: target, top: parseFloat(getComputedStyle(target).scrollMarginTop) || 0 }
+      return { el: target, top: Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0 }
     if (to.path === from.path) return false
     return { top: 0 }
   },

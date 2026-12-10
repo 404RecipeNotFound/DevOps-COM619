@@ -16,7 +16,7 @@ defineProps({
     type: String,
     default: '',
   },
-  autocomplete: {
+  autofill: {
     type: String,
     default: 'current-password',
   },
@@ -33,7 +33,7 @@ const visible = ref(false)
       :type="visible ? 'text' : 'password'"
       :aria-label="ariaLabel"
       :placeholder="placeholder"
-      :autocomplete="autocomplete"
+      :autocomplete="autofill"
       class="auth-input pr-10"
     />
     <button

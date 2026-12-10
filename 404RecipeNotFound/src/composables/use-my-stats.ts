@@ -60,7 +60,8 @@ export const useMyStats = () => {
     }
   }
 
-  load()
+  //not awaited on purpose, load catches its own errors and puts them in error
+  void load()
 
   return { stats, summary, loading, error, load }
 }

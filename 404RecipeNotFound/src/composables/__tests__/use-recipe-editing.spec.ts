@@ -31,6 +31,26 @@ describe('useEditableList', () => {
     expect(original.map((i) => i.name)).toEqual(['a', 'b'])
   })
 
+  it('adds several items in one change', () => {
+    const items = ref([item('a')])
+    const set = vi.fn<(next: { id: string; name: string }[]) => void>()
+    //like defineModel, where the list only updates once the parent re-renders
+    const model = {
+      get value() {
+        return items.value
+      },
+      set value(next) {
+        set(next)
+      },
+    }
+    const { add } = useEditableList(model as typeof items)
+
+    add(item('b'), item('c'))
+
+    expect(set).toHaveBeenCalledTimes(1)
+    expect(set.mock.calls[0]![0].map((i: { id: string }) => i.id)).toEqual(['a', 'b', 'c'])
+  })
+
   it('reorders items and ignores moves past either end', () => {
     const items = ref([item('a'), item('b'), item('c')])
     const { moveUp, moveDown, move } = useEditableList(items)
@@ -163,6 +183,25 @@ describe('useRecipeForm', () => {
     expect(
       [...backend.steps].sort((a, b) => a.order_id - b.order_id).map((s) => s.instruction),
     ).toEqual(['Get the bread out.', 'Put the bread in the toaster.'])
+  })
+
+  it('links every ingredient in the order of the form', async () => {
+    const recipe = ref<Recipe | null>(saved)
+    const { draft, submit } = useRecipeForm(recipe)
+
+    draft.value.ingredients = [
+      { id: 'a', quantity: '2', name: 'Eggs' },
+      ...draft.value.ingredients,
+      { id: 'b', quantity: '1 knob', name: 'Butter' },
+    ]
+    expect(await submit()).toBe(true)
+
+    //ingredients have no order field, they come back in the order they were linked
+    expect(recipe.value?.ingredients.map((i) => i.name)).toEqual(['Eggs', 'Bread', 'Butter'])
+    const names = backend.links.map(
+      (link) => backend.ingredients.find((i) => i.id === link.ingredient_id)!.name,
+    )
+    expect(names).toEqual(['Eggs', 'Bread', 'Butter'])
   })
 
   it('refuses to save a recipe owned by someone else', async () => {

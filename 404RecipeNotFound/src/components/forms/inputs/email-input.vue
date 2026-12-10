@@ -7,12 +7,12 @@ withDefaults(
   defineProps<{
     label?: string
     placeholder?: string
-    autocomplete?: string
+    autofill?: string
   }>(),
   {
     label: 'Email address',
     placeholder: 'you@example.com',
-    autocomplete: 'email',
+    autofill: 'email',
   },
 )
 </script>
@@ -23,6 +23,6 @@ withDefaults(
     type="email"
     :label="label"
     :placeholder="placeholder"
-    :autocomplete="autocomplete"
+    :autofill="autofill"
   />
 </template>

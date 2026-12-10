@@ -9,6 +9,7 @@ import commentForm from '@/components/forms/comments/comment-form.vue'
 import commentItem from '@/components/comments/comment-item.vue'
 import { useComments } from '@/composables/use-comments'
 import { useAuthStore } from '@/stores/auth'
+import { CONFIG, reportHref } from '@/config/app'
 
 //drop this onto any recipe page, e.g. <comment-section :recipe-id="recipe.id" />
 const props = defineProps<{
@@ -63,8 +64,8 @@ watch(
 onBeforeUnmount(() => observer?.disconnect())
 
 //where rule-breaking comments get reported; the subject carries the recipe so the team can find the comment
-const reportEmail = '404.recipe.not.found@spudsstuff.uk'
-const reportHref = `mailto:${reportEmail}?subject=${encodeURIComponent(`Report a comment (recipe ${props.recipeId})`)}`
+const reportEmail = CONFIG.contactEmail
+const reportCommentHref = reportHref(`Report a comment (recipe ${props.recipeId})`)
 
 //anyone can read and write in the comment box, but posting while signed out sends them to sign in first
 //the draft is kept for this tab, so it's back in the box when sign in brings them back here
@@ -140,7 +141,8 @@ const postComment = async (body: string) => {
           </p>
           <p class="font-body text-xs text-(--colour-text-muted)">
             See a comment that breaks the rules? Report it to
-            <a :href="reportHref" class="underline">{{ reportEmail }}</a>.
+            <a :href="reportCommentHref" class="underline">{{ reportEmail }}</a
+            >.
           </p>
         </aside>
 
@@ -151,9 +153,9 @@ const postComment = async (body: string) => {
           clear-on-submit
         />
 
-        <p v-if="loading" role="status" class="font-body text-xs text-(--colour-text-muted)">
+        <output v-if="loading" class="block font-body text-xs text-(--colour-text-muted)">
           Loading comments...
-        </p>
+        </output>
         <formError v-else-if="error" :error="error" />
         <bodyText
           v-else-if="!comments.length"

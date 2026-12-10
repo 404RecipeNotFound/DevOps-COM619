@@ -50,11 +50,20 @@ test.describe('recipe comments', () => {
     await expect(page.getByRole('heading', { name: 'Comments' })).toBeVisible()
   })
 
+  test('someone else can report the recipe by email', async ({ page }) => {
+    await page.goto(recipePath)
+    const id = recipePath.split('/').pop()
+    await expect(page.getByRole('link', { name: 'Report recipe' })).toHaveAttribute(
+      'href',
+      `mailto:404.recipe.not.found@spudsstuff.uk?subject=${encodeURIComponent(`Report a recipe: Toast (recipe ${id})`)}`,
+    )
+  })
+
   test('the comment icon on the recipe itself opens and closes them', async ({ page, backend }) => {
     await page.goto(recipePath)
     //only the owner gets the editor, and a published recipe isn't a draft
-    await expect(page.getByRole('img', { name: 'Public', exact: true })).toBeVisible()
-    await expect(page.getByRole('img', { name: 'Draft', exact: true })).toHaveCount(0)
+    await expect(page.getByTitle('Public', { exact: true })).toBeVisible()
+    await expect(page.getByTitle('Draft', { exact: true })).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Edit recipe' })).toHaveCount(0)
 
     //closed to start with, and not loaded until they're wanted

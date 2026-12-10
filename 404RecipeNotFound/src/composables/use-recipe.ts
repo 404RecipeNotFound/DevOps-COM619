@@ -51,8 +51,9 @@ export const useRecipe = (recipeId: MaybeRefOrGetter<string>) => {
   watch(
     () => toValue(recipeId),
     () => {
-      if (recipe.value && recipe.value.id && recipe.value.id === toValue(recipeId)) return
-      load()
+      if (recipe.value?.id && recipe.value.id === toValue(recipeId)) return
+      //not awaited on purpose, load catches its own errors and puts them in error
+      void load()
     },
     { immediate: true },
   )

@@ -11,6 +11,8 @@ export const useSignUp = () => {
   const email = ref('')
   const password = ref('')
   const confirmPassword = ref('')
+  //the Privacy Policy and Terms of Use checkbox: starts unticked, and sign up is blocked until it's ticked
+  const agreedToPolicies = ref(false)
   const error = ref('')
   const loading = ref(false)
 
@@ -23,6 +25,9 @@ export const useSignUp = () => {
       },
       confirmPassword.value,
     )
+    if (!error.value && !agreedToPolicies.value) {
+      error.value = 'Please agree to the Privacy Policy and Terms of Use.'
+    }
     if (error.value) return
 
     loading.value = true
@@ -54,6 +59,7 @@ export const useSignUp = () => {
     email,
     password,
     confirmPassword,
+    agreedToPolicies,
     error,
     loading,
     submit,

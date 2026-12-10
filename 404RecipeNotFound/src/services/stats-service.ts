@@ -1,5 +1,5 @@
 //The signed in user's stats for the My stats page.
-//TODO: the backend has no stats endpoint yet, and reactions don't record when they were made, so the likes here are
+//Note: the backend has no stats endpoint yet, and reactions don't record when they were made, so the likes here are
 //made up (see the mock section below). The recipes and comment counts are real, from /recipe/recipes.
 //Once an endpoint exists (e.g. GET /recipe/me/stats?days=15 -> UserStats, counting only the user's public recipes,
 //with dailyLikes covering every one of the last `days` days, today last, and likesPreviousPeriod the total for the
@@ -61,10 +61,11 @@ const seededRandom = (seed: string) => {
   //FNV-1a hash of the seed, then one round of mulberry32 to spread it out to a number between 0 and 1
   let hash = 2166136261
   for (let i = 0; i < seed.length; i++) {
-    hash ^= seed.charCodeAt(i)
+    hash ^= seed.codePointAt(i) ?? 0
     hash = Math.imul(hash, 16777619)
   }
-  let t = (hash + 0x6d2b79f5) | 0
+  //no need to wrap this to 32 bits first, the bitwise ops and Math.imul on the next line already do it
+  let t = hash + 0x6d2b79f5
   t = Math.imul(t ^ (t >>> 15), t | 1)
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296
@@ -113,6 +114,8 @@ export const getMyStats = async (
   })
 
   const sum = (pick: (r: RecipeStats) => number) => recipes.reduce((n, r) => n + pick(r), 0)
+  //most liked first, then by title
+  recipes.sort((a, b) => b.likes - a.likes || a.title.localeCompare(b.title))
 
   return {
     sharedRecipes: shared.length,
@@ -127,6 +130,6 @@ export const getMyStats = async (
       (total, date) => total + shared.reduce((n, r) => n + mockLikesOn(r.id, date), 0),
       0,
     ),
-    recipes: recipes.sort((a, b) => b.likes - a.likes || a.title.localeCompare(b.title)),
+    recipes,
   }
 }

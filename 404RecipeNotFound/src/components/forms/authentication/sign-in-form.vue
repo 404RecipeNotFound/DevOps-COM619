@@ -26,13 +26,13 @@ const { username, password, error, loading, submit } = useSignIn()
         v-model="username"
         label="Username"
         placeholder="Your username"
-        autocomplete="username"
+        autofill="username"
       />
 
       <labelledPasswordInput
         v-model="password"
         placeholder="Enter your password"
-        autocomplete="current-password"
+        autofill="current-password"
       />
 
       <formError :error="error" />

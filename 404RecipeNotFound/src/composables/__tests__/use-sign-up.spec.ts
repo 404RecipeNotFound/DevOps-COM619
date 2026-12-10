@@ -49,13 +49,38 @@ describe('useSignUp composable', () => {
     expect(backend.accounts).toHaveLength(0)
   })
 
-  it('registers and automatically logs the user in', async () => {
-    const { username, email, password, confirmPassword, error, submit } = useSignUp()
+  it('blocks sign up until the Privacy Policy and Terms of Use are agreed to', async () => {
+    const { username, email, password, confirmPassword, agreedToPolicies, error, submit } =
+      useSignUp()
+
+    //starts unticked
+    expect(agreedToPolicies.value).toBe(false)
 
     username.value = 'gordon'
     email.value = 'gordon@example.com'
     password.value = 'ValidPass123'
     confirmPassword.value = 'ValidPass123'
+    await submit()
+
+    expect(error.value).toBe('Please agree to the Privacy Policy and Terms of Use.')
+    expect(backend.accounts).toHaveLength(0)
+    expect(isLoggedIn.value).toBe(false)
+
+    agreedToPolicies.value = true
+    await submit()
+    expect(error.value).toBe('')
+    expect(backend.accounts.map((a) => a.username)).toContain('gordon')
+  })
+
+  it('registers and automatically logs the user in', async () => {
+    const { username, email, password, confirmPassword, agreedToPolicies, error, submit } =
+      useSignUp()
+
+    username.value = 'gordon'
+    email.value = 'gordon@example.com'
+    password.value = 'ValidPass123'
+    confirmPassword.value = 'ValidPass123'
+    agreedToPolicies.value = true
 
     await submit()
 
@@ -68,12 +93,14 @@ describe('useSignUp composable', () => {
 
   it('reports a username or email that is already taken', async () => {
     backend.addAccount({ username: 'gordon' })
-    const { username, email, password, confirmPassword, error, submit } = useSignUp()
+    const { username, email, password, confirmPassword, agreedToPolicies, error, submit } =
+      useSignUp()
 
     username.value = 'gordon'
     email.value = 'gordon2@example.com'
     password.value = 'ValidPass123'
     confirmPassword.value = 'ValidPass123'
+    agreedToPolicies.value = true
     await submit()
 
     expect(error.value).toBe('That username or email is already in use.')
