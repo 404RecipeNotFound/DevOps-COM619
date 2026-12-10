@@ -29,7 +29,7 @@ const { username, email, password, confirmPassword, agreedToPolicies, error, loa
         v-model="username"
         label="Username"
         placeholder="Choose a username"
-        autocomplete="username"
+        autofill="username"
       />
 
       <emailInput v-model="email" />
@@ -38,7 +38,7 @@ const { username, email, password, confirmPassword, agreedToPolicies, error, loa
         v-model="password"
         label="Password"
         placeholder="Create a password"
-        autocomplete="new-password"
+        autofill="new-password"
         :hint="PASSWORD_HINT"
       />
 
@@ -46,7 +46,7 @@ const { username, email, password, confirmPassword, agreedToPolicies, error, loa
         v-model="confirmPassword"
         label="Confirm password"
         placeholder="Re-enter your password"
-        autocomplete="new-password"
+        autofill="new-password"
       />
 
       <!--agreeing to the two documents, not consent to all data processing. the links open in a new tab

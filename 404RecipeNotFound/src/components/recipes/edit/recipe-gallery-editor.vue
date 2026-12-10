@@ -46,14 +46,14 @@ const onFileChange = async (event: Event) => {
     return
   }
 
-  for (const file of files) {
+  const valid = files.filter((file) => {
     const problem = validateGalleryImage(file)
-    if (problem) {
-      error.value = problem
-      continue
-    }
-    add(await createGalleryImage(file))
-  }
+    if (problem) error.value = problem
+    return !problem
+  })
+  //read them all at once, then add them together in the order they were picked
+  const images = await Promise.all(valid.map((file) => createGalleryImage(file)))
+  add(...images)
 }
 </script>
 

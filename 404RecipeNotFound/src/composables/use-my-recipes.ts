@@ -33,7 +33,8 @@ export const useMyRecipes = () => {
     }
   }
 
-  load()
+  //not awaited on purpose, load catches its own errors and puts them in error
+  void load()
 
   return { recipes: sorted, loading, error, load }
 }

@@ -153,9 +153,9 @@ const postComment = async (body: string) => {
           clear-on-submit
         />
 
-        <p v-if="loading" role="status" class="font-body text-xs text-(--colour-text-muted)">
+        <output v-if="loading" class="block font-body text-xs text-(--colour-text-muted)">
           Loading comments...
-        </p>
+        </output>
         <formError v-else-if="error" :error="error" />
         <bodyText
           v-else-if="!comments.length"

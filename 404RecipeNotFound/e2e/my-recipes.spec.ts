@@ -76,7 +76,7 @@ test.describe('my recipes page', () => {
       await expect(
         page.getByRole('status').filter({ hasText: 'Your recipe has been saved.' }),
       ).toBeVisible()
-      await expect(page.getByRole('img', { name: 'Private', exact: true })).toBeVisible()
+      await expect(page.getByTitle('Private', { exact: true })).toBeVisible()
       expect(backend.recipes[0]?.is_public).toBe(false)
       expect(backend.steps.map((s) => s.instruction)).toEqual(['Toast the bread and butter it.'])
       expect(backend.ingredients.map((i) => i.name)).toEqual(['Bread'])
@@ -99,8 +99,8 @@ test.describe('my recipes page', () => {
 
       const banner = page.getByText('Your draft has been saved.')
       await expect(banner).toBeVisible()
-      await expect(page.getByRole('img', { name: 'Draft', exact: true })).toBeVisible()
-      await expect(page.getByRole('img', { name: 'Public', exact: true })).toBeVisible()
+      await expect(page.getByTitle('Draft', { exact: true })).toBeVisible()
+      await expect(page.getByTitle('Public', { exact: true })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Edit recipe' })).toBeVisible()
       //no reporting your own recipe
       await expect(page.getByRole('link', { name: 'Report recipe' })).toHaveCount(0)

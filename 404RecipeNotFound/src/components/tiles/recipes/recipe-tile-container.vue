@@ -41,9 +41,9 @@ const saveLike = (recipe: RecipeSummary) => async (liked: boolean) => {
 </script>
 
 <template>
-  <p v-if="loading" role="status" class="font-body text-sm text-(--colour-text-muted)">
+  <output v-if="loading" class="block font-body text-sm text-(--colour-text-muted)">
     Loading recipes...
-  </p>
+  </output>
   <formError v-else-if="error" :error="error" />
   <p v-else-if="!recipes.length" class="font-body text-sm text-(--colour-text-muted)">
     No recipes have been shared yet.

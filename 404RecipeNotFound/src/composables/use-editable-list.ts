@@ -7,8 +7,10 @@ export interface EditableListItem {
 //add, update, reorder and remove for any list of items with an id (ingredients, instructions, gallery images...)
 //every change swaps in a new array instead of mutating the old one, so it works with defineModel and with props
 export const useEditableList = <T extends EditableListItem>(items: Ref<T[]>) => {
-  const add = (item: T) => {
-    items.value = [...items.value, item]
+  //takes several at once in one change: with defineModel the list only catches up once the parent re-renders,
+  //so calling add for each one in a row would lose all but the last
+  const add = (...added: T[]) => {
+    items.value = [...items.value, ...added]
   }
 
   const update = (index: number, changes: Partial<T>) => {

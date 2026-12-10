@@ -31,6 +31,26 @@ describe('useEditableList', () => {
     expect(original.map((i) => i.name)).toEqual(['a', 'b'])
   })
 
+  it('adds several items in one change', () => {
+    const items = ref([item('a')])
+    const set = vi.fn<(next: { id: string; name: string }[]) => void>()
+    //like defineModel, where the list only updates once the parent re-renders
+    const model = {
+      get value() {
+        return items.value
+      },
+      set value(next) {
+        set(next)
+      },
+    }
+    const { add } = useEditableList(model as typeof items)
+
+    add(item('b'), item('c'))
+
+    expect(set).toHaveBeenCalledTimes(1)
+    expect(set.mock.calls[0]![0].map((i: { id: string }) => i.id)).toEqual(['a', 'b', 'c'])
+  })
+
   it('reorders items and ignores moves past either end', () => {
     const items = ref([item('a'), item('b'), item('c')])
     const { moveUp, moveDown, move } = useEditableList(items)

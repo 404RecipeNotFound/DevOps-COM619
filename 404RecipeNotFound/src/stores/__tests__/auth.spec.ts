@@ -37,7 +37,7 @@ describe('useAuthStore', () => {
       email: 'chef@example.com',
       name: 'Chef John',
     })
-    expect(localStorage.length).toBe(0)
+    expect(localStorage).toHaveLength(0)
   })
 
   it('login rejects the wrong password', async () => {

@@ -202,10 +202,14 @@ const saveSteps = async (
   )
     return
 
-  for (const step of existing) await api.deleteRecipeStep(recipeId, step.id)
-  for (const [index, instruction] of wanted.entries()) {
-    await api.addRecipeStep(recipeId, { instruction, orderId: index + 1 })
-  }
+  //each step carries its own orderId, so they don't need to be sent one at a time. The old ones are all gone
+  //before any new ones go in
+  await Promise.all(existing.map((step) => api.deleteRecipeStep(recipeId, step.id)))
+  await Promise.all(
+    wanted.map((instruction, index) =>
+      api.addRecipeStep(recipeId, { instruction, orderId: index + 1 }),
+    ),
+  )
 }
 
 //ingredients come from the shared catalogue, so each name is matched to an existing one or added to it,
@@ -229,13 +233,17 @@ const saveIngredients = async (
     return
 
   const catalogue = names.length ? await api.getIngredients() : []
-  const wantedIds: number[] = []
-  for (const name of names) {
-    const found = catalogue.find((ingredient) => sameName(ingredient.name, name))
-    wantedIds.push(found ? found.id : (await api.addIngredient({ name })).id)
-  }
+  //Promise.all keeps the ids in the same order as names, whichever request finishes first
+  const wantedIds = await Promise.all(
+    names.map(async (name) => {
+      const found = catalogue.find((ingredient) => sameName(ingredient.name, name))
+      return found ? found.id : (await api.addIngredient({ name })).id
+    }),
+  )
 
-  for (const id of currentIds) await api.deleteRecipeIngredient(recipeId, id)
+  await Promise.all(currentIds.map((id) => api.deleteRecipeIngredient(recipeId, id)))
+  //one at a time on purpose: a recipe's ingredients have no order field, they come back in the order they were
+  //linked, so sending these all at once could shuffle them
   for (const id of wantedIds) await api.addRecipeIngredient(recipeId, id)
 }
 
@@ -254,10 +262,13 @@ const savePhotos = async (
     )
   if (unchanged) return
 
-  for (const photo of existing) await api.deleteRecipePhoto(recipeId, photo.id)
-  for (const [index, image] of changes.gallery.entries()) {
-    await api.addRecipePhoto(recipeId, { imageData: toBase64(image.url), orderId: index + 1 })
-  }
+  //each photo carries its own orderId, so like the steps they can go at once, old ones out before new ones in
+  await Promise.all(existing.map((photo) => api.deleteRecipePhoto(recipeId, photo.id)))
+  await Promise.all(
+    changes.gallery.map((image, index) =>
+      api.addRecipePhoto(recipeId, { imageData: toBase64(image.url), orderId: index + 1 }),
+    ),
+  )
 }
 
 const saveChildren = async (

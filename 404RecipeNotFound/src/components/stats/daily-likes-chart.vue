@@ -18,11 +18,18 @@ const longDate = (key: string) =>
 const shortDate = (key: string) => String(toDate(key).getDate())
 const likesText = (n: number) => `${n} ${n === 1 ? 'like' : 'likes'}`
 
+//what to round the top of the scale up to a multiple of, bigger steps as the numbers grow
+const scaleStep = (max: number) => {
+  if (max <= 20) return 2
+  if (max <= 50) return 10
+  return 20
+}
+
 //round the top of the scale up to a clean number so the gridlines land on whole likes
 const scaleMax = computed(() => {
   const max = Math.max(...props.days.map((d) => d.likes), 0)
   if (max <= 4) return 4
-  const step = max <= 20 ? 2 : max <= 50 ? 10 : 20
+  const step = scaleStep(max)
   return Math.ceil(max / step) * step
 })
 const ticks = computed(() => [scaleMax.value, scaleMax.value / 2, 0])
@@ -68,29 +75,28 @@ const bars = computed(() =>
           <li
             v-for="bar in bars"
             :key="bar.date"
-            tabindex="0"
             :aria-label="bar.label"
-            class="group relative flex flex-1 flex-col justify-end items-center h-full px-0.5 outline-none"
+            class="group relative flex flex-1 flex-col justify-end items-center h-full px-0.5"
           >
             <span
               v-if="bar.likes > 0"
-              class="relative block w-full max-w-6 xl:max-w-12 rounded-t-[4px] bg-(--colour-accents) transition-opacity group-hover:opacity-75 group-focus-visible:opacity-75"
+              class="relative block w-full max-w-6 xl:max-w-12 rounded-t-[4px] bg-(--colour-accents) transition-opacity group-hover:opacity-75"
               :style="{ height: `${bar.height}%` }"
             >
               <!-- value on the cap of the highlighted day -->
               <span
                 v-if="bar.date === highlight"
-                class="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 font-body text-[0.65rem] font-semibold text-(--colour-text) group-hover:invisible group-focus-visible:invisible"
+                class="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 font-body text-[0.65rem] font-semibold text-(--colour-text) group-hover:invisible"
                 aria-hidden="true"
               >
                 {{ bar.likes }}
               </span>
             </span>
 
-            <!-- tooltip, the same details are in the table below for anyone who can't hover -->
+            <!-- tooltip on hover only, keyboard and screen reader users get the same details from the table below -->
             <span
               role="tooltip"
-              class="pointer-events-none absolute bottom-full mb-1 z-10 hidden group-hover:flex group-focus-visible:flex flex-col items-center whitespace-nowrap rounded-lg border border-(--colour-header-border) bg-(--colour-header) px-2.5 py-1.5 shadow-md"
+              class="pointer-events-none absolute bottom-full mb-1 z-10 hidden group-hover:flex flex-col items-center whitespace-nowrap rounded-lg border border-(--colour-header-border) bg-(--colour-header) px-2.5 py-1.5 shadow-md"
             >
               <span class="font-body text-xs font-semibold text-(--colour-text)">
                 {{ likesText(bar.likes) }}

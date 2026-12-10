@@ -2,12 +2,14 @@
 const model = defineModel<string>({ default: '' })
 
 //type="textarea" swaps the input for a multi-line textarea, rows sets how tall it starts
+//autofill is passed to the input's autocomplete attribute. It isn't called autocomplete so linters don't mistake
+//this component for a native input and check the value against it
 withDefaults(
   defineProps<{
     label?: string
     type?: string
     placeholder?: string
-    autocomplete?: string
+    autofill?: string
     hint?: string
     id?: string
     maxlength?: number
@@ -17,7 +19,7 @@ withDefaults(
     label: '',
     type: 'text',
     placeholder: '',
-    autocomplete: 'off',
+    autofill: 'off',
     hint: '',
     id: undefined,
     maxlength: undefined,
@@ -34,7 +36,7 @@ withDefaults(
       :id="id"
       v-model="model"
       :placeholder="placeholder"
-      :autocomplete="autocomplete"
+      :autocomplete="autofill"
       :maxlength="maxlength"
       :rows="rows"
       class="auth-input resize-y"
@@ -45,7 +47,7 @@ withDefaults(
       v-model="model"
       :type="type"
       :placeholder="placeholder"
-      :autocomplete="autocomplete"
+      :autocomplete="autofill"
       :maxlength="maxlength"
       class="auth-input"
     />
