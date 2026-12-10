@@ -42,8 +42,12 @@ const postComment = async (body: string) => {
 </script>
 
 <template>
-  <section id="comments" class="flex flex-col gap-y-5" aria-labelledby="comments-heading">
-
+  <!--the scroll margin keeps the heading clear of the sticky header when something links to #comments-->
+  <section
+    id="comments"
+    class="flex flex-col gap-y-5 scroll-mt-24"
+    aria-labelledby="comments-heading"
+  >
     <headingText
       id="comments-heading"
       :heading-text="comments.length ? `Comments (${comments.length})` : 'Comments'"

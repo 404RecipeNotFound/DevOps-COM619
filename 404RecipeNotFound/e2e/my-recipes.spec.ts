@@ -76,7 +76,7 @@ test.describe('my recipes page', () => {
       await expect(
         page.getByRole('status').filter({ hasText: 'Your recipe has been saved.' }),
       ).toBeVisible()
-      await expect(page.getByText('Only you can see this recipe.')).toBeVisible()
+      await expect(page.getByRole('img', { name: 'Private', exact: true })).toBeVisible()
       expect(backend.recipes[0]?.is_public).toBe(false)
       expect(backend.steps.map((s) => s.instruction)).toEqual(['Toast the bread and butter it.'])
       expect(backend.ingredients.map((i) => i.name)).toEqual(['Bread'])
@@ -88,6 +88,24 @@ test.describe('my recipes page', () => {
       await page.goto('/profile/recipes')
       const saved = page.getByRole('listitem').filter({ hasText: 'Buttered toast' })
       await expect(saved.getByText('Private')).toBeVisible()
+    })
+
+    test('a saved draft shows a banner that fades away, and its icons on the hero', async ({
+      page,
+    }) => {
+      await page.getByRole('link', { name: 'New recipe' }).click()
+      await page.getByPlaceholder('e.g. Banana bread').fill('Jam toast')
+      await page.getByRole('button', { name: 'Save draft' }).click()
+
+      const banner = page.getByText('Your draft has been saved.')
+      await expect(banner).toBeVisible()
+      await expect(page.getByRole('img', { name: 'Draft', exact: true })).toBeVisible()
+      await expect(page.getByRole('img', { name: 'Public', exact: true })).toBeVisible()
+      await expect(page.getByRole('link', { name: 'Edit recipe' })).toBeVisible()
+      //drafts don't have comments
+      await expect(page.getByRole('link', { name: 'View comments' })).toHaveCount(0)
+
+      await expect(banner).toHaveCount(0, { timeout: 8000 })
     })
 
     test('opening and cancelling a new recipe never saves anything', async ({ page, backend }) => {

@@ -13,7 +13,7 @@ defineProps<{
     <!--meta data area-->
     <RecipeStepNumber :value="meta" />
     <!--Body area-->
-    <div class="flex flex-col w-full h-auto gap-y-2">
+    <div class="flex flex-col w-full min-w-0 h-auto gap-y-2 wrap-break-word">
       <HeadingText
         :heading-number="3"
         :heading-text="header"
