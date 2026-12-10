@@ -243,8 +243,11 @@ const saveIngredients = async (
 
   await Promise.all(currentIds.map((id) => api.deleteRecipeIngredient(recipeId, id)))
   //one at a time on purpose: a recipe's ingredients have no order field, they come back in the order they were
-  //linked, so sending these all at once could shuffle them
-  for (const id of wantedIds) await api.addRecipeIngredient(recipeId, id)
+  //linked, so sending these all at once could shuffle them. Each link waits for the one before it
+  await wantedIds.reduce<Promise<unknown>>(
+    (previous, id) => previous.then(() => api.addRecipeIngredient(recipeId, id)),
+    Promise.resolve(),
+  )
 }
 
 //photos are re-uploaded in order whenever one is added, removed, replaced or moved

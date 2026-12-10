@@ -229,7 +229,7 @@ describe('avatars', () => {
     expect(mount(HamburgerBadge, { props: { name: 'Chef', email: 'c@x.com' } }).text()).toContain(
       'c@x.com',
     )
-    expect(mount(HamburgerBadge, { props: { name: 'Chef' } }).findAll('span').length).toBe(1)
+    expect(mount(HamburgerBadge, { props: { name: 'Chef' } }).findAll('span')).toHaveLength(1)
   })
 })
 

@@ -185,6 +185,25 @@ describe('useRecipeForm', () => {
     ).toEqual(['Get the bread out.', 'Put the bread in the toaster.'])
   })
 
+  it('links every ingredient in the order of the form', async () => {
+    const recipe = ref<Recipe | null>(saved)
+    const { draft, submit } = useRecipeForm(recipe)
+
+    draft.value.ingredients = [
+      { id: 'a', quantity: '2', name: 'Eggs' },
+      ...draft.value.ingredients,
+      { id: 'b', quantity: '1 knob', name: 'Butter' },
+    ]
+    expect(await submit()).toBe(true)
+
+    //ingredients have no order field, they come back in the order they were linked
+    expect(recipe.value?.ingredients.map((i) => i.name)).toEqual(['Eggs', 'Bread', 'Butter'])
+    const names = backend.links.map(
+      (link) => backend.ingredients.find((i) => i.id === link.ingredient_id)!.name,
+    )
+    expect(names).toEqual(['Eggs', 'Bread', 'Butter'])
+  })
+
   it('refuses to save a recipe owned by someone else', async () => {
     backend.signIn('someone')
     await refreshSession()

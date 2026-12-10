@@ -42,7 +42,7 @@ describe('useMyRecipes', () => {
 
     expect(recipes.value).toEqual([])
     expect(loading.value).toBe(false)
-    expect(backend.requests.length).toBe(before)
+    expect(backend.requests).toHaveLength(before)
   })
 
   it('shows the error when loading fails, and can try again', async () => {

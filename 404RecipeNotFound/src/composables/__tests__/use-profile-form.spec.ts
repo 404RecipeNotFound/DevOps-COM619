@@ -138,7 +138,7 @@ describe('useProfileForm', () => {
     await form.submit()
 
     expect(form.error.value).toBe(message)
-    expect(backend.requests.length).toBe(requestsBefore)
+    expect(backend.requests).toHaveLength(requestsBefore)
   })
 
   it('saves a new name and says the profile was updated', async () => {
