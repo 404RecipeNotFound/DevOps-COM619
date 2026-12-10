@@ -1,0 +1,68 @@
+name: Build
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  build:
+    name: Build and analyze
+    runs-on: self-hosted
+    
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0  # Shallow clones should be disabled for a better relevancy of analysis
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: 404RecipeNotFound/package-lock.json
+
+      - name: Install dependencies
+        working-directory: 404RecipeNotFound
+        run: npm ci
+
+      # has to run before the scan, which reads the report it writes (see sonar-project.properties).
+      # without it SonarQube counts coverage as 0% and the quality gate fails
+      - name: Run unit tests with coverage
+        working-directory: 404RecipeNotFound
+        run: npm run test:coverage
+
+      - uses: SonarSource/sonarqube-scan-action@7006c4492b2e0ee0f816d36501671557c97f5995 # v8.1.0
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+      # If you wish to fail your job when the Quality Gate is red, uncomment the
+      # following lines. This would typically be used to fail a deployment.
+      - uses: SonarSource/sonarqube-quality-gate-action@cf038b0e0cdecfa9e56c198bbb7d21d751d62c3b # v1.2.0
+        timeout-minutes: 5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+
+      - name: Retrieve SonarQube Issues
+        id: retrieve_sonar
+        if: always()
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
+          PROJECT_KEY: ${{ secrets.PROJECT_KEY }}
+        run: bash scripts/retrieve-sonar-issues.sh
+
+      - name: Create or Reopen GitHub Issues
+        if: always() && steps.retrieve_sonar.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/create-or-reopen-issues.sh
+
+      - name: Close Resolved GitHub Issues
+        if: always() && steps.retrieve_sonar.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/close-resolved-issues.sh
