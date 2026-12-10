@@ -34,7 +34,7 @@ export const guestRoutes: RouteRecordRaw[] = [
     props: true,
     meta: { title: 'Privacy Policy' },
   },
-    {
+  {
     path: '/policies/terms-of-use',
     name: 'guest.terms-of-use',
     component: TermsOfUse,

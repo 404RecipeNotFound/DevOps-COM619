@@ -16,7 +16,10 @@ const router = createRouter({
   //a hash whose element hasn't loaded yet is left to the page (RecipeView scrolls to #comments once it appears)
   scrollBehavior: (to, from, savedPosition) => {
     if (savedPosition) return savedPosition
-    if (to.hash && document.getElementById(to.hash.slice(1))) return { el: to.hash }
+    const target = to.hash && document.getElementById(to.hash.slice(1))
+    //the router ignores scroll-margin, so pass it on to stop the sticky header covering the target
+    if (target)
+      return { el: target, top: parseFloat(getComputedStyle(target).scrollMarginTop) || 0 }
     if (to.path === from.path) return false
     return { top: 0 }
   },

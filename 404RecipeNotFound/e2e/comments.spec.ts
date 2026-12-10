@@ -49,6 +49,27 @@ test.describe('recipe comments', () => {
     await expect(page.getByRole('heading', { name: 'Comments' })).toBeVisible()
   })
 
+  test('the comment icon on the recipe itself jumps to them, clear of the header', async ({
+    page,
+  }) => {
+    await page.goto(recipePath)
+    //only the owner gets the editor, and a published recipe isn't a draft
+    await expect(page.getByRole('img', { name: 'Public', exact: true })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Draft', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Edit recipe' })).toHaveCount(0)
+
+    const heading = page.getByRole('heading', { name: 'Comments' })
+    //twice, as it should still work after scrolling back up
+    for (let i = 0; i < 2; i++) {
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await page.getByRole('link', { name: 'View comments' }).click()
+      await expect(heading).toBeInViewport()
+      const header = await page.getByRole('banner').first().boundingBox()
+      const box = await heading.boundingBox()
+      expect(box!.y).toBeGreaterThanOrEqual(header!.y + header!.height)
+    }
+  })
+
   test.describe('when signed in', () => {
     test.beforeEach(async ({ page }) => {
       await signIn(page)
