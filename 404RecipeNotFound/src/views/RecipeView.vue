@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import layout from '@/components/layouts/main-layout.vue'
 import hero from '@/components/heros/recipe-hero.vue'
 import textContainer from '@/components/containers/custom-description-container.vue'
 import recipeMetaValue from '@/components/recipes/recipe-meta-value.vue'
-import NavButton from '@/components/buttons/nav-button.vue'
 import horizontalBorderDivider from '@/components/dividers/horizontal-border-divider.vue'
 import recipeDetailedMetaValue from '@/components/recipes/recipe-detailed-meta-value.vue'
 import recipeMetaValueContainer from '@/components/recipes/recipe-section-details-container.vue'
@@ -14,11 +13,12 @@ import recipeIngredientsEditor from '@/components/recipes/edit/recipe-ingredient
 import recipeInstructionsEditor from '@/components/recipes/edit/recipe-instructions-editor.vue'
 import recipeGalleryEditor from '@/components/recipes/edit/recipe-gallery-editor.vue'
 import recipeVisibilityToggle from '@/components/recipes/edit/recipe-visibility-toggle.vue'
-import recipeStatusBadges from '@/components/recipes/recipe-status-badges.vue'
+import recipeHeroActions from '@/components/recipes/recipe-hero-actions.vue'
 import recipeSectionTabs from '@/components/recipes/recipe-section-tabs.vue'
 import labelledInput from '@/components/forms/inputs/labelled-input.vue'
 import labelledTextarea from '@/components/forms/inputs/labelled-textarea.vue'
 import formError from '@/components/forms/alerts/form-error.vue'
+import successBanner from '@/components/forms/alerts/success-banner.vue'
 import commentSection from '@/components/comments/comment-section.vue'
 import { useRecipe } from '@/composables/use-recipe'
 import { useRecipeForm } from '@/composables/use-recipe-form'
@@ -66,13 +66,59 @@ const viewRoute = computed(() => ({
 //comments only make sense on a published recipe, and stay out of the way while editing
 const showComments = computed(() => !!recipe.value && !recipe.value.isDraft && !isEditing.value)
 
-//links like a tile's comment count go to #comments, but the section only appears once the recipe has loaded,
-//which is after the router has already tried to scroll to it
-watch(showComments, async (show) => {
-  if (!show || route.hash !== '#comments') return
+//where the edit icon on the hero goes, keeping the section that's open. undefined hides it
+const editRoute = computed(() =>
+  isOwner.value ? { ...viewRoute.value, name: 'auth.recipe.edit' } : undefined,
+)
+
+//the comments start closed and are opened by the icon on the hero, or by arriving on a link to #comments.
+//they aren't loaded until then, and closing only hides them so a half written comment isn't lost
+const commentsOpen = ref(false)
+const commentsLoaded = ref(false)
+
+const openComments = async (behavior: ScrollBehavior) => {
+  commentsOpen.value = true
+  commentsLoaded.value = true
   await nextTick()
-  document.getElementById('comments')?.scrollIntoView()
-})
+  document.getElementById('comments')?.scrollIntoView({ behavior })
+}
+
+const toggleComments = () => {
+  if (!commentsOpen.value) {
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    openComments(reduceMotion ? 'auto' : 'smooth')
+    return
+  }
+  commentsOpen.value = false
+  //otherwise refreshing would open them again
+  if (route.hash) router.replace({ query: route.query, hash: '' })
+}
+
+//the button at the end of the recipe and the hide button in the comments take each other's place, so keyboard focus
+//has to be moved along with them
+const showCommentsButton = ref<HTMLButtonElement | null>(null)
+
+const openFromEnd = async () => {
+  toggleComments()
+  await nextTick()
+  document.getElementById('comments')?.focus({ preventScroll: true })
+}
+
+const closeFromComments = async () => {
+  toggleComments()
+  await nextTick()
+  showCommentsButton.value?.focus()
+}
+
+//links like a tile's comment count go to #comments, but there's nothing to scroll to until the recipe has loaded,
+//which is after the router has already tried
+watch(
+  [showComments, () => route.hash],
+  ([show, hash]) => {
+    if (show && hash === '#comments') openComments('auto')
+  },
+  { immediate: true },
+)
 
 const heroText = computed(
   () =>
@@ -162,7 +208,20 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
 <template>
   <layout>
     <template #content>
-      <hero :hero-text="heroText" />
+      <!--only ever has a message for the owner, straight after they save or publish-->
+      <success-banner v-model="success" />
+      <hero :hero-text="heroText">
+        <template v-if="recipe && !isEditing" #actions>
+          <recipe-hero-actions
+            :is-draft="recipe.isDraft"
+            :is-public="recipe.isPublic"
+            :has-comments="showComments"
+            :comments-open="commentsOpen"
+            :edit-route="editRoute"
+            @toggle-comments="toggleComments"
+          />
+        </template>
+      </hero>
       <p
         v-if="loading && !recipe"
         class="py-3 font-body text-sm text-(--colour-text-muted)"
@@ -175,32 +234,11 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
       <component
         :is="isEditing ? 'form' : 'article'"
         v-else-if="recipe"
-        class="flex flex-col w-full h-full overflow-scroll py-3 gap-y-3"
+        class="flex flex-col w-full py-3 gap-y-3"
         :class="[pagePadding, isEditing && 'pb-40 md:pb-28']"
         :novalidate="isEditing || undefined"
         @submit.prevent="save()"
       >
-        <p
-          v-if="success && !isEditing"
-          role="status"
-          class="font-body text-xs text-green-700 dark:text-green-400"
-        >
-          {{ success }}
-        </p>
-        <!--only the owner can ever load a draft or private recipe, but say so in case they share the link-->
-        <div v-if="isOwner && !isEditing" class="flex flex-row flex-wrap items-center gap-2">
-          <recipeStatusBadges :is-draft="recipe.isDraft" :is-public="recipe.isPublic" />
-          <span
-            v-if="recipe.isDraft || !recipe.isPublic"
-            class="font-body text-xs text-(--colour-text-muted)"
-          >
-            {{
-              recipe.isDraft
-                ? 'Only you can see this draft until you publish it.'
-                : 'Only you can see this recipe.'
-            }}
-          </span>
-        </div>
         <!--Recipe description-->
         <section v-if="isEditing" class="flex flex-col gap-y-3">
           <labelled-input v-model="draft.title" label="Title" placeholder="e.g. Banana bread" />
@@ -242,20 +280,13 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         </section>
         <horizontalBorderDivider />
         <section class="flex flex-col w-full h-grow items-center justify-between">
-          <!--on mobile the tabs fill the row, with edit recipe full width underneath-->
-          <div class="flex flex-col w-full gap-3 py-4 md:flex-row md:items-center">
+          <!--on mobile the tabs fill the row-->
+          <div class="flex flex-col w-full py-4 md:flex-row md:items-center">
             <!--while editing, switching section mustn't add history, so cancel's "go back" leaves the editor-->
             <recipeSectionTabs
               :current="currentSection"
               :counts="sectionCounts"
               :replace="isEditing"
-            />
-            <NavButton
-              v-if="isOwner && !editing"
-              class="md:ml-auto max-md:text-center"
-              label="Edit recipe"
-              route-name="auth.recipe.edit"
-              :query="{ section: currentSection }"
             />
           </div>
           <horizontalBorderDivider />
@@ -328,9 +359,8 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
           </div>
         </section>
         <!--save bar, styled like the header and pinned to the bottom of the window so it's always to hand
-        while editing - fixed rather than sticky, as main and this form are both overflow containers, which
-        stops sticky following the window. the form's extra bottom padding (above) keeps the last of the
-        content from hiding behind it.
+        while editing. the form's extra bottom padding (above) keeps the last of the content from hiding
+        behind it.
         on mobile the visibility toggle sits above one row of equal width buttons, on desktop it's all one line-->
         <footer
           v-if="isEditing"
@@ -364,14 +394,36 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
           </div>
         </footer>
       </component>
+      <!--for anyone who has read to the end, so they don't have to go back up to the icon on the hero-->
+      <div
+        v-if="showComments && !commentsOpen"
+        class="flex flex-col items-center gap-y-6 pb-8"
+        :class="pagePadding"
+      >
+        <horizontalBorderDivider />
+        <button
+          ref="showCommentsButton"
+          type="button"
+          aria-controls="comments"
+          aria-expanded="false"
+          class="flex flex-row items-center justify-center gap-x-2 max-md:w-full"
+          :class="[barButton, outlineButton]"
+          @click="openFromEnd"
+        >
+          <i-lucide-message-circle class="size-4" aria-hidden="true" />
+          Show comments
+        </button>
+      </div>
       <!--outside the recipe article so each comment is its own article. keyed so moving between recipes
-      loads the new recipe's comments-->
+      loads the new recipe's comments. fades in each time it's opened-->
       <commentSection
-        v-if="showComments && recipe"
+        v-if="showComments && recipe && commentsLoaded"
+        v-show="commentsOpen"
         :key="recipe.id"
         :recipe-id="recipe.id"
-        class="py-3"
+        class="transition-opacity duration-500 starting:opacity-0"
         :class="pagePadding"
+        @close="closeFromComments"
       />
     </template>
   </layout>

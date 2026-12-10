@@ -38,8 +38,13 @@ const saveEdit = async (body: string) => {
 </script>
 
 <template>
-  <article class="flex flex-row gap-x-3 rounded-2xl bg-(--tile-colour) px-4 py-3 shadow-sm">
-    <userAvatar :src="comment.authorAvatarUrl" :name="comment.authorName" class="size-9 text-xs" />
+  <article class="flex flex-row gap-x-3 py-4">
+    <!-- the avatar's usual background is the same colour as the page, so it needs its own to show up -->
+    <userAvatar
+      :src="comment.authorAvatarUrl"
+      :name="comment.authorName"
+      class="size-9 text-xs bg-(--tile-colour)!"
+    />
 
     <div class="flex flex-col flex-1 min-w-0 gap-y-1.5">
       <div class="flex flex-row items-center gap-x-2 min-h-7">

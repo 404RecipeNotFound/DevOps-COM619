@@ -24,17 +24,18 @@ test.describe('recipe comments', () => {
     backend,
   }) => {
     await page.goto(recipePath)
+    await page.getByRole('button', { name: 'Comments', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Comments' })).toBeVisible()
     await expect(page.getByText('No comments yet.')).toBeVisible()
 
     await page.getByLabel('Leave a comment').fill('Can I freeze this?')
     await page.getByRole('button', { name: 'Post comment' }).click()
-    await expect(page).toHaveURL(`/auth?redirect=${recipePath}`)
+    await expect(page).toHaveURL(`/auth?redirect=${recipePath}%23comments`)
 
     await page.getByPlaceholder('Your username').fill('testuser')
     await page.getByPlaceholder('Enter your password').fill('Password1')
     await page.locator('form').getByRole('button', { name: 'Sign in' }).click()
-    await expect(page).toHaveURL(recipePath)
+    await expect(page).toHaveURL(`${recipePath}#comments`)
     await expect(page.getByLabel('Leave a comment')).toHaveValue('Can I freeze this?')
 
     await page.getByRole('button', { name: 'Post comment' }).click()
@@ -49,10 +50,114 @@ test.describe('recipe comments', () => {
     await expect(page.getByRole('heading', { name: 'Comments' })).toBeVisible()
   })
 
+  test('the comment icon on the recipe itself opens and closes them', async ({ page, backend }) => {
+    await page.goto(recipePath)
+    //only the owner gets the editor, and a published recipe isn't a draft
+    await expect(page.getByRole('img', { name: 'Public', exact: true })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Draft', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('link', { name: 'Edit recipe' })).toHaveCount(0)
+
+    //closed to start with, and not loaded until they're wanted
+    const icon = page.getByRole('button', { name: 'Comments', exact: true })
+    const heading = page.getByRole('heading', { name: 'Comments' })
+    await expect(icon).toHaveAttribute('aria-expanded', 'false')
+    await expect(heading).toBeHidden()
+    expect(backend.requests.filter((r) => r.path.endsWith('/comments'))).toHaveLength(0)
+
+    await icon.click()
+    await expect(icon).toHaveAttribute('aria-expanded', 'true')
+    await expect(heading).toBeInViewport()
+    await page.getByLabel('Leave a comment').fill('Half a thought')
+
+    await icon.click()
+    await expect(icon).toHaveAttribute('aria-expanded', 'false')
+    await expect(heading).toBeHidden()
+
+    //what they were writing is still there
+    await icon.click()
+    await expect(page.getByLabel('Leave a comment')).toHaveValue('Half a thought')
+  })
+
+  test('the button at the end of the recipe opens them, and swaps for one that hides them', async ({
+    page,
+  }) => {
+    await page.goto(recipePath)
+    const show = page.getByRole('button', { name: 'Show comments' })
+    const hide = page.getByRole('button', { name: 'Hide comments' })
+    const icon = page.getByRole('button', { name: 'Comments', exact: true })
+
+    await show.click()
+    await expect(page.getByRole('heading', { name: 'Comments' })).toBeInViewport()
+    await expect(show).toHaveCount(0)
+    await expect(icon).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.locator('#comments')).toBeFocused()
+
+    await hide.click()
+    await expect(page.getByRole('heading', { name: 'Comments' })).toBeHidden()
+    await expect(icon).toHaveAttribute('aria-expanded', 'false')
+    await expect(show).toBeFocused()
+    await expect(show).toBeInViewport()
+  })
+
+  test('closing comments opened from a link keeps them closed after a refresh', async ({
+    page,
+  }) => {
+    await page.goto(`${recipePath}#comments`)
+    const heading = page.getByRole('heading', { name: 'Comments' })
+    await expect(heading).toBeVisible()
+
+    await page.getByRole('button', { name: 'Comments', exact: true }).click()
+    await expect(heading).toBeHidden()
+    await expect(page).toHaveURL(recipePath)
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Comments', exact: true })).toBeVisible()
+    await expect(heading).toBeHidden()
+  })
+
+  test('shows 50 comments at a time as the reader scrolls', async ({ page, backend }) => {
+    const recipe = backend.recipes[0]!
+    for (let i = 1; i <= 120; i++) {
+      backend.comments.push({
+        id: 1000 + i,
+        uuid: `comment-${i}`,
+        recipe_id: recipe.id,
+        created_by_profile_id: recipe.created_by_profile_id,
+        value: `Comment number ${i}.`,
+        is_pinned: false,
+        created_at: '2026-12-01T00:00:00Z',
+        last_modified: '2026-12-01T00:00:00Z',
+      })
+    }
+    await page.goto(recipePath)
+    await page.getByRole('button', { name: 'Comments', exact: true }).click()
+
+    //scrolled up to the comments, stopping clear of the sticky header
+    const heading = page.getByRole('heading', { name: 'Comments (120)' })
+    const header = (await page.getByRole('banner').first().boundingBox())!
+    await expect.poll(async () => (await heading.boundingBox())!.y).toBeLessThan(250)
+    expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual(header.height)
+
+    const comments = page.locator('#comments article')
+    await expect(comments).toHaveCount(50)
+    await expect(comments.first()).toContainText('Comment number 120.')
+
+    await comments.last().scrollIntoViewIfNeeded()
+    await expect(comments).toHaveCount(100)
+    await comments.last().scrollIntoViewIfNeeded()
+    await expect(comments).toHaveCount(120)
+    await expect(comments.last()).toContainText('Comment number 1.')
+
+    //hide follows them down the list, and leaves them at the end of the recipe
+    await comments.last().scrollIntoViewIfNeeded()
+    await expect(page.getByRole('button', { name: 'Hide comments' })).toBeInViewport()
+    await page.getByRole('button', { name: 'Hide comments' }).click()
+    await expect(page.getByRole('button', { name: 'Show comments' })).toBeInViewport()
+  })
+
   test.describe('when signed in', () => {
     test.beforeEach(async ({ page }) => {
       await signIn(page)
-      await page.goto(recipePath)
+      await page.goto(`${recipePath}#comments`)
     })
 
     test('can post a comment and it is kept after a refresh', async ({ page }) => {
