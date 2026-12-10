@@ -103,7 +103,7 @@ test.describe('my recipes page', () => {
       await expect(page.getByRole('img', { name: 'Public', exact: true })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Edit recipe' })).toBeVisible()
       //drafts don't have comments
-      await expect(page.getByRole('link', { name: 'View comments' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Comments' })).toHaveCount(0)
 
       await expect(banner).toHaveCount(0, { timeout: 8000 })
     })

@@ -1,9 +1,11 @@
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import * as commentService from '@/services/comment-service'
 import type { RecipeComment } from '@/services/comment-service'
 
 export const COMMENT_MAX_LENGTH = 500
+//how many comments are shown to start with, and how many more each time the reader gets to the end
+export const COMMENTS_PER_PAGE = 50
 
 const toErrorMessage = (e: unknown) =>
   e instanceof Error ? e.message : 'Something went wrong, please try again.'
@@ -24,6 +26,15 @@ export const useComments = (recipeId: string) => {
   const comments = ref<RecipeComment[]>([])
   const loading = ref(false)
   const error = ref('')
+
+  //the API sends every comment at once, so this only limits how many are on the page.
+  //if it ever gets paging, showMore is where the next page should be fetched
+  const visibleCount = ref(COMMENTS_PER_PAGE)
+  const visibleComments = computed(() => comments.value.slice(0, visibleCount.value))
+  const hasMore = computed(() => visibleCount.value < comments.value.length)
+  const showMore = () => {
+    if (hasMore.value) visibleCount.value += COMMENTS_PER_PAGE
+  }
 
   //the cookie is what actually signs the request, this just saves a pointless round trip
   const requireUser = () => {
@@ -48,6 +59,8 @@ export const useComments = (recipeId: string) => {
   const addComment = async (body: string) => {
     const comment = await commentService.createComment(recipeId, body, requireUser())
     comments.value = [comment, ...comments.value]
+    //make room for it, rather than pushing the last one shown off the end
+    visibleCount.value++
   }
 
   const editComment = async (commentId: string, body: string) => {
@@ -65,7 +78,19 @@ export const useComments = (recipeId: string) => {
   const isOwnComment = (comment: RecipeComment) =>
     auth.user?.profileId != null && comment.authorId === String(auth.user.profileId)
 
-  return { comments, loading, error, load, addComment, editComment, removeComment, isOwnComment }
+  return {
+    comments,
+    visibleComments,
+    hasMore,
+    showMore,
+    loading,
+    error,
+    load,
+    addComment,
+    editComment,
+    removeComment,
+    isOwnComment,
+  }
 }
 
 //the state behind a single comment box, used for both writing a new comment and editing one

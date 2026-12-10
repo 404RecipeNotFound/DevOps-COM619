@@ -6,9 +6,15 @@ import { RouterLink, type RouteLocationRaw } from 'vue-router'
 const props = defineProps<{
   isDraft: boolean
   isPublic: boolean
-  //left out when there's nothing to open, e.g. a draft has no comments and only the owner gets the editor
-  commentsRoute?: RouteLocationRaw
+  //false hides the comments icon, e.g. on a draft
+  hasComments?: boolean
+  commentsOpen?: boolean
+  //only passed for the owner, the edit icon is hidden without it
   editRoute?: RouteLocationRaw
+}>()
+
+defineEmits<{
+  (e: 'toggle-comments'): void
 }>()
 
 const visibility = computed(() => (props.isPublic ? 'Public' : 'Private'))
@@ -17,7 +23,10 @@ const iconClass = 'flex items-center justify-center size-9 md:size-10 rounded-fu
 //see-through for the ones that only tell you something, solid for the ones you can click
 const statusClass = 'bg-gray-900/60 text-gray-50'
 const buttonClass =
-  'bg-(--colour-header) text-(--colour-accents) transition-transform hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-50'
+  'transition hover:scale-110 hover:cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gray-50'
+const offClass = 'bg-(--colour-header) text-(--colour-accents)'
+//swapped round while the comments are open
+const onClass = 'bg-(--colour-accents) text-(--accent-text-colour)'
 </script>
 
 <template>
@@ -35,23 +44,24 @@ const buttonClass =
       <i-lucide-globe v-if="isPublic" class="size-5" aria-hidden="true" />
       <i-lucide-lock v-else class="size-5" aria-hidden="true" />
     </span>
-    <!--replace, so the back button still leaves the recipe rather than just undoing the jump-->
-    <RouterLink
-      v-if="commentsRoute"
-      :to="commentsRoute"
-      replace
-      aria-label="View comments"
-      title="View comments"
-      :class="[iconClass, buttonClass]"
+    <button
+      v-if="hasComments"
+      type="button"
+      aria-label="Comments"
+      aria-controls="comments"
+      :aria-expanded="commentsOpen"
+      :title="commentsOpen ? 'Hide comments' : 'Show comments'"
+      :class="[iconClass, buttonClass, commentsOpen ? onClass : offClass]"
+      @click="$emit('toggle-comments')"
     >
       <i-lucide-message-circle class="size-5" aria-hidden="true" />
-    </RouterLink>
+    </button>
     <RouterLink
       v-if="editRoute"
       :to="editRoute"
       aria-label="Edit recipe"
       title="Edit recipe"
-      :class="[iconClass, buttonClass]"
+      :class="[iconClass, buttonClass, offClass]"
     >
       <i-lucide-pencil class="size-5" aria-hidden="true" />
     </RouterLink>
