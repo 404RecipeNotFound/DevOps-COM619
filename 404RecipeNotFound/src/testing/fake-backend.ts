@@ -4,8 +4,7 @@
 //part of the app bundle.
 //Everything is under /api/v1 and follows the real controllers: email login, a JWT sent as a Bearer token,
 //X-CSRF-TOKEN on writes, ProblemDetail error bodies, and the same paths, DTO shapes and validation rules
-//(RecipePolicy, RecipeCommentPolicy, RecipePhotoPolicy). The account profile endpoint is modelled from its open pull
-//request (branch 62-update-user-information).
+//(RecipePolicy, RecipeCommentPolicy, RecipePhotoPolicy).
 //Every record is identified by a uuid only, like the real backend: no numeric id is ever stored, sent or accepted.
 import { INGREDIENT_CATALOGUE } from '../data/ingredients'
 
@@ -524,7 +523,7 @@ export class FakeBackend {
       return picture(this.accounts.find((a) => a.uuid === params![0]))
     }
 
-    //---- UserProfileController (branch 62) ----
+    //---- UserProfileController ----
     if (route === '/account/profile' && verb === 'PUT') {
       const name = (value: unknown, field: string) => {
         if (typeof value !== 'string') return reject(400, `${field} is required`)

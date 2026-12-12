@@ -24,10 +24,9 @@ Every call to the backend goes through `src/api`. There is one handler for each 
 | `RecipeReactionController` | `RecipeReactionApiHandler` (`reactionApi`) | `/api/v1/recipe/{recipeUuid}/reactions` |
 | `UserStatsController` | `UserStatsApiHandler` (`statsApi`) | `/api/v1/recipe/me/stats` |
 | `ProfilePictureController` | `UserApiHandler` (`userApi`) | `/api/v1/user` |
-| `UserProfileController` (branch 62) | `AccountApiHandler` (`accountApi`) | `/api/v1/account` |
+| `UserProfileController` | `AccountApiHandler` (`accountApi`) | `/api/v1/account` |
 
-The account profile controller is on a backend pull request that isn't merged into `Develop` yet. Until it is, that
-call answers 404. `UserAvatarController` (`/api/v1/account/avatar`) is on `Develop` but has no handler: it writes the
+`UserAvatarController` (`/api/v1/account/avatar`) is on `Develop` but has no handler: it writes the
 same picture as `ProfilePictureController`, which does more (see section 9).
 
 The old `/recipe/...` helpers in `src/auth/api` were written against an earlier API design and have been
@@ -336,7 +335,7 @@ the services use them:
   `image/png`.
 - Pictures need a JWT, so they can't be used as a plain `<img src>`.
 
-### `AccountApiHandler` (`accountApi`), `/api/v1/account` (branch 62)
+### `AccountApiHandler` (`accountApi`), `/api/v1/account`
 
 | Method | Path | Access | Handler method | Request | Response |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -400,7 +399,6 @@ Conventions:
 | No password or email validation on `/auth/signup` | The rules are only checked in the browser | Bean validation (`@Valid`) on `UsersRequestModel` |
 | No logout or token revocation on `Develop` | Signing out only forgets the token | A deny-list of revoked tokens |
 | Pinning a comment updates `lastModified` | A pinned comment shows as "edited" | Only update `lastModified` when the text changes |
-| Name changes (branch 62) aren't merged | `PUT /account/profile` is 404 against `Develop` | Merge the PR (it is up to date with `Develop`) |
 | `/account/avatar` and `/user/me/profile-picture` both write the picture | `/account/avatar` keeps uploads as they are: no metadata stripping (GPS in phone photos), no PNG conversion, no pixel limit. `/user/...` then serves those bytes as `image/png`. The frontend only uses `/user/...` | Drop `/account/avatar`, or route it through `ProfilePicturePolicy.toPng` |
 | CORS allows only `http://localhost:8005` with `GET, POST` | Fine while the frontend and API share an origin | Add `PUT/PATCH/DELETE` and `X-CSRF-TOKEN` if that changes |
 

@@ -4,10 +4,6 @@ This document lists the HTTP endpoints of the Spring backend (COM619-Controller)
 them. Every endpoint is under `/api/v1`. The frontend reaches them through the handlers in
 [`src/api/`](../src/api/), described in [`internal/api_handler_format.md`](internal/api_handler_format.md).
 
-One endpoint comes from a backend pull request that is open but not yet merged into `Develop`: **changing your
-name** (branch `62-update-user-information`). It is marked _(PR)_ below, and answers 404 against `Develop` until
-that branch is merged.
-
 ## Identifiers
 
 Every record is identified by its **uuid only**. The backend never sends a numeric database id, path parameters are
@@ -188,7 +184,7 @@ which writes the same picture. The frontend doesn't use it (see the gaps below).
 Because the picture endpoints need a JWT, they can't be used as a plain `<img src>`. The frontend fetches them as
 Blobs and shows them as data URLs.
 
-### Changing your name (`UserProfileController`, `accountApi`) _(PR)_
+### Changing your name (`UserProfileController`, `accountApi`)
 
 | Method and path | Access | Purpose |
 | :-- | :-- | :-- |
@@ -224,5 +220,3 @@ Blobs and shows them as data URLs.
   column. `/account/avatar` stores the upload as it is: it doesn't strip metadata (a phone photo can carry its GPS
   location), convert to PNG or check the size in pixels. `/user/...` always serves the picture as `image/png`, even
   when `/account/avatar` stored a JPEG. The frontend only uses `/user/...`.
-- **Changing your name (branch 62) isn't merged yet**, so the account page's name fields get a 404 against
-  `Develop`.

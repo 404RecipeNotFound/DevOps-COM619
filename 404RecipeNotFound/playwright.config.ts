@@ -59,6 +59,9 @@ export default defineConfig({
             name: 'firefox',
             use: {
               ...devices['Desktop Firefox'],
+              //several headed Firefox windows at once on Windows leave clicks hanging, so tests time out at random.
+              //Headless is reliable. Pass --headed to watch it anyway
+              headless: true,
             },
           },
           {

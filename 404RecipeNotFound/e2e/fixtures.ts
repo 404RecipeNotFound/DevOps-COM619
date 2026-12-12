@@ -15,6 +15,12 @@ export const test = base.extend<{ backend: FakeBackend }>({
         surname: 'User',
       })
 
+      //main.css loads its fonts from Google. The page's load event waits for them, so a slow answer from Google made
+      //page.goto and page.reload time out at random. The tests don't need the real fonts, so answer them here
+      await page.route(/^https:\/\/fonts\.(googleapis|gstatic)\.com\//, (route) =>
+        route.fulfill({ status: 200, contentType: 'text/css', body: '' }),
+      )
+
       await page.route(
         (url) => url.pathname.startsWith('/api/'),
         async (route) => {

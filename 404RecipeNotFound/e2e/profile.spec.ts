@@ -76,7 +76,7 @@ test.describe('profile page', () => {
       expect(await page.evaluate(() => sessionStorage.length)).toBe(0)
     })
 
-    test('can change profile picture', async ({ page }) => {
+    test('can change profile picture', async ({ page, browserName }) => {
       await page.getByLabel('Profile picture').setInputFiles({
         name: 'avatar.png',
         mimeType: 'image/png',
@@ -87,6 +87,9 @@ test.describe('profile page', () => {
       await page.getByRole('button', { name: 'Save changes' }).click()
       await expect(page.getByRole('status')).toHaveText('Your profile picture has been updated.')
 
+      //Playwright can't read the bytes of a file upload from an intercepted request in WebKit, so the fake backend
+      //saves an empty picture there and has nothing to send back after the reload
+      if (browserName === 'webkit') return
       await page.reload()
       await expect(page.getByAltText('Your profile picture')).toHaveAttribute(
         'src',

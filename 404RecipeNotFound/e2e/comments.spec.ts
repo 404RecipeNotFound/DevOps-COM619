@@ -26,6 +26,8 @@ test.describe('recipe comments', () => {
     const recipe = backend.recipes[0]!
     const question = backend.addComment(recipe.uuid, recipe.authorUuid, 'Can I use margarine?')
     await page.goto(`${recipePath}#comments`)
+    //wait for the comments to load and scroll into view before clicking in them
+    await expect(page.getByRole('heading', { name: 'Comments (1)' })).toBeInViewport()
 
     const thread = page.getByRole('article').filter({ hasText: 'Can I use margarine?' })
     await thread.getByRole('button', { name: 'Reply' }).click()

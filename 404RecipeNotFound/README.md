@@ -21,8 +21,6 @@ Sign up asks only for an email address and password. There are no separate profi
 
 Ingredients can only be picked from the backend's catalogue, copied into [`src/data/ingredients.ts`](src/data/ingredients.ts), because the backend has no endpoint to list them. Step titles and photo captions aren't stored by the backend: they stay on the page after saving but are blank after a reload.
 
-Changing your name uses `PUT /api/v1/account/profile`, from backend branch `62-update-user-information`, which isn't merged into the backend's `Develop` yet.
-
 ## Tests
 
 Unit tests (`npm run test:unit`) and Playwright tests (`npm run test:e2e`) run against an in-memory fake of the backend, [`src/testing/fake-backend.ts`](src/testing/fake-backend.ts), so neither needs Spring running. Unit tests swap it in for `fetch` with `useFakeBackend()`, and every Playwright test gets one through the `backend` fixture in [`e2e/fixtures.ts`](e2e/fixtures.ts), which also seeds a `testuser` / `Password1` account.

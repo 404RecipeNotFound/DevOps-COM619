@@ -1,5 +1,5 @@
 //  PUT /api/v1/account/profile   JWT + CSRF   updateProfile({ firstName, surname })
-//UserProfileController, from the backend branch 62-update-user-information (not yet merged into Develop).
+//UserProfileController.
 //Both names are required. Blank, emoji, control characters or over 255 characters is a 400.
 import { AuthenticatedApiHandler } from '../core/api-handler'
 import type { TokenStore } from '../core/token-store'
