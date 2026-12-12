@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import mainHeader from '@/components/headers/main-header.vue'
+import appFooter from '@/components/footers/footer.vue'
 
 defineProps({
   //short line shown under the sidebar links, describing the current page
@@ -61,5 +62,6 @@ const activeClass = 'custom-header shadow-xs'
         <slot name="content" />
       </main>
     </div>
+    <appFooter />
   </div>
 </template>
