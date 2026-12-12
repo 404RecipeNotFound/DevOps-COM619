@@ -20,13 +20,18 @@ describe('useSignUp composable', () => {
     vi.unstubAllGlobals()
   })
 
-  it('validates username, email, password strength and matching passwords', async () => {
-    const { username, email, password, confirmPassword, error, submit } = useSignUp()
+  const fillValid = (form: ReturnType<typeof useSignUp>) => {
+    form.email.value = 'gordon@example.com'
+    form.password.value = 'ValidPass123'
+    form.confirmPassword.value = 'ValidPass123'
+  }
+
+  it('validates email, password strength and matching passwords', async () => {
+    const { email, password, confirmPassword, error, submit } = useSignUp()
 
     await submit()
-    expect(error.value).toBe('Please choose a username.')
+    expect(error.value).toBe('Please enter a valid email address.')
 
-    username.value = 'gordon'
     email.value = 'bad-email'
     await submit()
     expect(error.value).toBe('Please enter a valid email address.')
@@ -35,7 +40,7 @@ describe('useSignUp composable', () => {
     await submit()
     expect(error.value).toBe('Please enter your password.')
 
-    //no uppercase letter, which the backend needs
+    //no uppercase letter
     password.value = 'validpass123'
     await submit()
     expect(error.value).toBe(
@@ -50,60 +55,54 @@ describe('useSignUp composable', () => {
   })
 
   it('blocks sign up until the Privacy Policy and Terms of Use are agreed to', async () => {
-    const { username, email, password, confirmPassword, agreedToPolicies, error, submit } =
-      useSignUp()
+    const form = useSignUp()
+    fillValid(form)
 
     //starts unticked
-    expect(agreedToPolicies.value).toBe(false)
+    expect(form.agreedToPolicies.value).toBe(false)
+    await form.submit()
 
-    username.value = 'gordon'
-    email.value = 'gordon@example.com'
-    password.value = 'ValidPass123'
-    confirmPassword.value = 'ValidPass123'
-    await submit()
-
-    expect(error.value).toBe('Please agree to the Privacy Policy and Terms of Use.')
+    expect(form.error.value).toBe('Please agree to the Privacy Policy and Terms of Use.')
     expect(backend.accounts).toHaveLength(0)
     expect(isLoggedIn.value).toBe(false)
 
-    agreedToPolicies.value = true
-    await submit()
-    expect(error.value).toBe('')
-    expect(backend.accounts.map((a) => a.username)).toContain('gordon')
+    form.agreedToPolicies.value = true
+    await form.submit()
+    expect(form.error.value).toBe('')
+    expect(backend.accounts.map((a) => a.email)).toContain('gordon@example.com')
   })
 
-  it('registers and automatically logs the user in', async () => {
-    const { username, email, password, confirmPassword, agreedToPolicies, error, submit } =
-      useSignUp()
+  it('sends the email, password and both agreements, then signs straight in', async () => {
+    const form = useSignUp()
+    fillValid(form)
+    form.agreedToPolicies.value = true
 
-    username.value = 'gordon'
-    email.value = 'gordon@example.com'
-    password.value = 'ValidPass123'
-    confirmPassword.value = 'ValidPass123'
-    agreedToPolicies.value = true
+    await form.submit()
 
-    await submit()
-
-    expect(error.value).toBe('')
+    const signup = backend.requests.find((r) => r.path === '/api/v1/auth/signup')
+    expect(JSON.parse(signup!.body!)).toEqual({
+      emailAddress: 'gordon@example.com',
+      password: 'ValidPass123',
+      agreedToPrivacyPolicy: true,
+      agreedToTermsOfService: true,
+    })
+    expect(form.error.value).toBe('')
     expect(isLoggedIn.value).toBe(true)
-    expect(currentUser.value?.username).toBe('gordon')
-    expect(currentUser.value?.email).toBe('gordon@example.com')
+    expect(currentUser.value).toMatchObject({ email: 'gordon@example.com' })
     expect(router.currentRoute.value.name).toBe('guest.home')
   })
 
-  it('reports a username or email that is already taken', async () => {
-    backend.addAccount({ username: 'gordon' })
-    const { username, email, password, confirmPassword, agreedToPolicies, error, submit } =
-      useSignUp()
+  it('reports a failed sign up, e.g. an email that is already taken', async () => {
+    backend.addAccount({ username: 'gordon', email: 'gordon@example.com' })
+    const form = useSignUp()
+    fillValid(form)
+    form.agreedToPolicies.value = true
 
-    username.value = 'gordon'
-    email.value = 'gordon2@example.com'
-    password.value = 'ValidPass123'
-    confirmPassword.value = 'ValidPass123'
-    agreedToPolicies.value = true
-    await submit()
+    await form.submit()
 
-    expect(error.value).toBe('That username or email is already in use.')
+    expect(form.error.value).toBe(
+      'Something went wrong, please try again. If you already have an account, try signing in.',
+    )
     expect(isLoggedIn.value).toBe(false)
   })
 })

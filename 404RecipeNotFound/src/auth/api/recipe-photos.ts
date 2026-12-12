@@ -1,8 +1,8 @@
 //Recipe photos
-//  GET    /recipe/recipes/{recipeId}/photos             public, or author if private      getRecipePhotos(recipeId)
-//  POST   /recipe/recipes/{recipeId}/photos             recipe author + profile + CSRF    addRecipePhoto(recipeId, photo)
-//  PUT    /recipe/recipes/{recipeId}/photos/{photoId}   recipe author + profile + CSRF    updateRecipePhoto(recipeId, photoId, photo)
-//  DELETE /recipe/recipes/{recipeId}/photos/{photoId}   recipe author + profile + CSRF    deleteRecipePhoto(recipeId, photoId)
+//  GET    /recipe/recipes/{recipeUuid}/photos             public, or author if private      getRecipePhotos(recipeUuid)
+//  POST   /recipe/recipes/{recipeUuid}/photos             recipe author + CSRF    addRecipePhoto(recipeUuid, photo)
+//  PUT    /recipe/recipes/{recipeUuid}/photos/{photoUuid}   recipe author + CSRF    updateRecipePhoto(recipeUuid, photoUuid, photo)
+//  DELETE /recipe/recipes/{recipeUuid}/photos/{photoUuid}   recipe author + CSRF    deleteRecipePhoto(recipeUuid, photoUuid)
 import { request, type ApiRow } from './client'
 
 export interface RecipePhotoInput {
@@ -13,7 +13,7 @@ export interface RecipePhotoInput {
 }
 
 export interface ApiRecipePhoto extends ApiRow {
-  recipe_id: number
+  recipe_uuid: string
   //Base64
   image_data: string
   order_id: number
@@ -21,19 +21,19 @@ export interface ApiRecipePhoto extends ApiRow {
 }
 
 //in order_id order
-export const getRecipePhotos = (recipeId: number): Promise<ApiRecipePhoto[]> =>
-  request('GET', `/recipes/${recipeId}/photos`)
+export const getRecipePhotos = (recipeUuid: string): Promise<ApiRecipePhoto[]> =>
+  request('GET', `/recipes/${recipeUuid}/photos`)
 
 export const addRecipePhoto = (
-  recipeId: number,
+  recipeUuid: string,
   photo: RecipePhotoInput,
-): Promise<ApiRecipePhoto> => request('POST', `/recipes/${recipeId}/photos`, photo)
+): Promise<ApiRecipePhoto> => request('POST', `/recipes/${recipeUuid}/photos`, photo)
 
 export const updateRecipePhoto = (
-  recipeId: number,
-  photoId: number,
+  recipeUuid: string,
+  photoUuid: string,
   photo: RecipePhotoInput,
-): Promise<ApiRecipePhoto> => request('PUT', `/recipes/${recipeId}/photos/${photoId}`, photo)
+): Promise<ApiRecipePhoto> => request('PUT', `/recipes/${recipeUuid}/photos/${photoUuid}`, photo)
 
-export const deleteRecipePhoto = (recipeId: number, photoId: number): Promise<void> =>
-  request('DELETE', `/recipes/${recipeId}/photos/${photoId}`)
+export const deleteRecipePhoto = (recipeUuid: string, photoUuid: string): Promise<void> =>
+  request('DELETE', `/recipes/${recipeUuid}/photos/${photoUuid}`)

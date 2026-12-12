@@ -1,9 +1,9 @@
 //Recipes
 //  GET    /recipe/recipes               public (+ your own private ones)    getRecipes()
-//  GET    /recipe/recipes/{recipeId}    public, or author if private       getRecipe(recipeId)
-//  POST   /recipe/recipes               authenticated + profile + CSRF     addRecipe(recipe)
-//  PUT    /recipe/recipes/{recipeId}    recipe author + profile + CSRF     updateRecipe(recipeId, recipe)
-//  DELETE /recipe/recipes/{recipeId}    recipe author + profile + CSRF     deleteRecipe(recipeId)
+//  GET    /recipe/recipes/{recipeUuid}    public, or author if private       getRecipe(recipeUuid)
+//  POST   /recipe/recipes               authenticated + CSRF     addRecipe(recipe)
+//  PUT    /recipe/recipes/{recipeUuid}    recipe author + CSRF     updateRecipe(recipeUuid, recipe)
+//  DELETE /recipe/recipes/{recipeUuid}    recipe author + CSRF     deleteRecipe(recipeUuid)
 import { request, type ApiRow } from './client'
 
 //the backend sets the owner from the signed in account, so never send one
@@ -19,7 +19,7 @@ export interface RecipeInput {
 }
 
 export interface ApiRecipe extends ApiRow {
-  created_by_profile_id: number
+  author_uuid: string
   title: string
   description: string | null
   time_to_cook: number | null
@@ -32,17 +32,16 @@ export interface ApiRecipe extends ApiRow {
 export const getRecipes = (): Promise<ApiRecipe[]> => request('GET', '/recipes')
 
 //404 for a private recipe unless you're its author
-export const getRecipe = (recipeId: number): Promise<ApiRecipe> =>
-  request('GET', `/recipes/${recipeId}`)
+export const getRecipe = (recipeUuid: string): Promise<ApiRecipe> =>
+  request('GET', `/recipes/${recipeUuid}`)
 
-//409 until the user has created a profile
 export const addRecipe = (recipe: RecipeInput): Promise<ApiRecipe> =>
   request('POST', '/recipes', recipe)
 
 //optional fields left out are cleared, and isPublic goes back to true
-export const updateRecipe = (recipeId: number, recipe: RecipeInput): Promise<ApiRecipe> =>
-  request('PUT', `/recipes/${recipeId}`, recipe)
+export const updateRecipe = (recipeUuid: string, recipe: RecipeInput): Promise<ApiRecipe> =>
+  request('PUT', `/recipes/${recipeUuid}`, recipe)
 
 //also deletes its steps, photos, comments, reactions and ingredient links
-export const deleteRecipe = (recipeId: number): Promise<void> =>
-  request('DELETE', `/recipes/${recipeId}`)
+export const deleteRecipe = (recipeUuid: string): Promise<void> =>
+  request('DELETE', `/recipes/${recipeUuid}`)

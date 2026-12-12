@@ -6,25 +6,17 @@
 //- Every write (POST, PUT, DELETE) gets a CSRF token from GET /recipe/csrf and sends it as X-XSRF-TOKEN.
 //- Request bodies are JSON in camelCase, responses come back in the database's snake_case.
 
+//one error class for both this client and the /api/v1 handlers in src/api, so instanceof checks work for either
+import { ApiError } from '@/api/core/api-error'
+export { ApiError }
+
 const BASE = '/recipe'
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
-//every database record the API returns has these
+//every record the API returns is identified by its uuid. The frontend never reads or sends a numeric id
 export interface ApiRow {
-  id: number
   uuid: string
-}
-
-//thrown for any non-2xx response, status lets callers tell 401/403/404/409 apart
-export class ApiError extends Error {
-  constructor(
-    public readonly status: number,
-    message: string,
-  ) {
-    super(message)
-    this.name = 'ApiError'
-  }
 }
 
 const readErrorMessage = async (response: Response): Promise<string> => {

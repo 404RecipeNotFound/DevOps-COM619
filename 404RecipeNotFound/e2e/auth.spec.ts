@@ -7,46 +7,44 @@ test.describe('auth form', () => {
 
   test('starts on sign in', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
-    await expect(page.getByPlaceholder('Choose a username')).toHaveCount(0)
+    await expect(page.getByPlaceholder('Re-enter your password')).toHaveCount(0)
   })
 
   test('can switch to sign up and back', async ({ page }) => {
     await page.getByRole('button', { name: 'Sign up' }).first().click()
     await expect(page.getByRole('heading', { name: 'Join the table' })).toBeVisible()
-    await expect(page.getByPlaceholder('Choose a username')).toBeVisible()
     await expect(page.getByPlaceholder('Re-enter your password')).toBeVisible()
 
     await page.getByRole('button', { name: 'Sign in' }).first().click()
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
   })
 
-  test('sign in needs a username', async ({ page }) => {
+  test('sign in needs an email address', async ({ page }) => {
     await page.getByPlaceholder('Enter your password').fill('Password1')
     await page.locator('form').getByRole('button', { name: 'Sign in' }).click()
-    await expect(page.getByRole('alert')).toHaveText('Please enter your username.')
+    await expect(page.getByRole('alert')).toHaveText('Please enter your email address.')
   })
 
   test('sign in rejects the wrong password', async ({ page }) => {
-    await page.getByPlaceholder('Your username').fill('testuser')
+    await page.getByPlaceholder('you@example.com').fill('testuser@example.com')
     await page.getByPlaceholder('Enter your password').fill('WrongPass1')
     await page.locator('form').getByRole('button', { name: 'Sign in' }).click()
-    await expect(page.getByRole('alert')).toHaveText('Username or password is incorrect.')
+    await expect(page.getByRole('alert')).toHaveText('Email or password is incorrect.')
   })
 
-  test('signs in with a username and stays signed in after a refresh', async ({ page }) => {
-    await page.getByPlaceholder('Your username').fill('testuser')
+  test('signs in with an email and stays signed in after a refresh', async ({ page }) => {
+    await page.getByPlaceholder('you@example.com').fill('testuser@example.com')
     await page.getByPlaceholder('Enter your password').fill('Password1')
     await page.locator('form').getByRole('button', { name: 'Sign in' }).click()
     await expect(page).toHaveURL('/')
 
-    //the session is the backend's cookie, so a refresh asks /recipe/me rather than reading storage
+    //the JWT is kept in sessionStorage, so a refresh asks /api/v1/auth/me who it belongs to
     await page.reload()
     await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toHaveCount(0)
   })
 
   test('sign up rejects a weak password', async ({ page }) => {
     await page.getByRole('button', { name: 'Sign up' }).first().click()
-    await page.getByPlaceholder('Choose a username').fill('newuser')
     await page.getByPlaceholder('you@example.com').fill('test@example.com')
     await page.getByPlaceholder('Create a password').fill('short')
     await page.getByRole('button', { name: 'Create account' }).click()
@@ -57,7 +55,6 @@ test.describe('auth form', () => {
 
   test('sign up rejects mismatched passwords', async ({ page }) => {
     await page.getByRole('button', { name: 'Sign up' }).first().click()
-    await page.getByPlaceholder('Choose a username').fill('newuser')
     await page.getByPlaceholder('you@example.com').fill('test@example.com')
     await page.getByPlaceholder('Create a password').fill('Password1')
     await page.getByPlaceholder('Re-enter your password').fill('Password2')
@@ -65,15 +62,16 @@ test.describe('auth form', () => {
     await expect(page.getByRole('alert')).toHaveText('Passwords do not match.')
   })
 
-  test('sign up reports a username that is taken', async ({ page }) => {
+  test('sign up reports an email that is taken', async ({ page }) => {
     await page.getByRole('button', { name: 'Sign up' }).first().click()
-    await page.getByPlaceholder('Choose a username').fill('testuser')
-    await page.getByPlaceholder('you@example.com').fill('another@example.com')
+    await page.getByPlaceholder('you@example.com').fill('testuser@example.com')
     await page.getByPlaceholder('Create a password').fill('Password1')
     await page.getByPlaceholder('Re-enter your password').fill('Password1')
     await page.getByRole('checkbox', { name: /I agree to the Privacy Policy/ }).check()
     await page.getByRole('button', { name: 'Create account' }).click()
-    await expect(page.getByRole('alert')).toHaveText('That username or email is already in use.')
+    await expect(page.getByRole('alert')).toContainText(
+      'If you already have an account, try signing in.',
+    )
   })
 
   test('sign up links to both policies, which open in a new tab', async ({ page }) => {
@@ -102,7 +100,6 @@ test.describe('auth form', () => {
     const agree = page.getByRole('checkbox', { name: /I agree to the Privacy Policy/ })
     await expect(agree).not.toBeChecked()
 
-    await page.getByPlaceholder('Choose a username').fill('newuser')
     await page.getByPlaceholder('you@example.com').fill('new@example.com')
     await page.getByPlaceholder('Create a password').fill('Password1')
     await page.getByPlaceholder('Re-enter your password').fill('Password1')
@@ -111,12 +108,11 @@ test.describe('auth form', () => {
     await expect(page.getByRole('alert')).toHaveText(
       'Please agree to the Privacy Policy and Terms of Use.',
     )
-    expect(backend.accounts.map((a) => a.username)).not.toContain('newuser')
+    expect(backend.accounts.map((a) => a.email)).not.toContain('new@example.com')
   })
 
   test('sign up creates the account and signs in', async ({ page, backend }) => {
     await page.getByRole('button', { name: 'Sign up' }).first().click()
-    await page.getByPlaceholder('Choose a username').fill('newuser')
     await page.getByPlaceholder('you@example.com').fill('new@example.com')
     await page.getByPlaceholder('Create a password').fill('Password1')
     await page.getByPlaceholder('Re-enter your password').fill('Password1')
@@ -124,8 +120,8 @@ test.describe('auth form', () => {
     await page.getByRole('button', { name: 'Create account' }).click()
 
     await expect(page).toHaveURL('/')
-    expect(backend.accounts.map((a) => a.username)).toContain('newuser')
-    expect(backend.signedIn).toBe('newuser')
+    expect(backend.accounts.map((a) => a.email)).toContain('new@example.com')
+    expect(backend.signedIn).toBe('new@example.com')
   })
 
   test('show password toggles the input type', async ({ page }) => {

@@ -165,10 +165,6 @@ export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
       error.value = 'You need to be signed in to do that.'
       return false
     }
-    if (user.profileId === null) {
-      error.value = 'Please set up your profile before writing recipes.'
-      return false
-    }
 
     loading.value = true
     try {

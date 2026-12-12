@@ -80,16 +80,16 @@ const mockLikesOn = (recipeId: string, date: string) =>
 //a failed count shouldn't stop the page showing, it just counts as none
 const commentCount = (recipeId: string) =>
   api
-    .getRecipeComments(Number(recipeId))
+    .getRecipeComments(recipeId)
     .then((comments) => comments.length)
     .catch(() => 0)
 
 //only public recipes count, private ones can't be seen or liked by anyone else
 export const getMyStats = async (
-  profileId: number,
+  userUuid: string,
   days = STATS_PERIOD_DAYS,
 ): Promise<UserStats> => {
-  const shared = (await getMyRecipes(profileId)).filter((r) => !r.isDraft && r.isPublic)
+  const shared = (await getMyRecipes(userUuid)).filter((r) => !r.isDraft && r.isPublic)
   const recent = lastDays(days)
   const today = new Date()
   const previous = lastDays(

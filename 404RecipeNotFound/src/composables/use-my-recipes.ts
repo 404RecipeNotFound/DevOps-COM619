@@ -18,14 +18,13 @@ export const useMyRecipes = () => {
   )
 
   const load = async () => {
-    const profileId = auth.user?.profileId
-    //no profile means they can't have written anything yet
-    if (profileId == null) return
+    const userUuid = auth.user?.id
+    if (!userUuid) return
 
     loading.value = true
     error.value = ''
     try {
-      recipes.value = await getMyRecipes(profileId)
+      recipes.value = await getMyRecipes(userUuid)
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Something went wrong, please try again.'
     } finally {

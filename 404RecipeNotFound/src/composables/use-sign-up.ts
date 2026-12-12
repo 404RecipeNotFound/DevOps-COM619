@@ -7,7 +7,6 @@ export const useSignUp = () => {
   const vueRouter = useRouter()
   const vueRoute = useRoute()
 
-  const username = ref('')
   const email = ref('')
   const password = ref('')
   const confirmPassword = ref('')
@@ -16,27 +15,19 @@ export const useSignUp = () => {
   const error = ref('')
   const loading = ref(false)
 
+  const details = () => ({
+    email: email.value.trim(),
+    password: password.value,
+    agreedToPolicies: agreedToPolicies.value,
+  })
+
   const submit = async () => {
-    error.value = validateRegister(
-      {
-        username: username.value.trim(),
-        email: email.value.trim(),
-        password: password.value,
-      },
-      confirmPassword.value,
-    )
-    if (!error.value && !agreedToPolicies.value) {
-      error.value = 'Please agree to the Privacy Policy and Terms of Use.'
-    }
+    error.value = validateRegister(details(), confirmPassword.value)
     if (error.value) return
 
     loading.value = true
     try {
-      await executeRegister({
-        username: username.value.trim(),
-        email: email.value.trim(),
-        password: password.value,
-      })
+      await executeRegister(details())
 
       const router = vueRouter ?? routerInstance
       const route = vueRoute ?? routerInstance.currentRoute.value
@@ -55,7 +46,6 @@ export const useSignUp = () => {
   }
 
   return {
-    username,
     email,
     password,
     confirmPassword,

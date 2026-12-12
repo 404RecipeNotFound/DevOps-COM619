@@ -17,7 +17,7 @@ export const useRecipe = (recipeId: MaybeRefOrGetter<string>) => {
   const isOwner = computed(() => {
     if (!recipe.value || !auth.user) return false
     if (isUnsaved(recipe.value)) return true
-    return auth.user.profileId != null && recipe.value.ownerId === String(auth.user.profileId)
+    return recipe.value.ownerId === auth.user.id
   })
 
   //bumped on every load so a slow response for an old recipe can't overwrite a newer one
@@ -28,7 +28,7 @@ export const useRecipe = (recipeId: MaybeRefOrGetter<string>) => {
     error.value = ''
 
     if (!toValue(recipeId)) {
-      recipe.value = auth.user ? blankRecipe(String(auth.user.profileId ?? '')) : null
+      recipe.value = auth.user ? blankRecipe(auth.user.id) : null
       loading.value = false
       return
     }

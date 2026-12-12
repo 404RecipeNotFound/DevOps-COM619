@@ -39,8 +39,6 @@ export const useComments = (recipeId: string) => {
   //the cookie is what actually signs the request, this just saves a pointless round trip
   const requireUser = () => {
     if (!auth.user) throw new Error('You need to be signed in to do that.')
-    if (auth.user.profileId === null)
-      throw new Error('Please set up your profile before commenting.')
     return auth.user
   }
 
@@ -75,8 +73,7 @@ export const useComments = (recipeId: string) => {
   }
 
   //only the author gets the edit and delete buttons, the API still checks this too
-  const isOwnComment = (comment: RecipeComment) =>
-    auth.user?.profileId != null && comment.authorId === String(auth.user.profileId)
+  const isOwnComment = (comment: RecipeComment) => !!auth.user && comment.authorId === auth.user.id
 
   return {
     comments,

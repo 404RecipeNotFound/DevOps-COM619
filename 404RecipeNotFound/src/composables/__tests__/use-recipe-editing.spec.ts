@@ -81,16 +81,16 @@ describe('useRecipe', () => {
   })
 
   it('only treats the signed in user as the owner of their own recipes', async () => {
-    const me = addSignedInChef(backend).profileId!
-    const them = addSignedInChef(backend, 'someone').profileId!
+    const me = addSignedInChef(backend).uuid
+    const them = addSignedInChef(backend, 'someone').uuid
     backend.signIn('chef')
     await refreshSession()
     const mine = backend.addRecipe(me, { title: 'Toast' })
     const theirs = backend.addRecipe(them, { title: 'Jam' })
 
     //only the recipe id is needed, who owns it comes back with the recipe
-    const myRecipe = useRecipe(String(mine.id))
-    const theirRecipe = useRecipe(String(theirs.id))
+    const myRecipe = useRecipe(mine.uuid)
+    const theirRecipe = useRecipe(theirs.uuid)
     await flushPromises()
 
     expect(myRecipe.recipe.value?.ownerId).toBe(String(me))
@@ -109,7 +109,7 @@ describe('useRecipeForm', () => {
     setActivePinia(createPinia())
     clearSession()
     backend = useFakeBackend()
-    const me = addSignedInChef(backend).profileId!
+    const me = addSignedInChef(backend).uuid
     addSignedInChef(backend, 'someone')
     backend.signIn('chef')
     await refreshSession()
@@ -119,7 +119,7 @@ describe('useRecipeForm', () => {
       steps: ['Put the bread in the toaster.'],
       ingredients: ['Bread'],
     })
-    saved = await getRecipe(String(row.id))
+    saved = await getRecipe(row.uuid)
   })
 
   afterEach(() => {
@@ -199,7 +199,7 @@ describe('useRecipeForm', () => {
     //ingredients have no order field, they come back in the order they were linked
     expect(recipe.value?.ingredients.map((i) => i.name)).toEqual(['Eggs', 'Bread', 'Butter'])
     const names = backend.links.map(
-      (link) => backend.ingredients.find((i) => i.id === link.ingredient_id)!.name,
+      (link) => backend.ingredients.find((i) => i.uuid === link.ingredient_uuid)!.name,
     )
     expect(names).toEqual(['Eggs', 'Bread', 'Butter'])
   })

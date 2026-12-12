@@ -1,8 +1,8 @@
 //Recipe steps
-//  GET    /recipe/recipes/{recipeId}/steps            public, or author if private      getRecipeSteps(recipeId)
-//  POST   /recipe/recipes/{recipeId}/steps            recipe author + profile + CSRF    addRecipeStep(recipeId, step)
-//  PUT    /recipe/recipes/{recipeId}/steps/{stepId}   recipe author + profile + CSRF    updateRecipeStep(recipeId, stepId, step)
-//  DELETE /recipe/recipes/{recipeId}/steps/{stepId}   recipe author + profile + CSRF    deleteRecipeStep(recipeId, stepId)
+//  GET    /recipe/recipes/{recipeUuid}/steps            public, or author if private      getRecipeSteps(recipeUuid)
+//  POST   /recipe/recipes/{recipeUuid}/steps            recipe author + CSRF    addRecipeStep(recipeUuid, step)
+//  PUT    /recipe/recipes/{recipeUuid}/steps/{stepUuid}   recipe author + CSRF    updateRecipeStep(recipeUuid, stepUuid, step)
+//  DELETE /recipe/recipes/{recipeUuid}/steps/{stepUuid}   recipe author + CSRF    deleteRecipeStep(recipeUuid, stepUuid)
 import { request, type ApiRow } from './client'
 
 export interface RecipeStepInput {
@@ -13,23 +13,23 @@ export interface RecipeStepInput {
 }
 
 export interface ApiRecipeStep extends ApiRow {
-  recipe_id: number
+  recipe_uuid: string
   instruction: string
   order_id: number
 }
 
 //in order_id order
-export const getRecipeSteps = (recipeId: number): Promise<ApiRecipeStep[]> =>
-  request('GET', `/recipes/${recipeId}/steps`)
+export const getRecipeSteps = (recipeUuid: string): Promise<ApiRecipeStep[]> =>
+  request('GET', `/recipes/${recipeUuid}/steps`)
 
-export const addRecipeStep = (recipeId: number, step: RecipeStepInput): Promise<ApiRecipeStep> =>
-  request('POST', `/recipes/${recipeId}/steps`, step)
+export const addRecipeStep = (recipeUuid: string, step: RecipeStepInput): Promise<ApiRecipeStep> =>
+  request('POST', `/recipes/${recipeUuid}/steps`, step)
 
 export const updateRecipeStep = (
-  recipeId: number,
-  stepId: number,
+  recipeUuid: string,
+  stepUuid: string,
   step: RecipeStepInput,
-): Promise<ApiRecipeStep> => request('PUT', `/recipes/${recipeId}/steps/${stepId}`, step)
+): Promise<ApiRecipeStep> => request('PUT', `/recipes/${recipeUuid}/steps/${stepUuid}`, step)
 
-export const deleteRecipeStep = (recipeId: number, stepId: number): Promise<void> =>
-  request('DELETE', `/recipes/${recipeId}/steps/${stepId}`)
+export const deleteRecipeStep = (recipeUuid: string, stepUuid: string): Promise<void> =>
+  request('DELETE', `/recipes/${recipeUuid}/steps/${stepUuid}`)

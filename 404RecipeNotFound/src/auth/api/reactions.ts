@@ -1,8 +1,8 @@
 //Reaction types (the catalogue, react to a recipe with recipe-reactions.ts)
 //  GET    /recipe/reactions                public              getReactions()
 //  POST   /recipe/reactions                ROLE_ADMIN + CSRF   addReaction(reaction)
-//  PUT    /recipe/reactions/{reactionId}   ROLE_ADMIN + CSRF   updateReaction(reactionId, reaction)
-//  DELETE /recipe/reactions/{reactionId}   ROLE_ADMIN + CSRF   deleteReaction(reactionId)
+//  PUT    /recipe/reactions/{reactionUuid}   ROLE_ADMIN + CSRF   updateReaction(reactionUuid, reaction)
+//  DELETE /recipe/reactions/{reactionUuid}   ROLE_ADMIN + CSRF   deleteReaction(reactionUuid)
 //Accounts only get ROLE_USER for now, so the writes will be refused until admin roles exist.
 import { request, type ApiRow } from './client'
 
@@ -26,9 +26,11 @@ export const getReactions = (): Promise<ApiReaction[]> => request('GET', '/react
 export const addReaction = (reaction: ReactionInput): Promise<ApiReaction> =>
   request('POST', '/reactions', reaction)
 
-export const updateReaction = (reactionId: number, reaction: ReactionInput): Promise<ApiReaction> =>
-  request('PUT', `/reactions/${reactionId}`, reaction)
+export const updateReaction = (
+  reactionUuid: string,
+  reaction: ReactionInput,
+): Promise<ApiReaction> => request('PUT', `/reactions/${reactionUuid}`, reaction)
 
 //only while no recipe uses it
-export const deleteReaction = (reactionId: number): Promise<void> =>
-  request('DELETE', `/reactions/${reactionId}`)
+export const deleteReaction = (reactionUuid: string): Promise<void> =>
+  request('DELETE', `/reactions/${reactionUuid}`)

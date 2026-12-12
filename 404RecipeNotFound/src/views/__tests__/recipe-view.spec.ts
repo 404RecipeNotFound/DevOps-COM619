@@ -8,15 +8,16 @@ import type { FakeBackend } from '@/testing/fake-backend'
 describe('RecipeView', () => {
   let backend: FakeBackend
   let wrapper: VueWrapper | undefined
-  let ownerId: number
+  let ownerUuid: string
 
   beforeEach(async () => {
     clearSession()
     backend = useFakeBackend()
-    ownerId = backend.addAccount({
+    ownerUuid = backend.addAccount({
       username: 'owner',
-      profile: { firstName: 'Recipe', surname: 'Owner' },
-    }).profileId!
+      firstName: 'Recipe',
+      surname: 'Owner',
+    }).uuid
     window.matchMedia = vi.fn<(query: string) => MediaQueryList>(
       () => ({ matches: false }) as MediaQueryList,
     )
@@ -41,7 +42,7 @@ describe('RecipeView', () => {
   }
 
   const toast = () =>
-    backend.addRecipe(ownerId, {
+    backend.addRecipe(ownerUuid, {
       title: 'Toast',
       description: 'Crunchy bread',
       preparationTime: 5,
@@ -53,7 +54,7 @@ describe('RecipeView', () => {
   describe('reading a recipe', () => {
     it('shows the recipe, its times and its steps', async () => {
       const recipe = toast()
-      wrapper = await renderApp(`/recipes/${recipe.id}`)
+      wrapper = await renderApp(`/recipes/${recipe.uuid}`)
 
       expect(wrapper.text()).toContain('Toast')
       expect(wrapper.text()).toContain('Crunchy bread')
@@ -65,25 +66,25 @@ describe('RecipeView', () => {
 
     it('switches between the instructions, ingredients and gallery tabs', async () => {
       const recipe = toast()
-      wrapper = await renderApp(`/recipes/${recipe.id}`)
+      wrapper = await renderApp(`/recipes/${recipe.uuid}`)
 
-      await goTo(`/recipes/${recipe.id}?section=ingrediants`)
+      await goTo(`/recipes/${recipe.uuid}?section=ingrediants`)
       expect(wrapper.text()).toContain('Butter')
       expect(wrapper.text()).not.toContain('Slice the bread')
 
-      await goTo(`/recipes/${recipe.id}?section=gallery`)
+      await goTo(`/recipes/${recipe.uuid}?section=gallery`)
       expect(wrapper.text()).toContain('See how this recipe turned out.')
 
-      await goTo(`/recipes/${recipe.id}?section=nonsense`)
+      await goTo(`/recipes/${recipe.uuid}?section=nonsense`)
       expect(wrapper.text()).toContain('No data available')
     })
 
     it('says when there are no steps or ingredients yet', async () => {
-      const recipe = backend.addRecipe(ownerId, { title: 'Empty' })
-      wrapper = await renderApp(`/recipes/${recipe.id}`)
+      const recipe = backend.addRecipe(ownerUuid, { title: 'Empty' })
+      wrapper = await renderApp(`/recipes/${recipe.uuid}`)
       expect(wrapper.text()).toContain('No steps have been added yet.')
 
-      await goTo(`/recipes/${recipe.id}?section=ingrediants`)
+      await goTo(`/recipes/${recipe.uuid}?section=ingrediants`)
       expect(wrapper.text()).toContain('No ingredients have been added yet.')
     })
 
@@ -96,7 +97,7 @@ describe('RecipeView', () => {
 
     it('lets someone else report the recipe, but not edit it', async () => {
       const recipe = toast()
-      wrapper = await renderApp(`/recipes/${recipe.id}`)
+      wrapper = await renderApp(`/recipes/${recipe.uuid}`)
 
       const report = wrapper.find('a[aria-label="Report recipe"]')
       expect(report.attributes('href')).toContain('mailto:')
@@ -107,10 +108,10 @@ describe('RecipeView', () => {
     it('lets the owner edit the recipe, but not report it', async () => {
       const recipe = toast()
       await signInAs('owner')
-      wrapper = await renderApp(`/recipes/${recipe.id}`)
+      wrapper = await renderApp(`/recipes/${recipe.uuid}`)
 
       expect(wrapper.find('a[aria-label="Edit recipe"]').attributes('href')).toBe(
-        `/recipes/${recipe.id}/edit?section=instructions`,
+        `/recipes/${recipe.uuid}/edit?section=instructions`,
       )
       expect(wrapper.find('a[aria-label="Report recipe"]').exists()).toBe(false)
     })
@@ -119,7 +120,7 @@ describe('RecipeView', () => {
   describe('comments', () => {
     it('stay closed until the button at the end of the recipe opens them', async () => {
       const recipe = toast()
-      wrapper = await renderApp(`/recipes/${recipe.id}`)
+      wrapper = await renderApp(`/recipes/${recipe.uuid}`)
       expect(wrapper.find('#comments').exists()).toBe(false)
 
       const show = wrapper.findAll('button').find((b) => b.text() === 'Show comments')!
@@ -132,7 +133,7 @@ describe('RecipeView', () => {
 
     it('open and close from the icon on the hero', async () => {
       const recipe = toast()
-      wrapper = await renderApp(`/recipes/${recipe.id}`)
+      wrapper = await renderApp(`/recipes/${recipe.uuid}`)
       const icon = () => wrapper!.find('button[aria-label="Comments"]')
 
       await icon().trigger('click')
@@ -151,7 +152,7 @@ describe('RecipeView', () => {
         () => ({ matches: true }) as MediaQueryList,
       )
       const recipe = toast()
-      wrapper = await renderApp(`/recipes/${recipe.id}`)
+      wrapper = await renderApp(`/recipes/${recipe.uuid}`)
 
       await wrapper.find('button[aria-label="Comments"]').trigger('click')
       await flushPromises()
@@ -161,7 +162,7 @@ describe('RecipeView', () => {
 
     it('open straight away from a link to #comments, and closing drops the hash', async () => {
       const recipe = toast()
-      wrapper = await renderApp(`/recipes/${recipe.id}#comments`)
+      wrapper = await renderApp(`/recipes/${recipe.uuid}#comments`)
 
       expect(wrapper.find('#comments').isVisible()).toBe(true)
 
@@ -176,7 +177,7 @@ describe('RecipeView', () => {
       const recipe = toast()
       addSignedInChef(backend)
       await refreshSession()
-      wrapper = await renderApp(`/recipes/${recipe.id}/edit`)
+      wrapper = await renderApp(`/recipes/${recipe.uuid}/edit`)
 
       expect(router.currentRoute.value.name).toBe('guest.recipe')
       expect(wrapper.find('form').exists()).toBe(false)
@@ -185,7 +186,7 @@ describe('RecipeView', () => {
     it('saves the owner’s changes and goes back to the recipe', async () => {
       const recipe = toast()
       await signInAs('owner')
-      wrapper = await renderApp(`/recipes/${recipe.id}/edit`)
+      wrapper = await renderApp(`/recipes/${recipe.uuid}/edit`)
 
       const title = wrapper.find('input[placeholder="e.g. Banana bread"]')
       expect((title.element as HTMLInputElement).value).toBe('Toast')
@@ -203,7 +204,7 @@ describe('RecipeView', () => {
     it('saves times typed into the number fields', async () => {
       const recipe = toast()
       await signInAs('owner')
-      wrapper = await renderApp(`/recipes/${recipe.id}/edit`)
+      wrapper = await renderApp(`/recipes/${recipe.uuid}/edit`)
 
       //the number inputs hand v-model a number, not a string
       const [prep, cook] = wrapper.findAll('input[type="number"]')
@@ -220,7 +221,7 @@ describe('RecipeView', () => {
     it('rejects times that are not whole minutes', async () => {
       const recipe = toast()
       await signInAs('owner')
-      wrapper = await renderApp(`/recipes/${recipe.id}/edit`)
+      wrapper = await renderApp(`/recipes/${recipe.uuid}/edit`)
 
       await wrapper.findAll('input[type="number"]')[0]!.setValue('1.5')
       await wrapper.find('form').trigger('submit')
@@ -232,7 +233,7 @@ describe('RecipeView', () => {
     it('shows what is wrong instead of saving', async () => {
       const recipe = toast()
       await signInAs('owner')
-      wrapper = await renderApp(`/recipes/${recipe.id}/edit`)
+      wrapper = await renderApp(`/recipes/${recipe.uuid}/edit`)
 
       await wrapper.find('input[placeholder="e.g. Banana bread"]').setValue('')
       await wrapper.find('form').trigger('submit')
@@ -245,20 +246,20 @@ describe('RecipeView', () => {
     it('shows the editors for each section', async () => {
       const recipe = toast()
       await signInAs('owner')
-      wrapper = await renderApp(`/recipes/${recipe.id}/edit`)
+      wrapper = await renderApp(`/recipes/${recipe.uuid}/edit`)
       expect(wrapper.text()).toContain('Add, reorder or remove the steps of your recipe.')
 
-      await goTo(`/recipes/${recipe.id}/edit?section=ingrediants`)
+      await goTo(`/recipes/${recipe.uuid}/edit?section=ingrediants`)
       expect(wrapper.text()).toContain('Add, reorder or remove the ingredients your recipe needs.')
 
-      await goTo(`/recipes/${recipe.id}/edit?section=gallery`)
+      await goTo(`/recipes/${recipe.uuid}/edit?section=gallery`)
       expect(wrapper.text()).toContain('Add, reorder, caption or remove photos of your recipe.')
     })
 
     it('asks before leaving with unsaved changes, and stays if they say no', async () => {
       const recipe = toast()
       await signInAs('owner')
-      wrapper = await renderApp(`/recipes/${recipe.id}/edit`)
+      wrapper = await renderApp(`/recipes/${recipe.uuid}/edit`)
       await wrapper.find('input[placeholder="e.g. Banana bread"]').setValue('Changed')
       const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
 
@@ -271,7 +272,7 @@ describe('RecipeView', () => {
     it('warns before the tab is closed with unsaved changes', async () => {
       const recipe = toast()
       await signInAs('owner')
-      wrapper = await renderApp(`/recipes/${recipe.id}/edit`)
+      wrapper = await renderApp(`/recipes/${recipe.uuid}/edit`)
 
       const unchanged = new Event('beforeunload', { cancelable: true })
       window.dispatchEvent(unchanged)
@@ -286,7 +287,7 @@ describe('RecipeView', () => {
     it('cancel opened directly goes to the recipe page', async () => {
       const recipe = toast()
       await signInAs('owner')
-      wrapper = await renderApp(`/recipes/${recipe.id}/edit`)
+      wrapper = await renderApp(`/recipes/${recipe.uuid}/edit`)
       //opened straight from a link, so there's nothing to go back to
       vi.spyOn(router.options.history, 'state', 'get').mockReturnValue({ back: null } as never)
 
@@ -302,8 +303,8 @@ describe('RecipeView', () => {
     it('cancel goes back to the page that opened the editor', async () => {
       const recipe = toast()
       await signInAs('owner')
-      wrapper = await renderApp(`/recipes/${recipe.id}`)
-      await goTo(`/recipes/${recipe.id}/edit`)
+      wrapper = await renderApp(`/recipes/${recipe.uuid}`)
+      await goTo(`/recipes/${recipe.uuid}/edit`)
       const back = vi.spyOn(router, 'back').mockImplementation(() => {})
 
       await wrapper
@@ -333,7 +334,7 @@ describe('RecipeView', () => {
       await flushPromises()
 
       expect(backend.recipes.map((r) => r.title)).toEqual(['Pancakes'])
-      const id = String(backend.recipes[0]!.id)
+      const id = backend.recipes[0]!.uuid
       expect(router.currentRoute.value.params.recipeId).toBe(id)
       //still a draft, so no comments
       expect(wrapper.find('button[aria-label="Comments"]').exists()).toBe(false)

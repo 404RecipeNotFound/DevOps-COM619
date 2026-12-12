@@ -5,6 +5,9 @@ import { createRouter, createWebHistory } from 'vue-router'
 import CommentSection from '@/components/comments/comment-section.vue'
 import { setSession, clearSession } from '@/auth'
 import { testUser } from '@/testing/use-fake-backend'
+import { userUuid } from '@/testing/fake-backend'
+
+const RECIPE = '00000000-0000-4000-8000-000000000001'
 import * as commentService from '@/services/comment-service'
 import type { RecipeComment } from '@/services/comment-service'
 
@@ -28,9 +31,9 @@ const router = createRouter({
 
 const comment = (overrides: Partial<RecipeComment> = {}): RecipeComment => ({
   id: 'c1',
-  recipeId: '1',
-  //the profile id of testUser()
-  authorId: '1',
+  recipeId: RECIPE,
+  //the uuid of testUser()
+  authorId: userUuid('chef'),
   authorName: 'Chef John',
   body: 'Lovely bake',
   createdAt: '2026-11-19T10:00:00Z',
@@ -39,7 +42,7 @@ const comment = (overrides: Partial<RecipeComment> = {}): RecipeComment => ({
 
 const mountSection = async () => {
   const wrapper = mount(CommentSection, {
-    props: { recipeId: '1' },
+    props: { recipeId: RECIPE },
     global: { plugins: [router] },
   })
   await flushPromises()
@@ -57,7 +60,7 @@ describe('CommentSection component', () => {
     sessionStorage.clear()
     vi.resetAllMocks()
     vi.mocked(commentService.getComments).mockResolvedValue([])
-    await router.push('/recipes/1')
+    await router.push(`/recipes/${RECIPE}`)
   })
 
   it('links to the Terms of Use and lets readers report a comment by email', async () => {
@@ -68,14 +71,14 @@ describe('CommentSection component', () => {
     const report = rules.find('a[href^="mailto:"]')
     expect(report.text()).toBe('404.recipe.not.found@spudsstuff.uk')
     expect(report.attributes('href')).toBe(
-      `mailto:404.recipe.not.found@spudsstuff.uk?subject=${encodeURIComponent('Report a comment (recipe 1)')}`,
+      `mailto:404.recipe.not.found@spudsstuff.uk?subject=${encodeURIComponent(`Report a comment (recipe ${RECIPE})`)}`,
     )
   })
 
   it('shows guests the comments and an empty state', async () => {
     const wrapper = await mountSection()
 
-    expect(commentService.getComments).toHaveBeenCalledWith('1', null)
+    expect(commentService.getComments).toHaveBeenCalledWith(RECIPE, null)
     expect(wrapper.text()).toContain('No comments yet.')
     expect(wrapper.find('textarea').exists()).toBe(true)
   })
@@ -89,9 +92,9 @@ describe('CommentSection component', () => {
 
     expect(commentService.createComment).not.toHaveBeenCalled()
     expect(router.currentRoute.value.name).toBe('guest.auth')
-    expect(router.currentRoute.value.query.redirect).toBe('/recipes/1#comments')
+    expect(router.currentRoute.value.query.redirect).toBe(`/recipes/${RECIPE}#comments`)
 
-    await router.push('/recipes/1')
+    await router.push(`/recipes/${RECIPE}`)
     const returned = await mountSection()
     expect(returned.find('textarea').element.value).toBe('Can I freeze this?')
     //only restored once, so it doesn't keep coming back
@@ -108,9 +111,9 @@ describe('CommentSection component', () => {
     await flushPromises()
 
     expect(commentService.createComment).toHaveBeenCalledWith(
-      '1',
+      RECIPE,
       'So good',
-      expect.objectContaining({ profileId: 1 }),
+      expect.objectContaining({ id: userUuid('chef') }),
     )
     expect(wrapper.text()).toContain('Comments (1)')
     expect(wrapper.find('article').text()).toContain('So good')
@@ -159,10 +162,10 @@ describe('CommentSection component', () => {
     await flushPromises()
 
     expect(commentService.updateComment).toHaveBeenCalledWith(
-      '1',
+      RECIPE,
       'c1',
       'Even better the next day',
-      expect.objectContaining({ profileId: 1 }),
+      expect.objectContaining({ id: userUuid('chef') }),
     )
     expect(wrapper.find('article textarea').exists()).toBe(false)
     expect(wrapper.find('article').text()).toContain('Even better the next day')
@@ -198,7 +201,7 @@ describe('CommentSection component', () => {
     await buttonByText(wrapper, 'Yes, delete').trigger('click')
     await flushPromises()
 
-    expect(commentService.deleteComment).toHaveBeenCalledWith('1', 'c1')
+    expect(commentService.deleteComment).toHaveBeenCalledWith(RECIPE, 'c1')
     expect(wrapper.find('article').exists()).toBe(false)
     expect(wrapper.text()).toContain('No comments yet.')
   })

@@ -36,10 +36,11 @@ test.describe('home page', () => {
   }) => {
     const author = backend.addAccount({
       username: 'author',
-      profile: { firstName: 'Recipe', surname: 'Author' },
+      firstName: 'Recipe',
+      surname: 'Author',
     })
-    backend.addRecipe(author.profileId!, { title: 'Banana bread', description: 'Moist and sweet.' })
-    backend.addRecipe(author.profileId!, { title: 'Hidden', isPublic: false })
+    backend.addRecipe(author.id, { title: 'Banana bread', description: 'Moist and sweet.' })
+    backend.addRecipe(author.id, { title: 'Hidden', isPublic: false })
 
     await page.goto('/')
     const tile = page.getByRole('article').filter({ hasText: 'Banana bread' })

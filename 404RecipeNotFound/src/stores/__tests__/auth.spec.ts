@@ -25,15 +25,15 @@ describe('useAuthStore', () => {
     expect(authStore.user).toBeNull()
   })
 
-  it('login signs in with the cookie and keeps nothing in localStorage', async () => {
-    backend.addAccount({ username: 'chef', profile: { firstName: 'Chef', surname: 'John' } })
+  it('login signs in with the JWT and keeps nothing in localStorage', async () => {
+    backend.addAccount({ username: 'chef', firstName: 'Chef', surname: 'John' })
     const authStore = useAuthStore()
 
-    await authStore.login({ username: 'chef', password: 'Password1' })
+    await authStore.login({ email: 'chef@example.com', password: 'Password1' })
 
     expect(authStore.isLoggedIn).toBe(true)
     expect(authStore.user).toMatchObject({
-      username: 'chef',
+      username: 'chef@example.com',
       email: 'chef@example.com',
       name: 'Chef John',
     })
@@ -44,60 +44,60 @@ describe('useAuthStore', () => {
     backend.addAccount({ username: 'chef' })
     const authStore = useAuthStore()
 
-    await expect(authStore.login({ username: 'chef', password: 'Wrong1234' })).rejects.toThrow(
-      'Username or password is incorrect.',
-    )
+    await expect(
+      authStore.login({ email: 'chef@example.com', password: 'Wrong1234' }),
+    ).rejects.toThrow('Email or password is incorrect.')
     expect(authStore.isLoggedIn).toBe(false)
   })
 
-  it('register creates the account and signs straight in, without a profile yet', async () => {
+  it('register creates the account and signs straight in', async () => {
     const authStore = useAuthStore()
     await authStore.register({
-      username: 'newchef',
       email: 'new@example.com',
       password: 'Password123',
+      agreedToPolicies: true,
     })
 
     expect(authStore.user).toMatchObject({
-      username: 'newchef',
+      username: 'new@example.com',
       email: 'new@example.com',
-      profileId: null,
     })
+    expect(authStore.user?.id).toMatch(/^[0-9a-f-]{36}$/)
   })
 
-  it('register reports a taken username', async () => {
-    backend.addAccount({ username: 'chef' })
+  it('register is refused without agreeing to the policies', async () => {
     const authStore = useAuthStore()
 
     await expect(
-      authStore.register({ username: 'chef', email: 'other@example.com', password: 'Password123' }),
-    ).rejects.toThrow('That username or email is already in use.')
+      authStore.register({
+        email: 'new@example.com',
+        password: 'Password123',
+        agreedToPolicies: false,
+      }),
+    ).rejects.toThrow('You must agree to the privacy policy to sign up')
   })
 
-  it('updateProfile creates the profile the first time, then updates it', async () => {
+  it('updateProfilePicture uploads the picture and refreshes the user', async () => {
     backend.addAccount({ username: 'chef' })
     const authStore = useAuthStore()
-    await authStore.login({ username: 'chef', password: 'Password1' })
+    await authStore.login({ email: 'chef@example.com', password: 'Password1' })
+    expect(authStore.user?.avatarUrl).toBeUndefined()
 
-    await authStore.updateProfile({ firstName: 'Chef', surname: 'John' })
-    expect(authStore.user?.profileId).not.toBeNull()
-    expect(authStore.user?.name).toBe('Chef John')
+    await authStore.updateProfilePicture(new File(['x'], 'me.png', { type: 'image/png' }))
 
-    await authStore.updateProfile({ firstName: 'Head', surname: 'Chef' })
-    expect(authStore.user?.name).toBe('Head Chef')
-    expect(backend.profiles).toHaveLength(1)
+    expect(authStore.user?.avatarUrl).toMatch(/^data:image\//)
   })
 
   it('logout clears the session', async () => {
     backend.addAccount({ username: 'chef' })
     const authStore = useAuthStore()
-    await authStore.login({ username: 'chef', password: 'Password1' })
+    await authStore.login({ email: 'chef@example.com', password: 'Password1' })
 
     authStore.logout()
     expect(authStore.isLoggedIn).toBe(false)
   })
 
-  it('knows a missing cookie means nobody is signed in', async () => {
+  it('knows a missing token means nobody is signed in', async () => {
     await expect(fetchCurrentUser()).resolves.toBeNull()
   })
 })

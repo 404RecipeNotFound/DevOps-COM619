@@ -1,13 +1,13 @@
 //Recipe comments
-//  GET    /recipe/recipes/{recipeId}/comments               public, or author if private                       getRecipeComments(recipeId)
-//  POST   /recipe/recipes/{recipeId}/comments               authenticated + profile + CSRF, recipe visible     addRecipeComment(recipeId, value)
-//  PUT    /recipe/recipes/{recipeId}/comments/{commentId}   comment author + profile + CSRF                    updateRecipeComment(recipeId, commentId, value)
-//  DELETE /recipe/recipes/{recipeId}/comments/{commentId}   comment author or recipe author + profile + CSRF   deleteRecipeComment(recipeId, commentId)
+//  GET    /recipe/recipes/{recipeUuid}/comments               public, or author if private                       getRecipeComments(recipeUuid)
+//  POST   /recipe/recipes/{recipeUuid}/comments               authenticated + CSRF, recipe visible     addRecipeComment(recipeUuid, value)
+//  PUT    /recipe/recipes/{recipeUuid}/comments/{commentUuid}   comment author + CSRF                    updateRecipeComment(recipeUuid, commentUuid, value)
+//  DELETE /recipe/recipes/{recipeUuid}/comments/{commentUuid}   comment author or recipe author + CSRF   deleteRecipeComment(recipeUuid, commentUuid)
 import { request, type ApiRow } from './client'
 
 export interface ApiRecipeComment extends ApiRow {
-  recipe_id: number
-  created_by_profile_id: number
+  recipe_uuid: string
+  author_uuid: string
   value: string
   //always false for new comments, callers can't pin their own
   is_pinned: boolean
@@ -16,19 +16,19 @@ export interface ApiRecipeComment extends ApiRow {
 }
 
 //in creation order
-export const getRecipeComments = (recipeId: number): Promise<ApiRecipeComment[]> =>
-  request('GET', `/recipes/${recipeId}/comments`)
+export const getRecipeComments = (recipeUuid: string): Promise<ApiRecipeComment[]> =>
+  request('GET', `/recipes/${recipeUuid}/comments`)
 
 //value is up to 10,000 characters, the backend fills in the author
-export const addRecipeComment = (recipeId: number, value: string): Promise<ApiRecipeComment> =>
-  request('POST', `/recipes/${recipeId}/comments`, { value })
+export const addRecipeComment = (recipeUuid: string, value: string): Promise<ApiRecipeComment> =>
+  request('POST', `/recipes/${recipeUuid}/comments`, { value })
 
 export const updateRecipeComment = (
-  recipeId: number,
-  commentId: number,
+  recipeUuid: string,
+  commentUuid: string,
   value: string,
 ): Promise<ApiRecipeComment> =>
-  request('PUT', `/recipes/${recipeId}/comments/${commentId}`, { value })
+  request('PUT', `/recipes/${recipeUuid}/comments/${commentUuid}`, { value })
 
-export const deleteRecipeComment = (recipeId: number, commentId: number): Promise<void> =>
-  request('DELETE', `/recipes/${recipeId}/comments/${commentId}`)
+export const deleteRecipeComment = (recipeUuid: string, commentUuid: string): Promise<void> =>
+  request('DELETE', `/recipes/${recipeUuid}/comments/${commentUuid}`)

@@ -1,42 +1,28 @@
-//The signed in user's profile, through /recipe/me/profile (see src/auth/api/profile.ts).
-//Signup only makes the account, so the first save here creates the profile and later saves update it.
-import { ApiError, createMyProfile, updateMyProfile } from '@/auth/api'
+//The signed in user's account details, through /api/v1/user (see src/api/handlers/user-api-handler.ts).
+//Names and the picture live on the user itself, there is no separate profile. Only the picture can be changed:
+//the backend has no endpoint for names yet.
+import { ApiError, userApi } from '@/api'
 import { refreshSession, type AuthUser } from '@/auth'
-import { readAsDataUrl } from '@/utils/read-as-data-url'
-import { toBase64 } from '@/utils/base64-image'
 
-export interface ProfileChanges {
-  firstName: string
-  surname: string
-  avatar?: File
-}
-
-const profileErrorMessage = (e: unknown) => {
-  if (e instanceof ApiError && e.status === 401) return 'You need to be signed in to do that.'
-  if (e instanceof ApiError && e.status === 400) {
-    return 'Please check your name and picture. Names can be up to 100 characters, pictures up to 2MB.'
+const pictureErrorMessage = (e: unknown) => {
+  if (e instanceof ApiError) {
+    if (e.status === 401) return 'You need to be signed in to do that.'
+    if (e.status === 400)
+      return 'Please choose a PNG or JPEG image, no larger than 4096 pixels across.'
+    if (e.status === 413) return 'Please choose a smaller image.'
+    if (e.isNetworkError) return e.message
   }
   return 'Something went wrong, please try again.'
 }
 
-//saves the profile and returns the refreshed signed in user
-export const saveProfile = async (user: AuthUser, changes: ProfileChanges): Promise<AuthUser> => {
-  //a PUT without a picture clears it, so send the current one back unless there's a new one
-  const picture = changes.avatar ? await readAsDataUrl(changes.avatar) : user.avatarUrl
-  const profile = {
-    firstName: changes.firstName,
-    surname: changes.surname,
-    ...(picture && { profilePictureThumbnail: toBase64(picture) }),
-  }
-
+//uploads a new profile picture and returns the refreshed signed in user
+export const saveProfilePicture = async (picture: File): Promise<AuthUser> => {
   try {
-    if (user.profileId === null) await createMyProfile(profile)
-    else await updateMyProfile(profile)
-    //picks up the new profileId after a first save, and whatever the backend actually stored
+    await userApi.setProfilePicture(picture)
     const refreshed = await refreshSession()
     if (!refreshed) throw new ApiError(401, 'Signed out')
     return refreshed
   } catch (e) {
-    throw new Error(profileErrorMessage(e))
+    throw new Error(pictureErrorMessage(e))
   }
 }

@@ -1,13 +1,12 @@
 //Recipe ingredients (links between a recipe and the ingredients catalogue in ingredients.ts)
-//  GET    /recipe/recipes/{recipeId}/ingredients                  public, or author if private      getRecipeIngredients(recipeId)
-//  POST   /recipe/recipes/{recipeId}/ingredients                  recipe author + profile + CSRF    addRecipeIngredient(recipeId, ingredientId)
-//  DELETE /recipe/recipes/{recipeId}/ingredients/{ingredientId}   recipe author + profile + CSRF    deleteRecipeIngredient(recipeId, ingredientId)
+//  GET    /recipe/recipes/{recipeUuid}/ingredients                  public, or author if private      getRecipeIngredients(recipeUuid)
+//  POST   /recipe/recipes/{recipeUuid}/ingredients                  recipe author + CSRF    addRecipeIngredient(recipeUuid, ingredientUuid)
+//  DELETE /recipe/recipes/{recipeUuid}/ingredients/{ingredientUuid}   recipe author + CSRF    deleteRecipeIngredient(recipeUuid, ingredientUuid)
 //There's no PUT - to change an ingredient, delete the link and add the new one.
 import { request, type ApiRow } from './client'
 
-//what GET returns: the link's id/uuid plus the ingredient
+//what GET returns: the link's uuid plus the ingredient
 export interface ApiRecipeIngredient extends ApiRow {
-  ingredient_id: number
   ingredient_uuid: string
   name: string
   description: string | null
@@ -15,19 +14,19 @@ export interface ApiRecipeIngredient extends ApiRow {
 
 //what POST returns
 export interface ApiRecipeIngredientLink extends ApiRow {
-  recipe_id: number
-  ingredient_id: number
+  recipe_uuid: string
+  ingredient_uuid: string
 }
 
-export const getRecipeIngredients = (recipeId: number): Promise<ApiRecipeIngredient[]> =>
-  request('GET', `/recipes/${recipeId}/ingredients`)
+export const getRecipeIngredients = (recipeUuid: string): Promise<ApiRecipeIngredient[]> =>
+  request('GET', `/recipes/${recipeUuid}/ingredients`)
 
 //links an existing ingredient, 409 if it's already linked
 export const addRecipeIngredient = (
-  recipeId: number,
-  ingredientId: number,
+  recipeUuid: string,
+  ingredientUuid: string,
 ): Promise<ApiRecipeIngredientLink> =>
-  request('POST', `/recipes/${recipeId}/ingredients`, { ingredientId })
+  request('POST', `/recipes/${recipeUuid}/ingredients`, { ingredientUuid })
 
-export const deleteRecipeIngredient = (recipeId: number, ingredientId: number): Promise<void> =>
-  request('DELETE', `/recipes/${recipeId}/ingredients/${ingredientId}`)
+export const deleteRecipeIngredient = (recipeUuid: string, ingredientUuid: string): Promise<void> =>
+  request('DELETE', `/recipes/${recipeUuid}/ingredients/${ingredientUuid}`)

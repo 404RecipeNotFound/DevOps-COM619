@@ -5,9 +5,10 @@ test.describe('liking recipes', () => {
     backend.addReactionType('Like')
     const author = backend.addAccount({
       username: 'author',
-      profile: { firstName: 'Recipe', surname: 'Author' },
+      firstName: 'Recipe',
+      surname: 'Author',
     })
-    backend.addRecipe(author.profileId!, { title: 'Toast' })
+    backend.addRecipe(author.id, { title: 'Toast' })
   })
 
   test('signed out users are sent to sign in first', async ({ page, backend }) => {

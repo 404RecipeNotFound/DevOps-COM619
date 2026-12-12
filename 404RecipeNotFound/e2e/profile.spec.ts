@@ -13,19 +13,13 @@ test.describe('profile page', () => {
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
   })
 
-  test('a new account creates its profile from here', async ({ page, backend }) => {
+  test('an account without a name just shows its email', async ({ page, backend }) => {
     backend.addAccount({ username: 'newuser' })
     await signIn(page, 'newuser')
     await page.goto('/profile')
 
-    await expect(page.getByText('Add your name to finish setting up your profile.')).toBeVisible()
-    await page.getByPlaceholder('Your first name').fill('New')
-    await page.getByPlaceholder('Your surname').fill('Cook')
-    await page.getByRole('button', { name: 'Create profile' }).click()
-    await expect(page.getByRole('status')).toHaveText('Your profile has been created.')
-
-    expect(backend.profiles.at(-1)).toMatchObject({ first_name: 'New', surname: 'Cook' })
-    await expect(page.getByText('Add your name to finish setting up your profile.')).toHaveCount(0)
+    await expect(page.getByRole('main').getByText('newuser@example.com')).toBeVisible()
+    await expect(page.getByText('Name', { exact: true })).toHaveCount(0)
   })
 
   test.describe('when signed in', () => {
@@ -38,19 +32,24 @@ test.describe('profile page', () => {
       await expect(page.getByRole('heading', { name: 'My profile' })).toBeVisible()
       await expect(page.getByRole('main').getByText('testuser@example.com')).toBeVisible()
       await expect(page.getByText('Member since')).toBeVisible()
-      await expect(page.getByPlaceholder('Your first name')).toHaveValue('Test')
-      await expect(page.getByPlaceholder('Your surname')).toHaveValue('User')
+      //the backend has no endpoint for changing names, so the name is shown but can't be edited
+      await expect(page.getByRole('main').getByText('Test User')).toBeVisible()
+      await expect(page.getByRole('textbox')).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled()
     })
 
-    test('cancel throws away unsaved changes', async ({ page }) => {
-      await page.getByPlaceholder('Your first name').fill('Someone')
+    test('cancel throws away a picked picture', async ({ page }) => {
+      await page.getByLabel('Profile picture').setInputFiles({
+        name: 'avatar.png',
+        mimeType: 'image/png',
+        buffer: tinyPng,
+      })
+      await expect(page.getByRole('button', { name: 'Save changes' })).toBeEnabled()
       await page.getByRole('button', { name: 'Cancel' }).click()
-      await expect(page.getByPlaceholder('Your first name')).toHaveValue('Test')
       await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled()
     })
 
-    test('header shows the user and can log out', async ({ page, backend }) => {
+    test('header shows the user and can log out', async ({ page }) => {
       const header = page.getByRole('banner')
       const badge = header.getByRole('button', { name: 'Test User' })
       await expect(badge).toBeVisible()
@@ -59,22 +58,8 @@ test.describe('profile page', () => {
       await header.getByRole('button', { name: 'Sign out' }).click()
       await expect(page).toHaveURL('/')
       await expect(header.getByRole('link', { name: 'Sign in' })).toBeVisible()
-      expect(backend.signedIn).toBeNull()
-    })
-
-    test('can change name and it is kept after a refresh', async ({ page }) => {
-      await page.getByPlaceholder('Your first name').fill('Chef')
-      await page.getByRole('button', { name: 'Save changes' }).click()
-      await expect(page.getByRole('status')).toHaveText('Your profile has been updated.')
-
-      await page.reload()
-      await expect(page.getByPlaceholder('Your first name')).toHaveValue('Chef')
-    })
-
-    test('rejects clearing a saved name', async ({ page }) => {
-      await page.getByPlaceholder('Your first name').fill('   ')
-      await page.getByRole('button', { name: 'Save changes' }).click()
-      await expect(page.getByRole('alert')).toHaveText('Please enter your first name.')
+      //there's no logout endpoint, signing out forgets the JWT
+      expect(await page.evaluate(() => sessionStorage.length)).toBe(0)
     })
 
     test('can change profile picture', async ({ page }) => {
@@ -86,7 +71,7 @@ test.describe('profile page', () => {
       await expect(page.getByAltText('Your profile picture')).toHaveAttribute('src', /^blob:/)
 
       await page.getByRole('button', { name: 'Save changes' }).click()
-      await expect(page.getByRole('status')).toHaveText('Your profile has been updated.')
+      await expect(page.getByRole('status')).toHaveText('Your profile picture has been updated.')
 
       await page.reload()
       await expect(page.getByAltText('Your profile picture')).toHaveAttribute(
@@ -101,7 +86,7 @@ test.describe('profile page', () => {
         mimeType: 'text/plain',
         buffer: Buffer.from('not an image'),
       })
-      await expect(page.getByRole('alert')).toHaveText('Please choose a JPG, PNG or WebP image.')
+      await expect(page.getByRole('alert')).toHaveText('Please choose a JPG or PNG image.')
     })
 
     test('rejects images over 2MB', async ({ page }) => {

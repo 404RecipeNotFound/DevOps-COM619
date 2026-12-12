@@ -1,4 +1,4 @@
-import { test, expect, signIn, testUserProfileId } from './fixtures'
+import { test, expect, signIn, testUserId } from './fixtures'
 
 test.describe('my recipes page', () => {
   test('sends signed out users to the sign in page', async ({ page }) => {
@@ -25,10 +25,11 @@ test.describe('my recipes page', () => {
     test('lists only their own recipes, private ones included', async ({ page, backend }) => {
       const other = backend.addAccount({
         username: 'other',
-        profile: { firstName: 'Other', surname: 'Cook' },
+        firstName: 'Other',
+        surname: 'Cook',
       })
-      backend.addRecipe(testUserProfileId(backend), { title: 'Secret stew', isPublic: false })
-      backend.addRecipe(other.profileId!, { title: 'Not mine' })
+      backend.addRecipe(testUserId(backend), { title: 'Secret stew', isPublic: false })
+      backend.addRecipe(other.uuid, { title: 'Not mine' })
 
       await page.reload()
       const row = page.getByRole('listitem').filter({ hasText: 'Secret stew' })

@@ -44,10 +44,11 @@ describe('useComments composable', () => {
     backend = useFakeBackend()
     const author = backend.addAccount({
       username: 'author',
-      profile: { firstName: 'Recipe', surname: 'Author' },
+      firstName: 'Recipe',
+      surname: 'Author',
     })
-    recipeId = String(backend.addRecipe(author.profileId!, { title: 'Toast' }).id)
-    otherRecipeId = String(backend.addRecipe(author.profileId!, { title: 'Jam' }).id)
+    recipeId = String(backend.addRecipe(author.uuid, { title: 'Toast' }).uuid)
+    otherRecipeId = String(backend.addRecipe(author.uuid, { title: 'Jam' }).uuid)
   })
 
   afterEach(() => {
@@ -140,16 +141,6 @@ describe('useComments composable', () => {
   it('needs the user to be signed in to comment', async () => {
     const { addComment } = useComments(recipeId)
     await expect(addComment('Hello')).rejects.toThrow('You need to be signed in to do that.')
-  })
-
-  it('needs a profile before commenting', async () => {
-    backend.addAccount({ username: 'newbie' })
-    await signInAs('newbie')
-
-    const { addComment } = useComments(recipeId)
-    await expect(addComment('Hello')).rejects.toThrow(
-      'Please set up your profile before commenting.',
-    )
   })
 })
 

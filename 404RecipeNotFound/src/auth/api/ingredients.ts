@@ -1,8 +1,8 @@
 //Ingredients (the shared catalogue, link them to a recipe with recipe-ingredients.ts)
 //  GET    /recipe/ingredients                   public                   getIngredients()
 //  POST   /recipe/ingredients                   authenticated + CSRF     addIngredient(ingredient)
-//  PUT    /recipe/ingredients/{ingredientId}    authenticated + CSRF     updateIngredient(ingredientId, ingredient)
-//  DELETE /recipe/ingredients/{ingredientId}    authenticated + CSRF     deleteIngredient(ingredientId)
+//  PUT    /recipe/ingredients/{ingredientUuid}    authenticated + CSRF     updateIngredient(ingredientUuid, ingredient)
+//  DELETE /recipe/ingredients/{ingredientUuid}    authenticated + CSRF     deleteIngredient(ingredientUuid)
 import { request, type ApiRow } from './client'
 
 export interface IngredientInput {
@@ -24,10 +24,10 @@ export const addIngredient = (ingredient: IngredientInput): Promise<ApiIngredien
   request('POST', '/ingredients', ingredient)
 
 export const updateIngredient = (
-  ingredientId: number,
+  ingredientUuid: string,
   ingredient: IngredientInput,
-): Promise<ApiIngredient> => request('PUT', `/ingredients/${ingredientId}`, ingredient)
+): Promise<ApiIngredient> => request('PUT', `/ingredients/${ingredientUuid}`, ingredient)
 
 //409 if a recipe still uses it
-export const deleteIngredient = (ingredientId: number): Promise<void> =>
-  request('DELETE', `/ingredients/${ingredientId}`)
+export const deleteIngredient = (ingredientUuid: string): Promise<void> =>
+  request('DELETE', `/ingredients/${ingredientUuid}`)

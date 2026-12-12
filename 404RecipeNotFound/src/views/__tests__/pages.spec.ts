@@ -26,7 +26,7 @@ afterEach(async () => {
 const signIn = async () => {
   const account = addSignedInChef(backend)
   await refreshSession()
-  return account.profileId!
+  return account.uuid
 }
 
 const buttonByText = (text: string) =>
@@ -45,10 +45,11 @@ describe('home page', () => {
     const me = await signIn()
     const someone = backend.addAccount({
       username: 'someone',
-      profile: { firstName: 'Some', surname: 'One' },
+      firstName: 'Some',
+      surname: 'One',
     })
     backend.addRecipe(me, { title: 'Mine' })
-    backend.addRecipe(someone.profileId!, { title: 'Theirs' })
+    backend.addRecipe(someone.uuid, { title: 'Theirs' })
     wrapper = await renderApp('/')
 
     const tiles = wrapper.findAll('li')
@@ -73,9 +74,10 @@ describe('home page', () => {
   it('sends signed out users to sign in when they like a recipe, then back', async () => {
     const owner = backend.addAccount({
       username: 'owner',
-      profile: { firstName: 'O', surname: 'W' },
+      firstName: 'O',
+      surname: 'W',
     })
-    backend.addRecipe(owner.profileId!, { title: 'Toast' })
+    backend.addRecipe(owner.uuid, { title: 'Toast' })
     wrapper = await renderApp('/')
 
     await wrapper.find('button[aria-label="Like"]').trigger('click')
@@ -105,10 +107,10 @@ describe('home page', () => {
 
 describe('sign in and sign up', () => {
   it('signs in and goes home', async () => {
-    backend.addAccount({ username: 'chef', profile: { firstName: 'Chef', surname: 'John' } })
+    backend.addAccount({ username: 'chef', firstName: 'Chef', surname: 'John' })
     wrapper = await renderApp('/auth')
 
-    await wrapper.find('input[placeholder="Your username"]').setValue('chef')
+    await wrapper.find('input[placeholder="you@example.com"]').setValue('chef@example.com')
     await wrapper.find('input[placeholder="Enter your password"]').setValue('Password1')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
@@ -117,11 +119,11 @@ describe('sign in and sign up', () => {
   })
 
   it('goes back to the page that sent them to sign in', async () => {
-    backend.addAccount({ username: 'chef', profile: { firstName: 'Chef', surname: 'John' } })
+    backend.addAccount({ username: 'chef', firstName: 'Chef', surname: 'John' })
     wrapper = await renderApp('/profile/recipes')
     expect(router.currentRoute.value.name).toBe('guest.auth')
 
-    await wrapper.find('input[placeholder="Your username"]').setValue('chef')
+    await wrapper.find('input[placeholder="you@example.com"]').setValue('chef@example.com')
     await wrapper.find('input[placeholder="Enter your password"]').setValue('Password1')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
@@ -134,7 +136,7 @@ describe('sign in and sign up', () => {
     expect(wrapper.text()).toContain('Welcome back')
 
     await buttonByText('Sign up').trigger('click')
-    expect(wrapper.find('input[placeholder="Choose a username"]').exists()).toBe(true)
+    expect(wrapper.find('input[placeholder="Re-enter your password"]').exists()).toBe(true)
 
     await buttonByText('Sign in').trigger('click')
     expect(wrapper.text()).toContain('Welcome back')
@@ -144,7 +146,6 @@ describe('sign in and sign up', () => {
     wrapper = await renderApp('/auth')
     await buttonByText('Sign up').trigger('click')
 
-    await wrapper.find('input[placeholder="Choose a username"]').setValue('newcook')
     await wrapper.find('input[placeholder="you@example.com"]').setValue('new@example.com')
     await wrapper.find('input[placeholder="Create a password"]').setValue('Password1')
     await wrapper.find('input[placeholder="Re-enter your password"]').setValue('Password1')
@@ -158,35 +159,38 @@ describe('sign in and sign up', () => {
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
-    expect(backend.accounts.map((a) => a.username)).toEqual(['newcook'])
+    expect(backend.accounts.map((a) => a.email)).toEqual(['new@example.com'])
     expect(router.currentRoute.value.name).not.toBe('guest.auth')
   })
 })
 
 describe('profile page', () => {
-  it('saves a new name', async () => {
+  it('shows the name read-only and has no way to edit it', async () => {
     await signIn()
     wrapper = await renderApp('/profile')
-    const first = wrapper.find('input[placeholder="Your first name"]')
-    expect((first.element as HTMLInputElement).value).toBe('Chef')
 
-    await first.setValue('Head')
-    await wrapper.find('form').trigger('submit')
-    await flushPromises()
-
-    expect(wrapper.text()).toContain('Your profile has been updated.')
-    expect(backend.profiles[0]!.first_name).toBe('Head')
+    expect(wrapper.text()).toContain('Chef John')
+    expect(wrapper.find('input[type="text"]').exists()).toBe(false)
   })
 
-  it('cancel puts the saved name back', async () => {
-    await signIn()
+  it('saves a new profile picture', async () => {
+    const account = addSignedInChef(backend, 'cook')
+    await refreshSession()
     wrapper = await renderApp('/profile')
-    const first = wrapper.find('input[placeholder="Your first name"]')
+    const input = wrapper.find('input[type="file"]')
+    Object.defineProperty(input.element, 'files', {
+      value: [new File(['x'], 'a.png', { type: 'image/png' })],
+    })
+    URL.createObjectURL = vi.fn<(obj: Blob) => string>(() => 'blob:preview')
+    URL.revokeObjectURL = vi.fn<(url: string) => void>()
 
-    await first.setValue('Head')
-    await buttonByText('Cancel').trigger('click')
+    await input.trigger('change')
+    await wrapper.find('form').trigger('submit')
+    await vi.waitFor(() =>
+      expect(wrapper!.text()).toContain('Your profile picture has been updated.'),
+    )
 
-    expect((first.element as HTMLInputElement).value).toBe('Chef')
+    expect(account.profilePicture).not.toBeNull()
   })
 
   it('rejects a profile picture of the wrong type', async () => {
@@ -199,7 +203,7 @@ describe('profile page', () => {
 
     await input.trigger('change')
 
-    expect(wrapper.text()).toContain('Please choose a JPG, PNG or WebP image.')
+    expect(wrapper.text()).toContain('Please choose a JPG or PNG image.')
   })
 })
 
@@ -290,9 +294,28 @@ describe('error and policy pages', () => {
   it.each([
     ['/policies/privacy-policy', 'Privacy Policy'],
     ['/policies/terms-of-use', 'Terms of Use'],
-  ])('shows %s', async (path, heading) => {
+  ])('shows %s from the backend, rendered from Markdown', async (path, heading) => {
     wrapper = await renderApp(path)
+    //markdown-it is loaded with a dynamic import, which takes longer than flushPromises
+    await vi.waitFor(() => expect(wrapper!.find('section h2').exists()).toBe(true))
     expect(wrapper.findAll('h1, h2').map((h) => h.text())).toContain(heading)
-    expect(wrapper.findAll('h2').length).toBeGreaterThan(1)
+    expect(wrapper.find('section h2').text()).toMatch(/^1\. /)
+    expect(backend.requests.map((r) => r.path)).toContain(`/api/v1${path}`)
+  })
+
+  it('says when a policy has not been published yet, and never renders HTML from it', async () => {
+    backend.policies['terms-of-use'] = ''
+    backend.policies['privacy-policy'] =
+      '# Privacy Policy\n\n<img src=x onerror=alert(1)> [x](javascript:alert(1))'
+
+    wrapper = await renderApp('/policies/terms-of-use')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').text()).toContain("hasn't been published yet")
+
+    await goTo('/policies/privacy-policy')
+    await vi.waitFor(() => expect(wrapper!.find('.markdown-content').exists()).toBe(true))
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.find('a[href^="javascript"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('<img src=x onerror=alert(1)>')
   })
 })

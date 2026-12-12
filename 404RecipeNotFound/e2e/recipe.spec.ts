@@ -1,4 +1,4 @@
-import { test, expect, signIn, testUserProfileId } from './fixtures'
+import { test, expect, signIn, testUserId } from './fixtures'
 
 //a tiny valid PNG, for the photo uploads
 const png = (name: string) => ({
@@ -16,9 +16,10 @@ test.describe('reading a recipe', () => {
   test.beforeEach(async ({ backend }) => {
     const author = backend.addAccount({
       username: 'author',
-      profile: { firstName: 'Recipe', surname: 'Author' },
+      firstName: 'Recipe',
+      surname: 'Author',
     })
-    const recipe = backend.addRecipe(author.profileId!, {
+    const recipe = backend.addRecipe(author.id, {
       title: 'Banana bread',
       description: 'Uses up the brown bananas.',
       preparationTime: 15,
@@ -26,7 +27,7 @@ test.describe('reading a recipe', () => {
       steps: ['Mash the bananas', 'Bake for an hour'],
       ingredients: ['Bananas', 'Flour'],
     })
-    recipePath = `/recipes/${recipe.id}`
+    recipePath = `/recipes/${recipe.uuid}`
   })
 
   test('opens from its tile on the home page', async ({ page }) => {
@@ -63,8 +64,17 @@ test.describe('reading a recipe', () => {
   })
 
   test('shows a message for a recipe that does not exist', async ({ page }) => {
-    await page.goto('/recipes/9999')
+    await page.goto('/recipes/00000000-0000-4000-8000-00000000ffff')
     await expect(page.getByRole('alert')).toHaveText('We could not find that recipe.')
+  })
+
+  test('a numeric recipe link is never looked up, recipes are addressed by uuid only', async ({
+    page,
+    backend,
+  }) => {
+    await page.goto('/recipes/1')
+    await expect(page.getByRole('alert')).toHaveText('We could not find that recipe.')
+    expect(backend.requests.some((r) => r.path.startsWith('/recipe/recipes/1'))).toBe(false)
   })
 
   test('someone who does not own it is sent back from the edit page', async ({ page }) => {
@@ -80,12 +90,12 @@ test.describe('editing a recipe', () => {
   let recipePath: string
 
   test.beforeEach(async ({ page, backend }) => {
-    const recipe = backend.addRecipe(testUserProfileId(backend), {
+    const recipe = backend.addRecipe(testUserId(backend), {
       title: 'Pancakes',
       steps: ['Whisk', 'Fry'],
       ingredients: ['Eggs'],
     })
-    recipePath = `/recipes/${recipe.id}`
+    recipePath = `/recipes/${recipe.uuid}`
     await signIn(page)
   })
 

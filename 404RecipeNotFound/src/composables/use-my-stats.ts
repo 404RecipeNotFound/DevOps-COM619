@@ -45,14 +45,13 @@ export const useMyStats = () => {
   const summary = computed(() => (stats.value ? summariseStats(stats.value) : null))
 
   const load = async () => {
-    const profileId = auth.user?.profileId
-    //no profile means they can't have shared anything yet
-    if (profileId == null) return
+    const userUuid = auth.user?.id
+    if (!userUuid) return
 
     loading.value = true
     error.value = ''
     try {
-      stats.value = await getMyStats(profileId)
+      stats.value = await getMyStats(userUuid)
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Something went wrong, please try again.'
     } finally {

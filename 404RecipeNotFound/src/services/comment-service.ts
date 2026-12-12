@@ -1,7 +1,7 @@
-//Comments on a recipe, through /recipe/recipes/{recipeId}/comments (see src/auth/api/recipe-comments.ts).
+//Comments on a recipe, through /recipe/recipes/{recipeUuid}/comments (see src/auth/api/recipe-comments.ts).
 //The backend works out the author from the auth cookie, and only lets them edit their own comments.
-//Comments only come back with the author's profile id, and there's no endpoint to look up someone else's
-//profile yet, so other people's comments show a stand-in name.
+//Comments only come back with the author's uuid, and there's no endpoint to look up someone else's name
+//yet, so other people's comments show a stand-in name.
 import * as api from '@/auth/api'
 import { ApiError } from '@/auth/api'
 import type { AuthUser } from '@/auth'
@@ -9,7 +9,7 @@ import type { AuthUser } from '@/auth'
 export interface RecipeComment {
   id: string
   recipeId: string
-  //the author's profile id
+  //the author's uuid
   authorId: string
   authorName: string
   authorAvatarUrl?: string
@@ -26,7 +26,6 @@ const errorMessage = (e: unknown): string => {
     if (e.status === 401) return 'You need to be signed in to do that.'
     if (e.status === 403) return 'You can only change your own comments.'
     if (e.status === 404) return 'That comment or recipe no longer exists.'
-    if (e.status === 409) return 'Please set up your profile before commenting.'
     if (e.status === 400) return 'That comment was not accepted, please check it and try again.'
   }
   return 'Something went wrong, please try again.'
@@ -40,19 +39,21 @@ const friendly = async <T>(action: () => Promise<T>): Promise<T> => {
   }
 }
 
+//records are only ever addressed by uuid, anything else can't exist
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 const toApiId = (id: string) => {
-  const number = Number(id)
-  if (!Number.isInteger(number) || number < 1) throw new ApiError(404, 'Not found')
-  return number
+  if (!UUID_PATTERN.test(id)) throw new ApiError(404, 'Not found')
+  return id
 }
 
 //viewer is whoever is signed in, so their own comments can show their name and picture
 const fromApi = (comment: api.ApiRecipeComment, viewer: AuthUser | null): RecipeComment => {
-  const authorId = String(comment.created_by_profile_id)
-  const own = viewer?.profileId != null && String(viewer.profileId) === authorId ? viewer : null
+  const authorId = comment.author_uuid
+  const own = viewer && viewer.id === authorId ? viewer : null
   return {
-    id: String(comment.id),
-    recipeId: String(comment.recipe_id),
+    id: comment.uuid,
+    recipeId: comment.recipe_uuid,
     authorId,
     authorName: own ? own.name || own.username : OTHER_AUTHOR_NAME,
     authorAvatarUrl: own?.avatarUrl,

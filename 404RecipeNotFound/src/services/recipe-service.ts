@@ -31,9 +31,9 @@ export interface RecipeImage {
 }
 
 export interface Recipe {
-  //the backend's numeric id as a string, empty for a new recipe that hasn't been saved
+  //the recipe's uuid, empty for a new recipe that hasn't been saved
   id: string
-  //the profile id of whoever wrote it, compared against the signed in user to decide who can edit
+  //the uuid of whoever wrote it, compared against the signed in user to decide who can edit
   ownerId: string
   title: string
   description: string
@@ -109,7 +109,6 @@ const errorMessage = (e: unknown): string => {
     if (e.status === 401) return 'You need to be signed in to do that.'
     if (e.status === 403) return 'You can only edit recipes you own.'
     if (e.status === 404) return NOT_FOUND
-    if (e.status === 409) return 'Please set up your profile before writing recipes.'
     if (e.status === 400) return 'Please check your recipe, something in it was not accepted.'
   }
   return e instanceof Error ? e.message : 'Something went wrong, please try again.'
@@ -124,10 +123,12 @@ const friendly = async <T>(action: () => Promise<T>): Promise<T> => {
   }
 }
 
+//records are only ever addressed by uuid. Anything else (an old numeric link, a typo) can't be a recipe
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 const toApiId = (recipeId: string) => {
-  const id = Number(recipeId)
-  if (!Number.isInteger(id) || id < 1) throw new Error(NOT_FOUND)
-  return id
+  if (!UUID_PATTERN.test(recipeId)) throw new Error(NOT_FOUND)
+  return recipeId
 }
 
 const byOrder = <T extends { order_id: number }>(rows: T[]) =>
@@ -139,25 +140,25 @@ const fromApi = (
   ingredients: api.ApiRecipeIngredient[] = [],
   photos: api.ApiRecipePhoto[] = [],
 ): Recipe => ({
-  id: String(recipe.id),
-  ownerId: String(recipe.created_by_profile_id),
+  id: recipe.uuid,
+  ownerId: recipe.author_uuid,
   title: recipe.title,
   description: recipe.description ?? '',
   yield: '',
   prepMinutes: recipe.preparation_time ?? 0,
   cookMinutes: recipe.time_to_cook ?? 0,
   instructions: byOrder(steps).map((step) => ({
-    id: String(step.id),
+    id: step.uuid,
     title: '',
     body: step.instruction,
   })),
   ingredients: ingredients.map((ingredient) => ({
-    id: String(ingredient.ingredient_id),
+    id: ingredient.ingredient_uuid,
     quantity: '',
     name: ingredient.name,
   })),
   gallery: byOrder(photos).map((photo) => ({
-    id: String(photo.id),
+    id: photo.uuid,
     url: toDataUrl(photo.image_data),
     caption: '',
   })),
@@ -165,7 +166,7 @@ const fromApi = (
   isPublic: recipe.is_public,
 })
 
-const loadRecipe = async (id: number): Promise<Recipe> => {
+const loadRecipe = async (id: string): Promise<Recipe> => {
   const [recipe, steps, ingredients, photos] = await Promise.all([
     api.getRecipe(id),
     api.getRecipeSteps(id),
@@ -188,7 +189,7 @@ const sameList = <T>(a: T[], b: T[]) => a.length === b.length && a.every((item, 
 
 //steps are rewritten in order whenever any of them change, as order_id has to stay unique while moving them
 const saveSteps = async (
-  recipeId: number,
+  recipeId: string,
   changes: RecipeChanges,
   current: api.ApiRecipeStep[],
 ) => {
@@ -204,7 +205,7 @@ const saveSteps = async (
 
   //each step carries its own orderId, so they don't need to be sent one at a time. The old ones are all gone
   //before any new ones go in
-  await Promise.all(existing.map((step) => api.deleteRecipeStep(recipeId, step.id)))
+  await Promise.all(existing.map((step) => api.deleteRecipeStep(recipeId, step.uuid)))
   await Promise.all(
     wanted.map((instruction, index) =>
       api.addRecipeStep(recipeId, { instruction, orderId: index + 1 }),
@@ -215,7 +216,7 @@ const saveSteps = async (
 //ingredients come from the shared catalogue, so each name is matched to an existing one or added to it,
 //then linked to the recipe in the same order as the form
 const saveIngredients = async (
-  recipeId: number,
+  recipeId: string,
   changes: RecipeChanges,
   current: api.ApiRecipeIngredient[],
 ) => {
@@ -223,7 +224,7 @@ const saveIngredients = async (
   const names = changes.ingredients
     .map((ingredient) => ingredient.name)
     .filter((name, index, all) => all.findIndex((other) => sameName(other, name)) === index)
-  const currentIds = current.map((ingredient) => ingredient.ingredient_id)
+  const currentIds = current.map((ingredient) => ingredient.ingredient_uuid)
   if (
     sameList(
       names.map((n) => n.toLowerCase()),
@@ -237,7 +238,7 @@ const saveIngredients = async (
   const wantedIds = await Promise.all(
     names.map(async (name) => {
       const found = catalogue.find((ingredient) => sameName(ingredient.name, name))
-      return found ? found.id : (await api.addIngredient({ name })).id
+      return found ? found.uuid : (await api.addIngredient({ name })).uuid
     }),
   )
 
@@ -252,7 +253,7 @@ const saveIngredients = async (
 
 //photos are re-uploaded in order whenever one is added, removed, replaced or moved
 const savePhotos = async (
-  recipeId: number,
+  recipeId: string,
   changes: RecipeChanges,
   current: api.ApiRecipePhoto[],
 ) => {
@@ -261,12 +262,12 @@ const savePhotos = async (
     changes.gallery.every((image) => !image.file) &&
     sameList(
       changes.gallery.map((image) => image.id),
-      existing.map((photo) => String(photo.id)),
+      existing.map((photo) => photo.uuid),
     )
   if (unchanged) return
 
   //each photo carries its own orderId, so like the steps they can go at once, old ones out before new ones in
-  await Promise.all(existing.map((photo) => api.deleteRecipePhoto(recipeId, photo.id)))
+  await Promise.all(existing.map((photo) => api.deleteRecipePhoto(recipeId, photo.uuid)))
   await Promise.all(
     changes.gallery.map((image, index) =>
       api.addRecipePhoto(recipeId, { imageData: toBase64(image.url), orderId: index + 1 }),
@@ -275,7 +276,7 @@ const savePhotos = async (
 }
 
 const saveChildren = async (
-  recipeId: number,
+  recipeId: string,
   changes: RecipeChanges,
   current: {
     steps: api.ApiRecipeStep[]
@@ -312,33 +313,33 @@ export const getRecipe = (recipeId: string) => friendly(() => loadRecipe(toApiId
 
 //every recipe the signed in user has written, private ones included. Only the top level fields are loaded,
 //which is all the My recipes list shows
-export const getMyRecipes = (profileId: number) =>
+export const getMyRecipes = (userUuid: string) =>
   friendly(async () =>
     (await api.getRecipes())
-      .filter((recipe) => recipe.created_by_profile_id === profileId)
+      .filter((recipe) => recipe.author_uuid === userUuid)
       .map((recipe) => fromApi(recipe)),
   )
 
 //the home page tiles, with how many comments and reactions each has
-export const getRecipeSummaries = (viewerProfileId: number | null) =>
+export const getRecipeSummaries = (viewerUuid: string | null) =>
   friendly(async () => {
     const recipes = await api.getRecipes()
     return Promise.all(
       recipes.map(async (recipe): Promise<RecipeSummary> => {
         //a failed count shouldn't stop the tile showing
         const [comments, reactions] = await Promise.all([
-          api.getRecipeComments(recipe.id).catch(() => []),
-          api.getRecipeReactions(recipe.id).catch(() => []),
+          api.getRecipeComments(recipe.uuid).catch(() => []),
+          api.getRecipeReactions(recipe.uuid).catch(() => []),
         ])
         return {
-          id: String(recipe.id),
-          ownerId: String(recipe.created_by_profile_id),
+          id: recipe.uuid,
+          ownerId: recipe.author_uuid,
           title: recipe.title,
           description: recipe.description ?? '',
           isPublic: recipe.is_public,
           comments: comments.length,
           likes: reactions.length,
-          liked: reactions.some((reaction) => reaction.profile_id === viewerProfileId),
+          liked: reactions.some((reaction) => reaction.user_uuid === viewerUuid),
         }
       }),
     )
@@ -349,15 +350,15 @@ export const createRecipe = (changes: RecipeChanges) =>
   friendly(async () => {
     const created = await api.addRecipe(toInput(changes))
     try {
-      await saveChildren(created.id, changes, { steps: [], ingredients: [], photos: [] })
+      await saveChildren(created.uuid, changes, { steps: [], ingredients: [], photos: [] })
     } catch (e) {
-      const saved = await loadRecipe(created.id).catch(() => fromApi(created))
+      const saved = await loadRecipe(created.uuid).catch(() => fromApi(created))
       throw new PartialSaveError(
         `Your recipe was saved, but not all of it: ${errorMessage(e)} Please try saving again.`,
         keepUnstored(saved, changes),
       )
     }
-    return keepUnstored(await loadRecipe(created.id), changes)
+    return keepUnstored(await loadRecipe(created.uuid), changes)
   })
 
 //the backend checks the signed in user owns the recipe (403 otherwise)
@@ -393,5 +394,5 @@ export const setLiked = (recipeId: string, liked: boolean) =>
       likeReaction = null
       throw new Error('Likes are not available yet.')
     }
-    await api.addRecipeReaction(id, reaction.id)
+    await api.addRecipeReaction(id, reaction.uuid)
   })

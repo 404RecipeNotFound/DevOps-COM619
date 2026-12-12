@@ -1,10 +1,10 @@
 import { ref, computed } from 'vue'
 import type { AuthUser } from './types'
-import { ApiError, getMe, getMyProfile } from './api'
-import { toDataUrl } from '@/utils/base64-image'
+import { ApiError, authApi, userApi, type UserDetailDto } from '@/api'
+import { blobToDataUrl } from '@/utils/base64-image'
 
-//The login lives in an HttpOnly cookie the page can't read, so who's signed in is only ever known by asking
-//GET /recipe/me. Nothing about the session is stored in the browser.
+//The JWT from sign in is held by the api token store (src/api/core/token-store.ts). Who it belongs to is only
+//ever known by asking GET /api/v1/auth/me, so the user is kept in memory here and re-fetched on page load.
 const user = ref<AuthUser | null>(null)
 
 export const isLoggedIn = computed(() => !!user.value)
@@ -18,46 +18,53 @@ export const setSession = (newUser: AuthUser): void => {
   user.value = newUser
 }
 
+//forgets the user and the token
 export const clearSession = (): void => {
   known = true
   user.value = null
+  authApi.logOut()
 }
 
 export const getStoredUser = (): AuthUser | null => user.value
 
-//asks the backend who is signed in, with their profile if they have one. null when the cookie is missing or expired
-export const fetchCurrentUser = async (): Promise<AuthUser | null> => {
-  const me = await getMe()
-  if (!me) return null
-
-  const account: AuthUser = {
-    id: me.username,
-    username: me.username,
+//turns the backend's UserDetailDto into the shape the pages use
+export const toAuthUser = (me: UserDetailDto, avatarUrl?: string): AuthUser => {
+  const firstName = me.firstName ?? undefined
+  const surname = me.surname ?? undefined
+  const name = [firstName, surname].filter(Boolean).join(' ')
+  return {
+    id: me.uuid,
+    username: me.email,
     email: me.email,
-    profileId: me.profileId,
+    firstName,
+    surname,
+    name: name || undefined,
+    avatarUrl,
+    createdAt: me.createdAt,
   }
-  if (me.profileId === null) return account
+}
 
+//asks the backend who is signed in. null when there's no token, or the backend rejects it
+export const fetchCurrentUser = async (): Promise<AuthUser | null> => {
+  if (!authApi.hasToken()) return null
   try {
-    const profile = await getMyProfile()
-    return {
-      ...account,
-      firstName: profile.first_name,
-      surname: profile.surname,
-      name: `${profile.first_name} ${profile.surname}`.trim(),
-      avatarUrl: profile.profile_picture_thumbnail
-        ? toDataUrl(profile.profile_picture_thumbnail)
-        : undefined,
-      createdAt: profile.created_at,
-    }
+    const [me, picture] = await Promise.all([
+      authApi.me(),
+      //a missing or unreadable picture just means the default avatar
+      userApi.getMyProfilePicture().catch(() => null),
+    ])
+    return toAuthUser(me, picture ? await blobToDataUrl(picture) : undefined)
   } catch (e) {
-    //still signed in even if the profile can't be loaded, they just get their username instead
-    if (e instanceof ApiError) return account
+    //401, or 403 for an expired or tampered token: the stored token is no good, so drop it
+    if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+      authApi.logOut()
+      return null
+    }
     throw e
   }
 }
 
-//re-reads the session from the backend, e.g. after signing in or saving the profile
+//re-reads the session from the backend, e.g. after signing in or changing the profile picture
 export const refreshSession = async (): Promise<AuthUser | null> => {
   const fresh = await fetchCurrentUser()
   if (fresh) setSession(fresh)
@@ -67,7 +74,7 @@ export const refreshSession = async (): Promise<AuthUser | null> => {
 
 let restoring: Promise<void> | null = null
 
-//checks the cookie once when the app starts, the router waits for this before its first navigation
+//checks the stored token once when the app starts, the router waits for this before its first navigation
 export const restoreSession = (): Promise<void> => {
   restoring ??= known
     ? Promise.resolve()

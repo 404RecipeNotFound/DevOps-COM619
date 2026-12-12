@@ -8,11 +8,11 @@ import { useRecipeForm, newIngredient } from '@/composables/use-recipe-form'
 import { blankRecipe, type Recipe } from '@/services/recipe-service'
 import { clearSession, refreshSession } from '@/auth'
 import { addSignedInChef, useFakeBackend } from '@/testing/use-fake-backend'
-import type { FakeBackend } from '@/testing/fake-backend'
+import { userUuid, type FakeBackend } from '@/testing/fake-backend'
 
 describe('creating and publishing recipes', () => {
   let backend: FakeBackend
-  let me: number
+  let me: string
 
   const signInAs = async (username: string) => {
     backend.signIn(username)
@@ -25,7 +25,7 @@ describe('creating and publishing recipes', () => {
     setActivePinia(createPinia())
     clearSession()
     backend = useFakeBackend()
-    me = addSignedInChef(backend).profileId!
+    me = addSignedInChef(backend).uuid
     addSignedInChef(backend, 'someone')
     await signInAs('chef')
   })
@@ -57,7 +57,7 @@ describe('creating and publishing recipes', () => {
     expect(recipe.value?.id).not.toBe('')
     expect(recipe.value).toMatchObject({ ownerId: String(me), title: 'Toast', isDraft: true })
     expect(success.value).toBe('Your draft has been saved.')
-    expect(backend.recipes).toMatchObject([{ title: 'Toast', created_by_profile_id: me }])
+    expect(backend.recipes).toMatchObject([{ title: 'Toast', author_uuid: me }])
 
     const { recipes } = useMyRecipes()
     await flushPromises()
@@ -135,40 +135,58 @@ describe('creating and publishing recipes', () => {
     expect(hasChanges.value).toBe(false)
   })
 
-  it('needs a profile before saving a recipe', async () => {
-    backend.addAccount({ username: 'newbie' })
-    await signInAs('newbie')
-    const recipe = ref<Recipe | null>(blankRecipe(''))
-    const { draft, error, submit } = useRecipeForm(recipe)
-
-    draft.value.title = 'Toast'
-    expect(await submit()).toBe(false)
-    expect(error.value).toBe('Please set up your profile before writing recipes.')
-  })
-
   it('only lists the signed in users own recipes, private ones included', async () => {
     const pie = backend.addRecipe(me, { title: 'Apple pie' })
     const bread = backend.addRecipe(me, { title: 'Zucchini bread', isPublic: false })
-    backend.addRecipe(me + 1, { title: 'Not mine' })
+    backend.addRecipe(userUuid('nobody'), { title: 'Not mine' })
 
     const { recipes } = useMyRecipes()
     await flushPromises()
-    expect(recipes.value.map((r) => r.id)).toEqual([String(pie.id), String(bread.id)])
+    expect(recipes.value.map((r) => r.id)).toEqual([pie.uuid, bread.uuid])
+  })
+
+  it('never asks the backend for anything but a uuid', async () => {
+    const before = backend.requests.length
+
+    const numeric = useRecipe('1')
+    await flushPromises()
+
+    expect(numeric.recipe.value).toBeNull()
+    expect(numeric.error.value).toBe('We could not find that recipe.')
+    expect(backend.requests).toHaveLength(before)
+  })
+
+  it('reads only uuids from the backend, never a numeric id', async () => {
+    const recipe = backend.addRecipe(me, {
+      title: 'Toast',
+      steps: ['Toast it'],
+      ingredients: ['Bread'],
+    })
+
+    const { recipe: loaded } = useRecipe(recipe.uuid)
+    await flushPromises()
+
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+    expect(loaded.value?.id).toMatch(uuid)
+    expect(loaded.value?.ownerId).toBe(me)
+    for (const item of [...loaded.value!.instructions, ...loaded.value!.ingredients]) {
+      expect(item.id).toMatch(uuid)
+    }
   })
 
   it('hides private recipes from everyone but the owner', async () => {
     const hidden = backend.addRecipe(me, { title: 'Secret', isPublic: false })
 
     await signInAs('someone')
-    const theirs = useRecipe(String(hidden.id))
+    const theirs = useRecipe(hidden.uuid)
     await flushPromises()
     expect(theirs.recipe.value).toBeNull()
     expect(theirs.error.value).toBe('We could not find that recipe.')
 
     await signInAs('chef')
-    const mine = useRecipe(String(hidden.id))
+    const mine = useRecipe(hidden.uuid)
     await flushPromises()
-    expect(mine.recipe.value?.id).toBe(String(hidden.id))
+    expect(mine.recipe.value?.id).toBe(hidden.uuid)
     expect(mine.isOwner.value).toBe(true)
   })
 })

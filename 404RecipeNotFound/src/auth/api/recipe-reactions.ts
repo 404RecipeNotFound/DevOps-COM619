@@ -1,41 +1,41 @@
-//Reactions on a recipe (one per profile per recipe)
-//  GET    /recipe/recipes/{recipeId}/reactions   public, or author if private                     getRecipeReactions(recipeId)
-//  POST   /recipe/recipes/{recipeId}/reactions   authenticated + profile + CSRF, recipe visible   addRecipeReaction(recipeId, reactionId)
-//  PUT    /recipe/recipes/{recipeId}/reactions   authenticated + profile + CSRF, recipe visible   updateRecipeReaction(recipeId, reactionId)
-//  DELETE /recipe/recipes/{recipeId}/reactions   authenticated + profile + CSRF, recipe visible   deleteRecipeReaction(recipeId)
+//Reactions on a recipe (one per user per recipe)
+//  GET    /recipe/recipes/{recipeUuid}/reactions   public, or author if private                     getRecipeReactions(recipeUuid)
+//  POST   /recipe/recipes/{recipeUuid}/reactions   authenticated + CSRF, recipe visible   addRecipeReaction(recipeUuid, reactionUuid)
+//  PUT    /recipe/recipes/{recipeUuid}/reactions   authenticated + CSRF, recipe visible   updateRecipeReaction(recipeUuid, reactionUuid)
+//  DELETE /recipe/recipes/{recipeUuid}/reactions   authenticated + CSRF, recipe visible   deleteRecipeReaction(recipeUuid)
 import { request, type ApiRow } from './client'
 
 export interface ApiRecipeReaction extends ApiRow {
-  recipe_id: number
-  profile_id: number
-  reaction_id: number
+  recipe_uuid: string
+  user_uuid: string
+  reaction_uuid: string
   name: string
   weighting: number
 }
 
 //what POST and PUT return
 export interface ApiRecipeReactionLink extends ApiRow {
-  recipe_id: number
-  profile_id: number
-  reaction_id: number
+  recipe_uuid: string
+  user_uuid: string
+  reaction_uuid: string
 }
 
-export const getRecipeReactions = (recipeId: number): Promise<ApiRecipeReaction[]> =>
-  request('GET', `/recipes/${recipeId}/reactions`)
+export const getRecipeReactions = (recipeUuid: string): Promise<ApiRecipeReaction[]> =>
+  request('GET', `/recipes/${recipeUuid}/reactions`)
 
-//a second POST from the same profile gets 409, use updateRecipeReaction to change it
+//a second POST from the same user gets 409, use updateRecipeReaction to change it
 export const addRecipeReaction = (
-  recipeId: number,
-  reactionId: number,
+  recipeUuid: string,
+  reactionUuid: string,
 ): Promise<ApiRecipeReactionLink> =>
-  request('POST', `/recipes/${recipeId}/reactions`, { reactionId })
+  request('POST', `/recipes/${recipeUuid}/reactions`, { reactionUuid })
 
 export const updateRecipeReaction = (
-  recipeId: number,
-  reactionId: number,
+  recipeUuid: string,
+  reactionUuid: string,
 ): Promise<ApiRecipeReactionLink> =>
-  request('PUT', `/recipes/${recipeId}/reactions`, { reactionId })
+  request('PUT', `/recipes/${recipeUuid}/reactions`, { reactionUuid })
 
 //removes the signed in user's reaction
-export const deleteRecipeReaction = (recipeId: number): Promise<void> =>
-  request('DELETE', `/recipes/${recipeId}/reactions`)
+export const deleteRecipeReaction = (recipeUuid: string): Promise<void> =>
+  request('DELETE', `/recipes/${recipeUuid}/reactions`)

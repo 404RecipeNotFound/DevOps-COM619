@@ -5,6 +5,7 @@ import { useLogout } from '@/composables/use-logout'
 import { setSession, clearSession, isLoggedIn } from '@/auth'
 import { addSignedInChef, testUser, useFakeBackend } from '@/testing/use-fake-backend'
 import type { FakeBackend } from '@/testing/fake-backend'
+import { tokenStore } from '@/api'
 
 describe('useLogout composable', () => {
   let backend: FakeBackend
@@ -22,14 +23,14 @@ describe('useLogout composable', () => {
     vi.unstubAllGlobals()
   })
 
-  it('expires the cookie on the backend and clears the session', async () => {
+  it('forgets the JWT and clears the session', async () => {
     expect(isLoggedIn.value).toBe(true)
 
     const { logout } = useLogout()
     await logout()
 
     expect(isLoggedIn.value).toBe(false)
-    expect(backend.signedIn).toBeNull()
+    expect(tokenStore.get()).toBeNull()
   })
 
   it('still signs out on the page if the backend cannot be reached', async () => {

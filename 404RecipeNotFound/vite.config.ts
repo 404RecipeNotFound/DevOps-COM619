@@ -43,8 +43,14 @@ export default defineConfig({
   //the Spring backend lives under /recipe/ (see docs/BACKEND_API.md). Proxying it keeps API calls and the auth cookie
   //same-origin. The trailing slash matters: '/recipe' alone would also catch the app's own /recipes/... pages.
   //preview (used by the e2e tests on CI) reuses this proxy
+  //'/api/' is the real controller (everything under /api/v1, see src/api). '/recipe/' is the older API the
+  //helpers in src/auth/api were written against
   server: {
     proxy: {
+      '/api/': {
+        target: env.VITE_API_PROXY_TARGET || 'http://localhost:8082',
+        changeOrigin: true,
+      },
       '/recipe/': {
         target: env.VITE_API_PROXY_TARGET || 'http://localhost:8082',
         changeOrigin: true,

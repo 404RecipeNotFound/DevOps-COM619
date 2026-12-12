@@ -14,9 +14,10 @@ test.describe('recipe comments', () => {
   test.beforeEach(async ({ backend }) => {
     const author = backend.addAccount({
       username: 'author',
-      profile: { firstName: 'Recipe', surname: 'Author' },
+      firstName: 'Recipe',
+      surname: 'Author',
     })
-    recipePath = `/recipes/${backend.addRecipe(author.profileId!, { title: 'Toast' }).id}`
+    recipePath = `/recipes/${backend.addRecipe(author.id, { title: 'Toast' }).uuid}`
   })
 
   test('signed out users are sent to sign in when they post, then brought back with their comment', async ({
@@ -32,7 +33,7 @@ test.describe('recipe comments', () => {
     await page.getByRole('button', { name: 'Post comment' }).click()
     await expect(page).toHaveURL(`/auth?redirect=${recipePath}%23comments`)
 
-    await page.getByPlaceholder('Your username').fill('testuser')
+    await page.getByPlaceholder('you@example.com').fill('testuser@example.com')
     await page.getByPlaceholder('Enter your password').fill('Password1')
     await page.locator('form').getByRole('button', { name: 'Sign in' }).click()
     await expect(page).toHaveURL(`${recipePath}#comments`)
@@ -127,10 +128,9 @@ test.describe('recipe comments', () => {
     const recipe = backend.recipes[0]!
     for (let i = 1; i <= 120; i++) {
       backend.comments.push({
-        id: 1000 + i,
-        uuid: `comment-${i}`,
-        recipe_id: recipe.id,
-        created_by_profile_id: recipe.created_by_profile_id,
+        uuid: `00000000-0000-4000-9000-${String(i).padStart(12, '0')}`,
+        recipe_uuid: recipe.uuid,
+        author_uuid: recipe.author_uuid,
         value: `Comment number ${i}.`,
         is_pinned: false,
         created_at: '2026-12-01T00:00:00Z',

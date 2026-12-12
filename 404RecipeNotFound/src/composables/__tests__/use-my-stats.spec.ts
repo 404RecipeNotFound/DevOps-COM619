@@ -64,13 +64,13 @@ describe('lastDays', () => {
 
 describe('useMyStats', () => {
   let backend: FakeBackend
-  let profileId: number
+  let authorUuid: string
 
   beforeEach(async () => {
     setActivePinia(createPinia())
     clearSession()
     backend = useFakeBackend()
-    profileId = addSignedInChef(backend).profileId!
+    authorUuid = addSignedInChef(backend).uuid
     await refreshSession()
   })
 
@@ -79,19 +79,20 @@ describe('useMyStats', () => {
   })
 
   it("only counts the user's own public recipes", async () => {
-    const shared = backend.addRecipe(profileId, { title: 'Shared' })
-    backend.addRecipe(profileId, { title: 'Private', isPublic: false })
+    const shared = backend.addRecipe(authorUuid, { title: 'Shared' })
+    backend.addRecipe(authorUuid, { title: 'Private', isPublic: false })
     const someoneElse = backend.addAccount({
       username: 'other',
-      profile: { firstName: 'Other', surname: 'Cook' },
+      firstName: 'Other',
+      surname: 'Cook',
     })
-    backend.addRecipe(someoneElse.profileId!, { title: 'Not mine' })
+    backend.addRecipe(someoneElse.uuid, { title: 'Not mine' })
 
     const { stats } = useMyStats()
     await flushPromises()
 
     expect(stats.value?.sharedRecipes).toBe(1)
-    expect(stats.value?.recipes.map((r) => r.recipeId)).toEqual([String(shared.id)])
+    expect(stats.value?.recipes.map((r) => r.recipeId)).toEqual([shared.uuid])
     expect(stats.value?.dailyLikes).toHaveLength(STATS_PERIOD_DAYS)
     //the total includes every recent like
     const recent = stats.value!.dailyLikes.reduce((n, d) => n + d.likes, 0)
@@ -99,13 +100,12 @@ describe('useMyStats', () => {
   })
 
   it('counts the comments on each recipe from the backend', async () => {
-    const recipe = backend.addRecipe(profileId, { title: 'Toast' })
+    const recipe = backend.addRecipe(authorUuid, { title: 'Toast' })
     backend.comments.push(
       ...[1, 2].map((n) => ({
-        id: 1000 + n,
-        uuid: `comment-${n}`,
-        recipe_id: recipe.id,
-        created_by_profile_id: profileId,
+        uuid: `00000000-0000-4000-8000-00000000100${n}`,
+        recipe_uuid: recipe.uuid,
+        author_uuid: authorUuid,
         value: `Comment ${n}`,
         is_pinned: false,
         created_at: '2026-12-01T00:00:00Z',
@@ -121,7 +121,7 @@ describe('useMyStats', () => {
   })
 
   it('gives the same numbers every time it loads', async () => {
-    backend.addRecipe(profileId, { title: 'Toast' })
+    backend.addRecipe(authorUuid, { title: 'Toast' })
 
     const first = useMyStats()
     await flushPromises()

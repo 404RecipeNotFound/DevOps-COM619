@@ -16,7 +16,7 @@ const error = ref('')
 
 onMounted(async () => {
   try {
-    recipes.value = await getRecipeSummaries(auth.user?.profileId ?? null)
+    recipes.value = await getRecipeSummaries(auth.user?.id ?? null)
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Something went wrong, please try again.'
   } finally {
@@ -24,11 +24,9 @@ onMounted(async () => {
   }
 })
 
-//the backend only knows the author's profile id, so the only name it can give is the viewer's own
+//the backend only knows the author's user id, so the only name it can give is the viewer's own
 const creatorOf = (recipe: RecipeSummary) =>
-  auth.user?.profileId != null && recipe.ownerId === String(auth.user.profileId)
-    ? 'Your recipe'
-    : ''
+  !!auth.user && recipe.ownerId === auth.user.id ? 'Your recipe' : ''
 
 //liking needs an account, so signed out users are sent to sign in first
 const saveLike = (recipe: RecipeSummary) => async (liked: boolean) => {
