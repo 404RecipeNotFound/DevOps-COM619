@@ -18,8 +18,10 @@ describe('Error routes', () => {
   })
 
   it('does not catch routes that exist', async () => {
+    //a recipe needs an account, so a guest is sent to sign in rather than to the 404 page
     await router.push('/recipes/123')
-    expect(router.currentRoute.value.name).toBe('guest.recipe')
+    expect(router.currentRoute.value.name).toBe('guest.auth')
+    expect(router.currentRoute.value.query.redirect).toBe('/recipes/123')
   })
 
   it('shows the forbidden page at /forbidden', async () => {

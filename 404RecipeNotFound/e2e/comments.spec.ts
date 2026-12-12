@@ -11,37 +11,15 @@ test.describe('recipe comments', () => {
   //a public recipe written by someone else
   let recipePath: string
 
-  test.beforeEach(async ({ backend }) => {
+  //opening a recipe needs an account, so every test here is signed in as someone other than the author
+  test.beforeEach(async ({ page, backend }) => {
     const author = backend.addAccount({
       username: 'author',
       firstName: 'Recipe',
       surname: 'Author',
     })
     recipePath = `/recipes/${backend.addRecipe(author.id, { title: 'Toast' }).uuid}`
-  })
-
-  test('signed out users are sent to sign in when they post, then brought back with their comment', async ({
-    page,
-    backend,
-  }) => {
-    await page.goto(recipePath)
-    await page.getByRole('button', { name: 'Comments', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Comments' })).toBeVisible()
-    await expect(page.getByText('No comments yet.')).toBeVisible()
-
-    await page.getByLabel('Leave a comment').fill('Can I freeze this?')
-    await page.getByRole('button', { name: 'Post comment' }).click()
-    await expect(page).toHaveURL(`/auth?redirect=${recipePath}%23comments`)
-
-    await page.getByPlaceholder('you@example.com').fill('testuser@example.com')
-    await page.getByPlaceholder('Enter your password').fill('Password1')
-    await page.locator('form').getByRole('button', { name: 'Sign in' }).click()
-    await expect(page).toHaveURL(`${recipePath}#comments`)
-    await expect(page.getByLabel('Leave a comment')).toHaveValue('Can I freeze this?')
-
-    await page.getByRole('button', { name: 'Post comment' }).click()
-    await expect(page.getByRole('article').filter({ hasText: 'Can I freeze this?' })).toBeVisible()
-    expect(backend.comments.map((c) => c.value)).toEqual(['Can I freeze this?'])
+    await signIn(page)
   })
 
   test('the comment icon on a recipe tile opens its comments', async ({ page }) => {
@@ -167,7 +145,6 @@ test.describe('recipe comments', () => {
 
   test.describe('when signed in', () => {
     test.beforeEach(async ({ page }) => {
-      await signIn(page)
       await page.goto(`${recipePath}#comments`)
     })
 
@@ -214,5 +191,27 @@ test.describe('recipe comments', () => {
       await expect(page.getByText('No comments yet.')).toBeVisible()
       expect(backend.comments).toHaveLength(0)
     })
+  })
+})
+
+test.describe('recipe comments when signed out', () => {
+  test('the comment icon on a tile sends guests to sign in, then back to the comments', async ({
+    page,
+    backend,
+  }) => {
+    const author = backend.addAccount({ username: 'author', firstName: 'Recipe', surname: 'Author' })
+    const recipePath = `/recipes/${backend.addRecipe(author.id, { title: 'Toast' }).uuid}`
+
+    await page.goto('/')
+    await page.getByRole('link', { name: 'Comments on Toast' }).first().click()
+    await expect(page).toHaveURL(`/auth?redirect=${recipePath}%23comments`)
+
+    await page.getByPlaceholder('you@example.com').fill('testuser@example.com')
+    await page.getByPlaceholder('Enter your password').fill('Password1')
+    await page.locator('form').getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).toHaveURL(`${recipePath}#comments`)
+
+    await postComment(page, 'Can I freeze this?')
+    expect(backend.comments.map((c) => c.value)).toEqual(['Can I freeze this?'])
   })
 })

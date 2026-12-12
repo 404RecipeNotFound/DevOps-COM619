@@ -13,7 +13,8 @@ const png = (name: string) => ({
 test.describe('reading a recipe', () => {
   let recipePath: string
 
-  test.beforeEach(async ({ backend }) => {
+  //opening a recipe needs an account, so these read as someone other than the author
+  test.beforeEach(async ({ page, backend }) => {
     const author = backend.addAccount({
       username: 'author',
       firstName: 'Recipe',
@@ -28,6 +29,7 @@ test.describe('reading a recipe', () => {
       ingredients: ['Bananas', 'Flour'],
     })
     recipePath = `/recipes/${recipe.uuid}`
+    await signIn(page)
   })
 
   test('opens from its tile on the home page', async ({ page }) => {
@@ -78,11 +80,27 @@ test.describe('reading a recipe', () => {
   })
 
   test('someone who does not own it is sent back from the edit page', async ({ page }) => {
-    await signIn(page)
     await page.goto(`${recipePath}/edit`)
     await expect(page).toHaveURL(`${recipePath}?section=instructions`)
     await expect(page.getByPlaceholder('e.g. Banana bread')).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Edit recipe' })).toHaveCount(0)
+  })
+})
+
+test.describe('opening a recipe when signed out', () => {
+  test('sends guests from the tile to sign in, then on to the recipe', async ({ page, backend }) => {
+    const author = backend.addAccount({ username: 'author', firstName: 'Recipe', surname: 'Author' })
+    const recipePath = `/recipes/${backend.addRecipe(author.id, { title: 'Banana bread' }).uuid}`
+
+    await page.goto('/')
+    await page.getByRole('link', { name: 'View the Banana bread recipe' }).first().click()
+    await expect(page).toHaveURL(`/auth?redirect=${recipePath}`)
+
+    await page.getByPlaceholder('you@example.com').fill('testuser@example.com')
+    await page.getByPlaceholder('Enter your password').fill('Password1')
+    await page.locator('form').getByRole('button', { name: 'Sign in' }).click()
+    await expect(page).toHaveURL(recipePath)
+    await expect(page.getByRole('heading', { name: 'Banana bread' })).toBeVisible()
   })
 })
 

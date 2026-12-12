@@ -19,6 +19,9 @@ describe('RecipeView', () => {
       firstName: 'Recipe',
       surname: 'Owner',
     }).uuid
+    //opening a recipe needs an account, so the tests read as someone other than the owner unless they say otherwise
+    backend.addAccount({ username: 'reader', firstName: 'Recipe', surname: 'Reader' })
+    await signInAs('reader')
     window.matchMedia = vi.fn<(query: string) => MediaQueryList>(
       () => ({ matches: false }) as MediaQueryList,
     )
@@ -53,6 +56,15 @@ describe('RecipeView', () => {
     })
 
   describe('reading a recipe', () => {
+    it('sends guests to sign in, and back to the recipe afterwards', async () => {
+      const recipe = toast()
+      clearSession()
+      await goTo(`/recipes/${recipe.uuid}`)
+
+      expect(router.currentRoute.value.name).toBe('guest.auth')
+      expect(router.currentRoute.value.query.redirect).toBe(`/recipes/${recipe.uuid}`)
+    })
+
     it('shows the recipe, its times and its steps', async () => {
       const recipe = toast()
       wrapper = await renderApp(`/recipes/${recipe.uuid}`)

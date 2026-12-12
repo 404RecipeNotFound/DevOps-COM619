@@ -20,12 +20,14 @@ export const guestRoutes: RouteRecordRaw[] = [
     meta: { title: 'Sign in', guestOnly: true },
   },
   {
-    //anyone can read a recipe and its comments, signing in is only needed to comment
+    //guests see recipes as tiles on the home page, but opening one needs an account: the guard sends them to
+    //sign in and brings them back here afterwards, the same as liking, favouriting or commenting does.
+    //the backend only serves the full recipe and its comments to signed in users
     path: '/recipes/:recipeId',
     name: 'guest.recipe',
     component: RecipeView,
     props: true,
-    meta: { title: 'Recipe' },
+    meta: { title: 'Recipe', requiresAuth: true },
   },
   {
     path: '/policies/privacy-policy',
