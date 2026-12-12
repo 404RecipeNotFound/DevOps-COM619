@@ -104,7 +104,7 @@ test.describe('my recipes page', () => {
       await expect(page.getByTitle('Public', { exact: true })).toBeVisible()
       await expect(page.getByRole('link', { name: 'Edit recipe' })).toBeVisible()
       //no reporting your own recipe
-      await expect(page.getByRole('link', { name: 'Report recipe' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Report recipe' })).toHaveCount(0)
       //drafts don't have comments
       await expect(page.getByRole('button', { name: 'Comments' })).toHaveCount(0)
 

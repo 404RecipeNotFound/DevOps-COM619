@@ -66,6 +66,9 @@ onBeforeUnmount(() => observer?.disconnect())
 //where rule-breaking comments get reported; the subject carries the recipe so the team can find the comment
 const reportEmail = CONFIG.contactEmail
 const reportCommentHref = reportHref(`Report a comment (recipe ${props.recipeId})`)
+//the flag on each comment also names the comment, as its id isn't shown anywhere on the page
+const reportThisCommentHref = (commentId: string) =>
+  reportHref(`Report a comment (comment ${commentId}, recipe ${props.recipeId})`)
 
 //anyone can read and write in the comment box, but posting while signed out sends them to sign in first
 //the draft is kept for this tab, so it's back in the box when sign in brings them back here
@@ -140,7 +143,7 @@ const postComment = async (body: string) => {
             Please don't share personal details.
           </p>
           <p class="font-body text-xs text-(--colour-text-muted)">
-            See a comment that breaks the rules? Report it to
+            See a comment that breaks the rules? Use the flag on the comment, or report it to
             <a :href="reportCommentHref" class="underline">{{ reportEmail }}</a
             >.
           </p>
@@ -171,6 +174,7 @@ const postComment = async (body: string) => {
             <commentItem
               :comment="comment"
               :can-manage="isOwnComment(comment)"
+              :report-href="reportThisCommentHref(comment.id)"
               :save="(body: string) => editComment(comment.id, body)"
               :remove="() => removeComment(comment.id)"
             />

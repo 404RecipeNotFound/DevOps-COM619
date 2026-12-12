@@ -4,6 +4,7 @@ import { clearSession, refreshSession } from '@/auth'
 import { addSignedInChef, useFakeBackend } from '@/testing/use-fake-backend'
 import { renderApp, goTo, router } from '@/testing/render-app'
 import type { FakeBackend } from '@/testing/fake-backend'
+import { CONFIG } from '@/config/app'
 
 describe('RecipeView', () => {
   let backend: FakeBackend
@@ -99,7 +100,10 @@ describe('RecipeView', () => {
       const recipe = toast()
       wrapper = await renderApp(`/recipes/${recipe.uuid}`)
 
-      const report = wrapper.find('a[aria-label="Report recipe"]')
+      //the flag opens a note with the address, like the comment section's banner
+      await wrapper.find('button[aria-label="Report recipe"]').trigger('click')
+      const report = wrapper.find('#report-recipe a')
+      expect(report.text()).toBe(CONFIG.contactEmail)
       expect(report.attributes('href')).toContain('mailto:')
       expect(decodeURIComponent(report.attributes('href')!)).toContain('Toast')
       expect(wrapper.find('a[aria-label="Edit recipe"]').exists()).toBe(false)
@@ -113,7 +117,7 @@ describe('RecipeView', () => {
       expect(wrapper.find('a[aria-label="Edit recipe"]').attributes('href')).toBe(
         `/recipes/${recipe.uuid}/edit?section=instructions`,
       )
-      expect(wrapper.find('a[aria-label="Report recipe"]').exists()).toBe(false)
+      expect(wrapper.find('[aria-label="Report recipe"]').exists()).toBe(false)
     })
   })
 

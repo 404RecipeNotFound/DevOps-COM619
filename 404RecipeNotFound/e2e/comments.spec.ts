@@ -54,7 +54,9 @@ test.describe('recipe comments', () => {
   test('someone else can report the recipe by email', async ({ page }) => {
     await page.goto(recipePath)
     const id = recipePath.split('/').pop()
-    await expect(page.getByRole('link', { name: 'Report recipe' })).toHaveAttribute(
+    //the flag opens a note with the address to report to, like the comment section's banner
+    await page.getByRole('button', { name: 'Report recipe' }).click()
+    await expect(page.getByRole('link', { name: '404.recipe.not.found@spudsstuff.uk' })).toHaveAttribute(
       'href',
       `mailto:404.recipe.not.found@spudsstuff.uk?subject=${encodeURIComponent(`Report a recipe: Toast (recipe ${id})`)}`,
     )

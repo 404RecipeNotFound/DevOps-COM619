@@ -75,6 +75,25 @@ describe('CommentSection component', () => {
     )
   })
 
+  it("puts a flag on someone else's comment that reports it with the comment's id", async () => {
+    const id = '00000000-0000-4000-8000-0000000000c1'
+    vi.mocked(commentService.getComments).mockResolvedValue([comment({ id })])
+    const wrapper = await mountSection()
+
+    expect(wrapper.find('a[aria-label="Report comment"]').attributes('href')).toBe(
+      `mailto:404.recipe.not.found@spudsstuff.uk?subject=${encodeURIComponent(`Report a comment (comment ${id}, recipe ${RECIPE})`)}`,
+    )
+  })
+
+  it('has no report flag on your own comment', async () => {
+    setSession(testUser({ name: 'Chef John' }))
+    vi.mocked(commentService.getComments).mockResolvedValue([comment()])
+    const wrapper = await mountSection()
+
+    expect(buttonByText(wrapper, 'Edit').exists()).toBe(true)
+    expect(wrapper.find('a[aria-label="Report comment"]').exists()).toBe(false)
+  })
+
   it('shows guests the comments and an empty state', async () => {
     const wrapper = await mountSection()
 

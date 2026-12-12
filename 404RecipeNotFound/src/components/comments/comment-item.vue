@@ -13,6 +13,8 @@ const props = defineProps<{
   comment: RecipeComment
   //whether the signed in user wrote this comment, so can edit or delete it
   canManage?: boolean
+  //mailto link for reporting this comment, with its id in the subject. not shown on your own comments
+  reportHref?: string
   save: (body: string) => Promise<void>
   remove: () => Promise<void>
 }>()
@@ -92,6 +94,17 @@ const saveEdit = async (body: string) => {
             </actionButton>
           </template>
         </div>
+
+        <!-- everyone else gets a flag that emails the team, the subject names this comment so it can be found -->
+        <a
+          v-else-if="!canManage && reportHref"
+          :href="reportHref"
+          aria-label="Report comment"
+          title="Report comment"
+          class="flex items-center justify-center ml-auto shrink-0 p-1.5 rounded-lg font-body text-xs text-(--colour-text-muted) hover:text-(--colour-accents) hover:bg-(--colour-background)"
+        >
+          <i-lucide-flag class="size-4" aria-hidden="true" />
+        </a>
       </div>
 
       <commentForm
