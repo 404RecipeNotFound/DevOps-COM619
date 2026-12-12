@@ -8,7 +8,7 @@ import {
   COMMENT_MAX_LENGTH,
   COMMENTS_PER_PAGE,
 } from '@/composables/use-comments'
-import { OTHER_AUTHOR_NAME } from '@/services/comment-service'
+import { clearAvatarCache } from '@/services/comment-service'
 import { addSignedInChef, useFakeBackend } from '@/testing/use-fake-backend'
 import type { FakeBackend } from '@/testing/fake-backend'
 
@@ -41,6 +41,7 @@ describe('useComments composable', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     clearSession()
+    clearAvatarCache()
     backend = useFakeBackend()
     const author = backend.addAccount({
       username: 'author',
@@ -56,12 +57,22 @@ describe('useComments composable', () => {
   })
 
   it('loads an empty list for a recipe with no comments', async () => {
+    await signInAs('chef')
     const { comments, loading, error, load } = useComments(recipeId)
     await load()
 
     expect(comments.value).toEqual([])
     expect(loading.value).toBe(false)
     expect(error.value).toBe('')
+  })
+
+  //the backend only shows comments to signed in users
+  it('says so when a guest tries to read them', async () => {
+    const { comments, error, load } = useComments(recipeId)
+    await load()
+
+    expect(comments.value).toEqual([])
+    expect(error.value).toBe('You need to be signed in to do that.')
   })
 
   it('adds a comment as the signed in user, newest first, and keeps it after a reload', async () => {
@@ -122,20 +133,100 @@ describe('useComments composable', () => {
     expect(backend.comments).toEqual([])
   })
 
-  it('only lets the author edit their comment, and shows a stand-in name for other people', async () => {
+  it("only lets the author edit their comment, and shows other people's names and pictures", async () => {
     await signInAs('chef')
     await useComments(recipeId).addComment('Mine')
+    backend.accounts.find((a) => a.username === 'chef')!.profilePicture = 'iVBORw0KGgo='
 
     await signInAs('someone')
-    const { comments, load, editComment, isOwnComment } = useComments(recipeId)
+    const { comments, load, editComment, isOwnComment, canDelete } = useComments(recipeId)
     await load()
 
-    expect(comments.value[0]!.authorName).toBe(OTHER_AUTHOR_NAME)
+    expect(comments.value[0]!.authorName).toBe('Chef John')
+    expect(comments.value[0]!.authorAvatarUrl).toBe('data:image/png;base64,iVBORw0KGgo=')
     expect(isOwnComment(comments.value[0]!)).toBe(false)
+    expect(canDelete(comments.value[0]!)).toBe(false)
     await expect(editComment(comments.value[0]!.id, 'Not mine')).rejects.toThrow(
       'You can only change your own comments.',
     )
     expect(comments.value[0]!.body).toBe('Mine')
+  })
+
+  it('shows Anonymous for someone who gave no name', async () => {
+    const nameless = backend.addAccount({ username: 'nameless' })
+    backend.addComment(recipeId, nameless.uuid, 'Hi')
+    await signInAs('chef')
+    const { comments, load } = useComments(recipeId)
+    await load()
+
+    expect(comments.value[0]!.authorName).toBe('Anonymous')
+  })
+
+  it('replies to a comment, and deleting the comment takes its replies with it', async () => {
+    await signInAs('chef')
+    const { comments, total, addComment, addReply, removeComment, canReply } = useComments(recipeId)
+    await addComment('Can I use margarine?')
+    const question = comments.value[0]!
+
+    await addReply(question.id, 'Yes, it works fine')
+    await addReply(question.id, 'Thanks!')
+
+    expect(comments.value).toHaveLength(1)
+    expect(comments.value[0]!.replies.map((r) => r.body)).toEqual(['Yes, it works fine', 'Thanks!'])
+    expect(comments.value[0]!.replies[0]!.parentId).toBe(question.id)
+    expect(total.value).toBe(3)
+    expect(canReply(comments.value[0]!)).toBe(true)
+    expect(canReply(comments.value[0]!.replies[0]!)).toBe(false)
+    //the backend refuses a reply to a reply
+    await expect(addReply(comments.value[0]!.replies[0]!.id, 'Nested')).rejects.toThrow(
+      'Only top-level comments can be replied to',
+    )
+
+    await removeComment(question.id)
+    expect(comments.value).toEqual([])
+    expect(backend.comments).toEqual([])
+  })
+
+  it("lets the recipe's author pin up to three comments, and delete anyone's", async () => {
+    const author = backend.accounts.find((a) => a.username === 'author')!
+    const others = backend.addAccount({ username: 'other', firstName: 'Other' })
+    for (const value of ['One', 'Two', 'Three', 'Four'])
+      backend.addComment(recipeId, others.uuid, value)
+    await signInAs('author')
+    const { comments, load, togglePin, removeComment, canPin, canDelete, isOwnComment } =
+      useComments(recipeId, author.uuid)
+    await load()
+
+    const oldest = comments.value.find((c) => c.body === 'One')!
+    expect(canPin(oldest)).toBe(true)
+    expect(canDelete(oldest)).toBe(true)
+    expect(isOwnComment(oldest)).toBe(false)
+
+    await togglePin(oldest)
+    expect(comments.value[0]).toMatchObject({ body: 'One', isPinned: true })
+    for (const body of ['Two', 'Three'])
+      await togglePin(comments.value.find((c) => c.body === body)!)
+    await expect(togglePin(comments.value.find((c) => c.body === 'Four')!)).rejects.toThrow(
+      'You can pin up to 3 comments.',
+    )
+
+    await togglePin(comments.value.find((c) => c.body === 'One')!)
+    expect(comments.value.find((c) => c.body === 'One')!.isPinned).toBe(false)
+
+    await removeComment(comments.value.find((c) => c.body === 'Four')!.id)
+    expect(backend.comments.map((c) => c.value)).not.toContain('Four')
+  })
+
+  it("doesn't let anyone else pin", async () => {
+    await signInAs('chef')
+    const author = backend.accounts.find((a) => a.username === 'author')!
+    const { comments, addComment, togglePin, canPin } = useComments(recipeId, author.uuid)
+    await addComment('Pin me')
+
+    expect(canPin(comments.value[0]!)).toBe(false)
+    await expect(togglePin(comments.value[0]!)).rejects.toThrow(
+      'You can only change your own comments.',
+    )
   })
 
   it('needs the user to be signed in to comment', async () => {

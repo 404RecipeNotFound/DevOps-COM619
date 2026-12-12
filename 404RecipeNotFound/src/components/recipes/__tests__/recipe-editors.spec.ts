@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { ref } from 'vue'
 import IngredientsEditor from '@/components/recipes/edit/recipe-ingredients-editor.vue'
 import InstructionsEditor from '@/components/recipes/edit/recipe-instructions-editor.vue'
@@ -8,6 +8,7 @@ import VisibilityToggle from '@/components/recipes/edit/recipe-visibility-toggle
 import RecipeGallery from '@/components/recipes/recipe-gallery.vue'
 import { GALLERY_MAX_BYTES } from '@/composables/use-recipe-form'
 import type { NewRecipeImage, RecipeIngredient, RecipeInstruction } from '@/services/recipe-service'
+import { catalogueIngredient } from '@/testing/fake-backend'
 
 //mounts an editor with v-model wired up, so the list it edits can be checked afterwards
 const mountEditor = <T>(component: unknown, initial: T[]) => {
@@ -29,44 +30,97 @@ const buttonByText = (wrapper: VueWrapper, text: string) =>
   wrapper.findAll('button').find((b) => b.text().includes(text))!
 
 describe('recipe ingredients editor', () => {
-  const flour: RecipeIngredient = { id: 'a', quantity: '200g', name: 'Flour' }
-  const sugar: RecipeIngredient = { id: 'b', quantity: '50g', name: 'Sugar' }
+  const ingredient = (id: string, name: string, quantity: string): RecipeIngredient => ({
+    id,
+    ingredientId: catalogueIngredient(name).uuid,
+    quantity,
+    name,
+  })
+  const flour = ingredient('a', 'All-Purpose Flour', '200g')
+  const sugar = ingredient('b', 'Caster Sugar', '50g')
 
-  it('says when there are no ingredients, and adds a blank one', async () => {
+  //the picker modal lists the catalogue
+  const picker = (wrapper: VueWrapper) => wrapper.find('[role="dialog"]')
+  const pickerOption = (wrapper: VueWrapper, name: string) =>
+    picker(wrapper)
+      .findAll('button')
+      .find((b) => b.text().startsWith(name))!
+
+  it('says when there are no ingredients, and adds one picked from the catalogue', async () => {
     const { wrapper, model } = mountEditor<RecipeIngredient>(IngredientsEditor, [])
     expect(wrapper.text()).toContain('No ingredients yet.')
+    expect(picker(wrapper).exists()).toBe(false)
 
     await buttonByText(wrapper, '+ Add ingredient').trigger('click')
+    expect(picker(wrapper).exists()).toBe(true)
+    await pickerOption(wrapper, 'Caster Sugar').trigger('click')
 
     expect(model.value).toHaveLength(1)
-    expect(model.value[0]).toMatchObject({ quantity: '', name: '' })
-    //a blank one is named by its position for screen readers
-    expect(button(wrapper, 'Delete ingredient 1').exists()).toBe(true)
+    expect(model.value[0]).toMatchObject({
+      ingredientId: catalogueIngredient('Caster Sugar').uuid,
+      name: 'Caster Sugar',
+      quantity: '',
+    })
+    expect(picker(wrapper).exists()).toBe(false)
+    expect(button(wrapper, 'Delete Caster Sugar').exists()).toBe(true)
   })
 
-  it('edits, reorders and removes ingredients', async () => {
+  it('searches the catalogue, and only offers what is in it', async () => {
+    const { wrapper, model } = mountEditor(IngredientsEditor, [flour])
+    await buttonByText(wrapper, '+ Add ingredient').trigger('click')
+    const search = picker(wrapper).find('input[type="search"]')
+
+    await search.setValue('flour')
+    const names = picker(wrapper)
+      .findAll('button:not([aria-label="Close"])')
+      .map((b) => b.text())
+    expect(names.length).toBeGreaterThan(1)
+    expect(names.every((name) => name.toLowerCase().includes('flour'))).toBe(true)
+    //already in the recipe, so it can't be added twice
+    expect(pickerOption(wrapper, 'All-Purpose Flour').attributes('disabled')).toBeDefined()
+
+    await search.setValue('dragon fruit')
+    expect(picker(wrapper).text()).toContain('Only ingredients from this list can be added.')
+    await search.trigger('keydown', { key: 'Enter' })
+    expect(model.value).toHaveLength(1)
+  })
+
+  it('picks the first match with Enter, and closes with Escape', async () => {
+    const { wrapper, model } = mountEditor<RecipeIngredient>(IngredientsEditor, [])
+    await buttonByText(wrapper, '+ Add ingredient').trigger('click')
+
+    await picker(wrapper).find('input[type="search"]').setValue('caster')
+    await picker(wrapper).find('input[type="search"]').trigger('keydown', { key: 'Enter' })
+    expect(model.value.map((i) => i.name)).toEqual(['Caster Sugar'])
+
+    await buttonByText(wrapper, '+ Add ingredient').trigger('click')
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(picker(wrapper).exists()).toBe(false)
+  })
+
+  it('edits quantities, reorders and removes ingredients', async () => {
     const { wrapper, model } = mountEditor(IngredientsEditor, [flour, sugar])
 
     await wrapper.find('input[placeholder="e.g. 200g"]').setValue('250g')
-    await wrapper.find('input[placeholder="e.g. Plain flour"]').setValue('Bread flour')
-    expect(model.value[0]).toMatchObject({ quantity: '250g', name: 'Bread flour' })
+    expect(model.value[0]).toMatchObject({ quantity: '250g', name: 'All-Purpose Flour' })
 
-    await button(wrapper, 'Move Sugar up').trigger('click')
-    expect(model.value.map((i) => i.name)).toEqual(['Sugar', 'Bread flour'])
+    await button(wrapper, 'Move Caster Sugar up').trigger('click')
+    expect(model.value.map((i) => i.name)).toEqual(['Caster Sugar', 'All-Purpose Flour'])
 
-    await button(wrapper, 'Move Sugar down').trigger('click')
-    expect(model.value.map((i) => i.name)).toEqual(['Bread flour', 'Sugar'])
+    await button(wrapper, 'Move Caster Sugar down').trigger('click')
+    expect(model.value.map((i) => i.name)).toEqual(['All-Purpose Flour', 'Caster Sugar'])
 
-    await button(wrapper, 'Delete Sugar').trigger('click')
-    expect(model.value.map((i) => i.name)).toEqual(['Bread flour'])
+    await button(wrapper, 'Delete Caster Sugar').trigger('click')
+    expect(model.value.map((i) => i.name)).toEqual(['All-Purpose Flour'])
   })
 
   it('cannot move the first item up or the last one down', () => {
     const { wrapper } = mountEditor(IngredientsEditor, [flour, sugar])
 
-    expect(button(wrapper, 'Move Flour up').attributes('disabled')).toBeDefined()
-    expect(button(wrapper, 'Move Sugar down').attributes('disabled')).toBeDefined()
-    expect(button(wrapper, 'Move Flour down').attributes('disabled')).toBeUndefined()
+    expect(button(wrapper, 'Move All-Purpose Flour up').attributes('disabled')).toBeDefined()
+    expect(button(wrapper, 'Move Caster Sugar down').attributes('disabled')).toBeDefined()
+    expect(button(wrapper, 'Move All-Purpose Flour down').attributes('disabled')).toBeUndefined()
   })
 })
 
@@ -139,7 +193,7 @@ describe('recipe gallery editor', () => {
     await vi.waitFor(() => expect(model.value).toHaveLength(2))
     expect(model.value.map((image) => image.file?.name)).toEqual(['one.png', 'two.png'])
     expect(model.value[0]!.url).toMatch(/^data:image\/png;base64,/)
-    expect(wrapper.text()).toContain('Please choose JPG, PNG or WebP images.')
+    expect(wrapper.text()).toContain('Please choose JPG or PNG images.')
   })
 
   it('rejects photos over 5MB', async () => {
@@ -171,7 +225,7 @@ describe('recipe gallery editor', () => {
     await buttonByText(wrapper, 'Replace photo').trigger('click')
     await pick(wrapper, [new File(['x'], 'a.gif', { type: 'image/gif' })])
 
-    expect(wrapper.text()).toContain('Please choose JPG, PNG or WebP images.')
+    expect(wrapper.text()).toContain('Please choose JPG or PNG images.')
     expect(model.value).toEqual([photo])
   })
 

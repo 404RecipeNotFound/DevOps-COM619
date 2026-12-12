@@ -32,9 +32,15 @@ const props = defineProps({
     type: Number,
     required: true,
   },
+  //left out when it isn't known: reading comments needs an account
   comments: {
     type: Number,
-    required: true,
+    default: undefined,
+  },
+  //the recipe's first photo, the stock picture is shown without one
+  imageUrl: {
+    type: String,
+    default: '',
   },
   //whether the signed in user already likes it
   liked: {
@@ -44,6 +50,15 @@ const props = defineProps({
   //saves a like or unlike, leave it out and the heart only changes on the page
   saveLike: {
     type: Function as PropType<(liked: boolean) => Promise<void>>,
+    default: undefined,
+  },
+  //whether the signed in user has it as a favourite
+  favourited: {
+    type: Boolean,
+    default: false,
+  },
+  saveFavourite: {
+    type: Function as PropType<(favourited: boolean) => Promise<void>>,
     default: undefined,
   },
 })
@@ -56,7 +71,7 @@ const recipeRoute = computed(() => ({ name: 'guest.recipe', params: { recipeId: 
   <article
     class="flex flex-col w-full h-full min-h-96 bg-(--tile-colour) rounded-2xl overflow-hidden shadow-sm"
   >
-    <img :src="foodImage" :alt="title" class="w-full h-48 object-center object-cover" />
+    <img :src="imageUrl || foodImage" :alt="title" class="w-full h-48 object-center object-cover" />
     <div class="flex flex-col w-full h-full px-4 py-3 sm:py-4 gap-y-3">
       <div class="flex flex-col h-12 text-(--text-recipe-heading)">
         <RouterLink :to="recipeRoute" class="w-fit hover:underline">
@@ -70,7 +85,12 @@ const recipeRoute = computed(() => ({ name: 'guest.recipe', params: { recipeId: 
 
       <div class="flex flex-row items-center gap-x-5 h-12">
         <likeCount class="h-5" :count="likes" :active="liked" :save="saveLike" />
-        <favouriteCount class="h-6" :count="favourites" />
+        <favouriteCount
+          class="h-6"
+          :count="favourites"
+          :active="favourited"
+          :save="saveFavourite"
+        />
         <RouterLink
           :to="{ ...recipeRoute, hash: '#comments' }"
           :aria-label="`Comments on ${title}`"

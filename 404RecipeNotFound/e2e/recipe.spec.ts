@@ -20,13 +20,17 @@ test.describe('reading a recipe', () => {
       firstName: 'Recipe',
       surname: 'Author',
     })
-    const recipe = backend.addRecipe(author.id, {
+    const recipe = backend.addRecipe(author.uuid, {
       title: 'Banana bread',
       description: 'Uses up the brown bananas.',
       preparationTime: 15,
       timeToCook: 60,
+      portion: 8,
       steps: ['Mash the bananas', 'Bake for an hour'],
-      ingredients: ['Bananas', 'Flour'],
+      ingredients: [
+        { name: 'Large Eggs', measurement: '2' },
+        { name: 'All-Purpose Flour', measurement: '250g' },
+      ],
     })
     recipePath = `/recipes/${recipe.uuid}`
     await signIn(page)
@@ -54,7 +58,8 @@ test.describe('reading a recipe', () => {
 
     await sections.getByRole('link', { name: /Ingredients/ }).click()
     await expect(page).toHaveURL(`${recipePath}?section=ingrediants`)
-    await expect(page.getByText('Flour')).toBeVisible()
+    await expect(page.getByText('All-Purpose Flour')).toBeVisible()
+    await expect(page.getByText('250g')).toBeVisible()
     await expect(page.getByText('Mash the bananas')).toHaveCount(0)
 
     await sections.getByRole('link', { name: /Gallery/ }).click()
@@ -76,7 +81,7 @@ test.describe('reading a recipe', () => {
   }) => {
     await page.goto('/recipes/1')
     await expect(page.getByRole('alert')).toHaveText('We could not find that recipe.')
-    expect(backend.requests.some((r) => r.path.startsWith('/recipe/recipes/1'))).toBe(false)
+    expect(backend.requests.some((r) => r.path.startsWith('/api/v1/recipe/1'))).toBe(false)
   })
 
   test('someone who does not own it is sent back from the edit page', async ({ page }) => {
@@ -88,9 +93,16 @@ test.describe('reading a recipe', () => {
 })
 
 test.describe('opening a recipe when signed out', () => {
-  test('sends guests from the tile to sign in, then on to the recipe', async ({ page, backend }) => {
-    const author = backend.addAccount({ username: 'author', firstName: 'Recipe', surname: 'Author' })
-    const recipePath = `/recipes/${backend.addRecipe(author.id, { title: 'Banana bread' }).uuid}`
+  test('sends guests from the tile to sign in, then on to the recipe', async ({
+    page,
+    backend,
+  }) => {
+    const author = backend.addAccount({
+      username: 'author',
+      firstName: 'Recipe',
+      surname: 'Author',
+    })
+    const recipePath = `/recipes/${backend.addRecipe(author.uuid, { title: 'Banana bread' }).uuid}`
 
     await page.goto('/')
     await page.getByRole('link', { name: 'View the Banana bread recipe' }).first().click()
@@ -111,7 +123,7 @@ test.describe('editing a recipe', () => {
     const recipe = backend.addRecipe(testUserId(backend), {
       title: 'Pancakes',
       steps: ['Whisk', 'Fry'],
-      ingredients: ['Eggs'],
+      ingredients: [{ name: 'Large Eggs', measurement: '2' }],
     })
     recipePath = `/recipes/${recipe.uuid}`
     await signIn(page)
@@ -128,7 +140,29 @@ test.describe('editing a recipe', () => {
 
     await expect(page).toHaveURL(`${recipePath}?section=instructions`)
     await expect(page.getByRole('heading', { name: 'Fluffy pancakes' })).toBeVisible()
-    expect(backend.recipes[0]).toMatchObject({ title: 'Fluffy pancakes', preparation_time: 10 })
+    expect(backend.recipes[0]).toMatchObject({ title: 'Fluffy pancakes', preparationTime: 10 })
+  })
+
+  test('adds an ingredient by searching the catalogue', async ({ page, backend }) => {
+    await page.goto(`${recipePath}/edit?section=ingrediants`)
+    await page.getByRole('button', { name: '+ Add ingredient' }).click()
+
+    const picker = page.getByRole('dialog', { name: 'Add an ingredient' })
+    await picker.getByLabel('Search ingredients').fill('dragon fruit')
+    await expect(picker.getByText('Only ingredients from this list can be added.')).toBeVisible()
+    await picker.getByLabel('Search ingredients').fill('caster')
+    await picker.getByRole('button', { name: /^Caster Sugar/ }).click()
+    await expect(picker).toHaveCount(0)
+
+    //a quantity is needed before it can be saved
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await expect(page.getByRole('alert')).toHaveText('Please give a quantity for Caster Sugar.')
+    await page.getByPlaceholder('e.g. 200g').last().fill('80g')
+    await page.getByRole('button', { name: 'Save changes' }).click()
+
+    await expect(page).toHaveURL(`${recipePath}?section=ingrediants`)
+    await expect(page.getByText('Caster Sugar')).toBeVisible()
+    expect(backend.recipeIngredients.map((i) => i.measurement)).toEqual(['2', '80g'])
   })
 
   test('reorders and removes steps', async ({ page, backend }) => {
@@ -165,7 +199,7 @@ test.describe('editing a recipe', () => {
 
     await expect(page).toHaveURL(`${recipePath}?section=gallery`)
     await expect(page.getByRole('img', { name: 'Stacked' })).toBeVisible()
-    expect(backend.photos.map((p) => p.order_id)).toEqual([1, 2])
+    expect(backend.photos.map((p) => p.orderId)).toEqual([1, 2])
   })
 
   test('rejects a photo of the wrong type', async ({ page }) => {
@@ -175,7 +209,7 @@ test.describe('editing a recipe', () => {
       .getByLabel('Gallery photos')
       .setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') })
 
-    await expect(page.getByRole('alert')).toHaveText('Please choose JPG, PNG or WebP images.')
+    await expect(page.getByRole('alert')).toHaveText('Please choose JPG or PNG images.')
     await expect(page.getByText('No photos yet.')).toBeVisible()
   })
 

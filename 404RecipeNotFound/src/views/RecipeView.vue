@@ -271,9 +271,10 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         >
           <labelled-input
             v-model="draft.yield"
+            type="number"
             class="col-span-2 grow"
-            label="Yield"
-            placeholder="e.g. 8 cookies"
+            label="Yield (portions)"
+            placeholder="e.g. 8"
           />
           <labelled-input v-model="draft.prepMinutes" type="number" label="Prep (mins)" />
           <labelled-input v-model="draft.cookMinutes" type="number" label="Cook (mins)" />
@@ -431,6 +432,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         v-show="commentsOpen"
         :key="recipe.id"
         :recipe-id="recipe.id"
+        :recipe-owner-id="recipe.ownerId"
         class="transition-opacity duration-500 starting:opacity-0"
         :class="pagePadding"
         @close="closeFromComments"

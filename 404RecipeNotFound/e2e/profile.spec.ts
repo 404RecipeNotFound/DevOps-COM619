@@ -32,10 +32,24 @@ test.describe('profile page', () => {
       await expect(page.getByRole('heading', { name: 'My profile' })).toBeVisible()
       await expect(page.getByRole('main').getByText('testuser@example.com')).toBeVisible()
       await expect(page.getByText('Member since')).toBeVisible()
-      //the backend has no endpoint for changing names, so the name is shown but can't be edited
-      await expect(page.getByRole('main').getByText('Test User')).toBeVisible()
-      await expect(page.getByRole('textbox')).toHaveCount(0)
+      await expect(page.getByLabel('First name')).toHaveValue('Test')
+      await expect(page.getByLabel('Surname')).toHaveValue('User')
       await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled()
+    })
+
+    test('changes the name, and the header follows', async ({ page, backend }) => {
+      await page.getByLabel('First name').fill('Sam')
+      await page.getByLabel('Surname').fill('Taylor')
+      await page.getByRole('button', { name: 'Save changes' }).click()
+
+      await expect(page.getByRole('status')).toHaveText('Your name has been updated.')
+      await expect(
+        page.getByRole('banner').getByRole('button', { name: 'Sam Taylor' }),
+      ).toBeVisible()
+      expect(backend.accounts.find((a) => a.username === 'testuser')).toMatchObject({
+        firstName: 'Sam',
+        surname: 'Taylor',
+      })
     })
 
     test('cancel throws away a picked picture', async ({ page }) => {

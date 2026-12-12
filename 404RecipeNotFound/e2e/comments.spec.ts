@@ -18,8 +18,24 @@ test.describe('recipe comments', () => {
       firstName: 'Recipe',
       surname: 'Author',
     })
-    recipePath = `/recipes/${backend.addRecipe(author.id, { title: 'Toast' }).uuid}`
+    recipePath = `/recipes/${backend.addRecipe(author.uuid, { title: 'Toast' }).uuid}`
     await signIn(page)
+  })
+
+  test('shows replies under their comment, and lets you reply', async ({ page, backend }) => {
+    const recipe = backend.recipes[0]!
+    const question = backend.addComment(recipe.uuid, recipe.authorUuid, 'Can I use margarine?')
+    await page.goto(`${recipePath}#comments`)
+
+    const thread = page.getByRole('article').filter({ hasText: 'Can I use margarine?' })
+    await thread.getByRole('button', { name: 'Reply' }).click()
+    await page.getByLabel('Reply to Recipe Author').fill('Yes, it works fine')
+    await page.getByRole('button', { name: 'Reply', exact: true }).last().click()
+
+    const replies = page.getByRole('list', { name: 'Replies to Recipe Author' })
+    await expect(replies.getByText('Yes, it works fine')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Comments (2)' })).toBeVisible()
+    expect(backend.comments.map((c) => c.parentUuid)).toEqual([null, question.uuid])
   })
 
   test('the comment icon on a recipe tile opens its comments', async ({ page }) => {
@@ -34,7 +50,9 @@ test.describe('recipe comments', () => {
     const id = recipePath.split('/').pop()
     //the flag opens a note with the address to report to, like the comment section's banner
     await page.getByRole('button', { name: 'Report recipe' }).click()
-    await expect(page.getByRole('link', { name: '404.recipe.not.found@spudsstuff.uk' })).toHaveAttribute(
+    await expect(
+      page.getByRole('link', { name: '404.recipe.not.found@spudsstuff.uk' }),
+    ).toHaveAttribute(
       'href',
       `mailto:404.recipe.not.found@spudsstuff.uk?subject=${encodeURIComponent(`Report a recipe: Toast (recipe ${id})`)}`,
     )
@@ -42,6 +60,12 @@ test.describe('recipe comments', () => {
 
   test('the comment icon on the recipe itself opens and closes them', async ({ page, backend }) => {
     await page.goto(recipePath)
+    //the home page (where signing in lands) asks for comment counts too, and those can still be on their way,
+    //so only what the recipe page itself asks for counts here
+    const fromRecipePage = () =>
+      backend.requests.filter(
+        (r) => r.path.endsWith('/comments') && !!r.headers?.referer?.includes(recipePath),
+      )
     //only the owner gets the editor, and a published recipe isn't a draft
     await expect(page.getByTitle('Public', { exact: true })).toBeVisible()
     await expect(page.getByTitle('Draft', { exact: true })).toHaveCount(0)
@@ -52,7 +76,7 @@ test.describe('recipe comments', () => {
     const heading = page.getByRole('heading', { name: 'Comments' })
     await expect(icon).toHaveAttribute('aria-expanded', 'false')
     await expect(heading).toBeHidden()
-    expect(backend.requests.filter((r) => r.path.endsWith('/comments'))).toHaveLength(0)
+    expect(fromRecipePage()).toHaveLength(0)
 
     await icon.click()
     await expect(icon).toHaveAttribute('aria-expanded', 'true')
@@ -107,15 +131,7 @@ test.describe('recipe comments', () => {
   test('shows 50 comments at a time as the reader scrolls', async ({ page, backend }) => {
     const recipe = backend.recipes[0]!
     for (let i = 1; i <= 120; i++) {
-      backend.comments.push({
-        uuid: `00000000-0000-4000-9000-${String(i).padStart(12, '0')}`,
-        recipe_uuid: recipe.uuid,
-        author_uuid: recipe.author_uuid,
-        value: `Comment number ${i}.`,
-        is_pinned: false,
-        created_at: '2026-12-01T00:00:00Z',
-        last_modified: '2026-12-01T00:00:00Z',
-      })
+      backend.addComment(recipe.uuid, recipe.authorUuid, `Comment number ${i}.`)
     }
     await page.goto(recipePath)
     await page.getByRole('button', { name: 'Comments', exact: true }).click()
@@ -199,8 +215,12 @@ test.describe('recipe comments when signed out', () => {
     page,
     backend,
   }) => {
-    const author = backend.addAccount({ username: 'author', firstName: 'Recipe', surname: 'Author' })
-    const recipePath = `/recipes/${backend.addRecipe(author.id, { title: 'Toast' }).uuid}`
+    const author = backend.addAccount({
+      username: 'author',
+      firstName: 'Recipe',
+      surname: 'Author',
+    })
+    const recipePath = `/recipes/${backend.addRecipe(author.uuid, { title: 'Toast' }).uuid}`
 
     await page.goto('/')
     await page.getByRole('link', { name: 'Comments on Toast' }).first().click()

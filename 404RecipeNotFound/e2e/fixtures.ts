@@ -1,8 +1,8 @@
 import { test as base, expect, type Page } from '@playwright/test'
 import { FakeBackend, readFiles } from '../src/testing/fake-backend'
 
-//every test gets its own in-memory backend (src/testing/fake-backend.ts), served to the page for any /api/... or /recipe/...
-//request, so the tests run without the Spring backend. Use `backend` in a test to seed data or check what was saved.
+//every test gets its own in-memory backend (src/testing/fake-backend.ts), served to the page for any /api/... request,
+//so the tests run without the Spring backend. Use `backend` in a test to seed data or check what was saved.
 //The default account is testuser@example.com / Password1, named Test User.
 export const test = base.extend<{ backend: FakeBackend }>({
   backend: [
@@ -16,12 +16,12 @@ export const test = base.extend<{ backend: FakeBackend }>({
       })
 
       await page.route(
-        (url) => url.pathname.startsWith('/api/') || url.pathname.startsWith('/recipe/'),
+        (url) => url.pathname.startsWith('/api/'),
         async (route) => {
           const request = route.request()
           const url = new URL(request.url())
           const contentType = request.headers()['content-type'] ?? ''
-          //multipart uploads (the profile picture) are parsed into files, like the unit test transport does
+          //multipart uploads (profile pictures, recipe photos) are parsed into files, like the unit test transport does
           const files = contentType.startsWith('multipart/form-data')
             ? await readFiles(
                 await new Response(request.postDataBuffer(), {

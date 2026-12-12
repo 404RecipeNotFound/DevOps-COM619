@@ -22,18 +22,26 @@ test.describe('my recipes page', () => {
       await expect(page.getByText("You haven't written any recipes yet.")).toBeVisible()
     })
 
-    test('lists only their own recipes, private ones included', async ({ page, backend }) => {
+    test('lists only their own recipes, drafts and private ones included', async ({
+      page,
+      backend,
+    }) => {
       const other = backend.addAccount({
         username: 'other',
         firstName: 'Other',
         surname: 'Cook',
       })
       backend.addRecipe(testUserId(backend), { title: 'Secret stew', isPublic: false })
+      backend.addRecipe(testUserId(backend), { title: 'Half a soup', isDraft: true })
       backend.addRecipe(other.uuid, { title: 'Not mine' })
 
       await page.reload()
       const row = page.getByRole('listitem').filter({ hasText: 'Secret stew' })
       await expect(row.getByText('Private')).toBeVisible()
+      const draft = page.getByRole('listitem').filter({ hasText: 'Half a soup' })
+      await expect(draft.getByRole('link', { name: 'Edit Half a soup' })).toHaveText(
+        /Continue editing/,
+      )
       await expect(page.getByText('Not mine')).toHaveCount(0)
     })
 
@@ -55,9 +63,11 @@ test.describe('my recipes page', () => {
       await title.fill('Buttered toast')
       await page.getByRole('button', { name: 'Save draft' }).click()
       await expect(page.getByRole('status')).toHaveText('Your draft has been saved.')
-      expect(backend.recipes).toMatchObject([{ title: 'Buttered toast', is_public: true }])
+      expect(backend.recipes).toMatchObject([
+        { title: 'Buttered toast', isPublic: true, isDraft: true },
+      ])
       //saving gives it a real page, and back skips the blank editor and goes to the list
-      await expect(page).toHaveURL(/\/recipes\/\d+\?section=instructions$/)
+      await expect(page).toHaveURL(/\/recipes\/[0-9a-f-]{36}\?section=instructions$/)
       await page.goBack()
       await expect(page).toHaveURL('/profile/recipes')
 
@@ -66,21 +76,22 @@ test.describe('my recipes page', () => {
 
       await page.getByRole('link', { name: 'Ingredients' }).click()
       await page.getByRole('button', { name: '+ Add ingredient' }).click()
-      await page.getByPlaceholder('e.g. Plain flour').fill('Bread')
+      const picker = page.getByRole('dialog', { name: 'Add an ingredient' })
+      await picker.getByLabel('Search ingredients').fill('butter')
+      await picker.getByRole('button', { name: /^Unsalted Butter/ }).click()
+      await page.getByPlaceholder('e.g. 200g').fill('1 knob')
       await page.getByRole('link', { name: 'Instructions' }).click()
       await page.getByRole('button', { name: '+ Add step' }).click()
       await page.getByPlaceholder('What should the cook do?').fill('Toast the bread and butter it.')
       await page.getByRole('switch', { name: 'Public recipe' }).click()
-      await page.getByRole('button', { name: 'Save changes' }).click()
+      //still a draft, so it saves as one
+      await page.getByRole('button', { name: 'Save draft' }).click()
 
-      //saved recipes show their comments too, which has its own loading status
-      await expect(
-        page.getByRole('status').filter({ hasText: 'Your recipe has been saved.' }),
-      ).toBeVisible()
+      await expect(page.getByRole('status')).toHaveText('Your draft has been saved.')
       await expect(page.getByTitle('Private', { exact: true })).toBeVisible()
-      expect(backend.recipes[0]?.is_public).toBe(false)
+      expect(backend.recipes[0]).toMatchObject({ isPublic: false, isDraft: true })
       expect(backend.steps.map((s) => s.instruction)).toEqual(['Toast the bread and butter it.'])
-      expect(backend.ingredients.map((i) => i.name)).toEqual(['Bread'])
+      expect(backend.recipeIngredients.map((i) => i.measurement)).toEqual(['1 knob'])
 
       //and it all comes back from the backend after a refresh
       await page.reload()
@@ -150,12 +161,12 @@ test.describe('my recipes page', () => {
 
       //opened from the recipe page
       await page.getByRole('link', { name: 'Jam toast', exact: true }).click()
-      await expect(page).toHaveURL(/\/recipes\/\d+$/)
+      await expect(page).toHaveURL(/\/recipes\/[0-9a-f-]{36}$/)
       await page.getByRole('link', { name: 'Ingredients' }).click()
       await page.getByRole('link', { name: 'Edit recipe' }).click()
-      await expect(page).toHaveURL(/\/recipes\/\d+\/edit\?section=ingrediants$/)
+      await expect(page).toHaveURL(/\/recipes\/[0-9a-f-]{36}\/edit\?section=ingrediants$/)
       await page.getByRole('button', { name: 'Cancel' }).click()
-      await expect(page).toHaveURL(/\/recipes\/\d+\?section=ingrediants$/)
+      await expect(page).toHaveURL(/\/recipes\/[0-9a-f-]{36}\?section=ingrediants$/)
     })
   })
 })

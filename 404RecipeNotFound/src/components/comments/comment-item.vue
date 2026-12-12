@@ -9,20 +9,37 @@ import commentForm from '@/components/forms/comments/comment-form.vue'
 import { useAsyncAction } from '@/composables/use-comments'
 import type { RecipeComment } from '@/services/comment-service'
 
+//one comment. A top-level comment shows its replies in the replies slot, underneath it
 const props = defineProps<{
   comment: RecipeComment
-  //whether the signed in user wrote this comment, so can edit or delete it
-  canManage?: boolean
+  //the comment's author can change the text
+  canEdit?: boolean
+  //the comment's author or the recipe's author can delete it
+  canDelete?: boolean
+  //the recipe's author can pin top-level comments
+  canPin?: boolean
+  //signed in users can reply to top-level comments
+  canReply?: boolean
   //mailto link for reporting this comment, with its id in the subject. not shown on your own comments
   reportHref?: string
   save: (body: string) => Promise<void>
   remove: () => Promise<void>
+  pin?: () => Promise<void>
+  reply?: (body: string) => Promise<void>
 }>()
 
 const editing = ref(false)
+const replying = ref(false)
 const confirmingDelete = ref(false)
 //on success the parent drops this comment from the list, so there's nothing else to do here
 const { error: deleteError, loading: deleting, run: confirmDelete } = useAsyncAction(props.remove)
+const {
+  error: pinError,
+  loading: pinning,
+  run: togglePin,
+} = useAsyncAction(() => props.pin?.() ?? Promise.resolve())
+
+const isReply = computed(() => !!props.comment.parentId)
 
 //e.g. "19 Nov 2026"
 const postedOn = computed(() =>
@@ -37,15 +54,21 @@ const saveEdit = async (body: string) => {
   await props.save(body)
   editing.value = false
 }
+
+const sendReply = async (body: string) => {
+  await props.reply?.(body)
+  replying.value = false
+}
 </script>
 
 <template>
-  <article class="flex flex-row gap-x-3 py-4">
+  <article class="flex flex-row gap-x-3" :class="isReply ? 'py-3' : 'py-4'">
     <!-- the avatar's usual background is the same colour as the page, so it needs its own to show up -->
     <userAvatar
       :src="comment.authorAvatarUrl"
       :name="comment.authorName"
-      class="size-9 text-xs bg-(--tile-colour)!"
+      class="text-xs bg-(--tile-colour)!"
+      :class="isReply ? 'size-7' : 'size-9'"
     />
 
     <div class="flex flex-col flex-1 min-w-0 gap-y-1.5">
@@ -58,15 +81,21 @@ const saveEdit = async (body: string) => {
             :meta-text="comment.updatedAt ? `${postedOn} · edited` : postedOn"
             class="text-[0.65rem] text-(--colour-text-muted)"
           />
+          <span
+            v-if="comment.isPinned"
+            class="flex flex-row items-center gap-x-1 font-body text-[0.65rem] text-(--colour-accents)"
+          >
+            <i-lucide-pin class="size-3" aria-hidden="true" />
+            Pinned
+          </span>
         </div>
 
-        <!-- edit and delete icons for the author, hidden while editing as the form has its own buttons -->
-        <div
-          v-if="canManage && !editing"
-          class="flex flex-row items-center gap-x-1 ml-auto shrink-0"
-        >
+        <!-- hidden while editing, as the form has its own buttons -->
+        <div v-if="!editing" class="flex flex-row items-center gap-x-1 ml-auto shrink-0">
           <template v-if="confirmingDelete">
-            <span class="font-body text-xs text-(--colour-text) mr-1">Delete?</span>
+            <span class="font-body text-xs text-(--colour-text) mr-1">
+              {{ comment.replies.length ? 'Delete with its replies?' : 'Delete?' }}
+            </span>
             <actionButton
               variant="danger"
               :label="deleting ? 'Deleting...' : 'Yes, delete'"
@@ -86,25 +115,39 @@ const saveEdit = async (body: string) => {
             </actionButton>
           </template>
           <template v-else>
-            <actionButton variant="link" label="Edit" @click="editing = true">
+            <actionButton
+              v-if="canPin"
+              variant="link"
+              :label="comment.isPinned ? 'Unpin' : 'Pin'"
+              :disabled="pinning"
+              :action="togglePin"
+            >
+              <i-lucide-pin-off v-if="comment.isPinned" class="size-4" />
+              <i-lucide-pin v-else class="size-4" />
+            </actionButton>
+            <actionButton v-if="canEdit" variant="link" label="Edit" @click="editing = true">
               <i-lucide-pencil class="size-4" />
             </actionButton>
-            <actionButton variant="danger" label="Delete" @click="confirmingDelete = true">
+            <actionButton
+              v-if="canDelete"
+              variant="danger"
+              label="Delete"
+              @click="confirmingDelete = true"
+            >
               <i-lucide-trash-2 class="size-4" />
             </actionButton>
+            <!-- everyone but the author gets a flag that emails the team, the subject names this comment -->
+            <a
+              v-if="!canEdit && reportHref"
+              :href="reportHref"
+              aria-label="Report comment"
+              title="Report comment"
+              class="flex items-center justify-center p-1.5 rounded-lg font-body text-xs text-(--colour-text-muted) hover:text-(--colour-accents) hover:bg-(--colour-background)"
+            >
+              <i-lucide-flag class="size-4" aria-hidden="true" />
+            </a>
           </template>
         </div>
-
-        <!-- everyone else gets a flag that emails the team, the subject names this comment so it can be found -->
-        <a
-          v-else-if="!canManage && reportHref"
-          :href="reportHref"
-          aria-label="Report comment"
-          title="Report comment"
-          class="flex items-center justify-center ml-auto shrink-0 p-1.5 rounded-lg font-body text-xs text-(--colour-text-muted) hover:text-(--colour-accents) hover:bg-(--colour-background)"
-        >
-          <i-lucide-flag class="size-4" aria-hidden="true" />
-        </a>
       </div>
 
       <commentForm
@@ -126,8 +169,29 @@ const saveEdit = async (body: string) => {
           :body-text="comment.body"
           class="text-xs sm:text-sm text-(--text-recipe-body) whitespace-pre-line wrap-break-word"
         />
-        <formError :error="deleteError" />
+        <formError :error="deleteError || pinError" />
+        <button
+          v-if="canReply && !replying"
+          type="button"
+          class="flex flex-row items-center gap-x-1 w-fit font-body text-xs text-(--colour-accents) hover:underline hover:cursor-pointer"
+          @click="replying = true"
+        >
+          <i-lucide-reply class="size-3.5" aria-hidden="true" />
+          Reply
+        </button>
       </template>
+
+      <slot name="replies" />
+
+      <commentForm
+        v-if="replying"
+        :label="`Reply to ${comment.authorName}`"
+        submit-label="Reply"
+        placeholder="Write a reply..."
+        :action="sendReply"
+        cancellable
+        @cancel="replying = false"
+      />
     </div>
   </article>
 </template>

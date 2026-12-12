@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import interactionBase from '@/components/icons/interactions/interaction-base.vue'
 
+//leave the count out when it isn't known, e.g. for signed out visitors
 defineProps({
   count: {
     type: Number,
-    required: true,
+    default: undefined,
   },
 })
 </script>

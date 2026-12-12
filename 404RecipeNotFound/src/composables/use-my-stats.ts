@@ -45,13 +45,12 @@ export const useMyStats = () => {
   const summary = computed(() => (stats.value ? summariseStats(stats.value) : null))
 
   const load = async () => {
-    const userUuid = auth.user?.id
-    if (!userUuid) return
+    if (!auth.user) return
 
     loading.value = true
     error.value = ''
     try {
-      stats.value = await getMyStats(userUuid)
+      stats.value = await getMyStats()
     } catch (e) {
       error.value = e instanceof Error ? e.message : 'Something went wrong, please try again.'
     } finally {

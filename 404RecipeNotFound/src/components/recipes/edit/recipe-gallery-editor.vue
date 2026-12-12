@@ -99,7 +99,7 @@ const onFileChange = async (event: Event) => {
     <form-error :error="error" />
     <action-button label="+ Add photos" @click="pickImages()" />
     <span class="font-body text-[0.65rem] text-(--colour-text-muted)">
-      JPG, PNG or WebP, up to 5MB each.
+      JPG or PNG, up to 5MB each, and up to 10 photos.
     </span>
     <input
       ref="fileInput"
