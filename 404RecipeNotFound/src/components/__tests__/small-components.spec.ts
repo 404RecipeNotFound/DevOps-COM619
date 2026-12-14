@@ -203,15 +203,15 @@ describe('avatars', () => {
     ['lg', 'w-12'],
     ['huge', 'w-10'],
   ])('profile avatar size %s', (size, width) => {
-    const wrapper = mount(UserProfileAvatar, { props: { name: 'Chef', size } })
+    const wrapper = mount(UserProfileAvatar, { props: { name: 'Chef', src: 'me.png', size } })
     expect(wrapper.classes()).toContain(width)
   })
 
-  it('profile avatar uses the picture when there is one, otherwise the default', () => {
+  it('profile avatar uses the picture when there is one, otherwise shows nothing', () => {
     const own = mount(UserProfileAvatar, { props: { name: 'Chef', src: 'me.png' } })
     expect(own.find('img').attributes('src')).toBe('me.png')
-    const fallback = mount(UserProfileAvatar, { props: { name: 'Chef' } })
-    expect(fallback.find('img').attributes('src')).not.toBe('')
+    const none = mount(UserProfileAvatar, { props: { name: 'Chef' } })
+    expect(none.find('img').exists()).toBe(false)
   })
 
   it('user avatar shows a picture, or up to two initials without one', () => {
