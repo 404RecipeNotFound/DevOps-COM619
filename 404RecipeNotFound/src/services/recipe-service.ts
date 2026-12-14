@@ -225,16 +225,24 @@ const fromSummary = (recipe: RecipeSummaryDto, ownerId: string): Recipe => ({
 
 const loadRecipe = async (id: string): Promise<Recipe> => fromDetail(await recipeApi.getRecipe(id))
 
-//every page of a paged list, one after another. Capped so a backend that never says "last" can't loop forever
-const allPages = async <T>(load: (page: number) => Promise<PageDto<T>>): Promise<T[]> => {
-  const rows: T[] = []
-  for (let page = 0; page < 50; page++) {
-    const result = await load(page)
-    rows.push(...result.content)
-    if (isLastPage(result) || !result.content.length) break
-  }
-  return rows
+//every page of a paged list, one after another, as each page says whether there's another.
+//Capped at 50 pages so a backend that never says "last" can't keep it going forever
+const MAX_PAGES = 50
+const allPages = async <T>(load: (page: number) => Promise<PageDto<T>>, page = 0): Promise<T[]> => {
+  const result = await load(page)
+  const finished = isLastPage(result) || !result.content.length || page + 1 >= MAX_PAGES
+  return finished ? result.content : [...result.content, ...(await allPages(load, page + 1))]
 }
+
+//runs each item in turn, starting the next only once the last has finished
+const oneAtATime = <T>(items: T[], run: (item: T) => Promise<unknown>): Promise<void> =>
+  items.reduce<Promise<void>>(
+    (previous, item) =>
+      previous.then(async () => {
+        await run(item)
+      }),
+    Promise.resolve(),
+  )
 
 const optionalNumber = (value: string) => (value.trim() ? Number(value) : null)
 
@@ -279,11 +287,11 @@ const savePhotos = async (
     keep++
   }
 
-  for (const photo of existing.slice(keep)) await photoApi.deletePhoto(recipeId, photo.uuid)
+  await oneAtATime(existing.slice(keep), (photo) => photoApi.deletePhoto(recipeId, photo.uuid))
   //one at a time on purpose: each new photo goes after the last one, so the order they finish in is their order
-  for (const image of gallery.slice(keep)) {
-    await photoApi.addPhoto(recipeId, image.file ?? dataUrlToBlob(image.url))
-  }
+  await oneAtATime(gallery.slice(keep), (image) =>
+    photoApi.addPhoto(recipeId, image.file ?? dataUrlToBlob(image.url)),
+  )
 }
 
 //puts back what the backend can't store, so the page still shows what was just typed

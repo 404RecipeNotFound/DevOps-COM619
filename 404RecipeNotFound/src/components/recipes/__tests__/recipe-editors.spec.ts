@@ -40,7 +40,7 @@ describe('recipe ingredients editor', () => {
   const sugar = ingredient('b', 'Caster Sugar', '50g')
 
   //the picker modal lists the catalogue
-  const picker = (wrapper: VueWrapper) => wrapper.find('[role="dialog"]')
+  const picker = (wrapper: VueWrapper) => wrapper.find('dialog')
   const pickerOption = (wrapper: VueWrapper, name: string) =>
     picker(wrapper)
       .findAll('button')
@@ -94,7 +94,8 @@ describe('recipe ingredients editor', () => {
     expect(model.value.map((i) => i.name)).toEqual(['Caster Sugar'])
 
     await buttonByText(wrapper, '+ Add ingredient').trigger('click')
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    //pressed in the search box, it reaches the dialog the way a real key press would
+    await picker(wrapper).find('input[type="search"]').trigger('keydown', { key: 'Escape' })
     await flushPromises()
     expect(picker(wrapper).exists()).toBe(false)
   })

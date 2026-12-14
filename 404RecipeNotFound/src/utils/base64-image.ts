@@ -17,7 +17,8 @@ export const toBase64 = (dataUrl: string) => dataUrl.slice(dataUrl.indexOf(',') 
 export const dataUrlToBlob = (dataUrl: string): Blob => {
   const type = /^data:([^;,]+)/.exec(dataUrl)?.[1] ?? 'application/octet-stream'
   const binary = atob(toBase64(dataUrl))
-  return new Blob([Uint8Array.from(binary, (char) => char.charCodeAt(0))], { type })
+  //atob gives one character per byte (0-255), so each code point is the byte itself
+  return new Blob([Uint8Array.from(binary, (char) => char.codePointAt(0) ?? 0)], { type })
 }
 
 //for image endpoints that send raw bytes, e.g. GET /api/v1/user/me/profile-picture
