@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Packaged into the WAR as WEB-INF/web.xml (see maven-war-plugin <webXml> in pom.xml).
+
+  The Vue router uses HTML5 history mode, so pages such as /policies/privacy-policy exist only in the app,
+  not as files on the server. Opening one directly (a new tab, a refresh or a bookmark) asks the server for
+  that path, and without a fallback the container answers 404. Serving index.html for any unknown path lets
+  the router load and show the right page. The sign up form's Privacy Policy and Terms of Use links open in a
+  new tab, so they depend on this.
+-->
+<web-app xmlns="http://xmlns.jcp.org/xml/ns/javaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/javaee http://xmlns.jcp.org/xml/ns/javaee/web-app_4_0.xsd"
+         version="4.0">
+
+    <display-name>404RecipeNotFound</display-name>
+
+    <welcome-file-list>
+        <welcome-file>index.html</welcome-file>
+    </welcome-file-list>
+
+    <!-- SPA fallback: unknown paths get the app shell, and the Vue router decides what to show -->
+    <error-page>
+        <error-code>404</error-code>
+        <location>/index.html</location>
+    </error-page>
+
+</web-app>
