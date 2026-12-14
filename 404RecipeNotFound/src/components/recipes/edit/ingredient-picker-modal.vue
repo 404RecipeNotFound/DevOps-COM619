@@ -19,6 +19,7 @@ const emit = defineEmits<{
 }>()
 
 const query = ref('')
+const dialog = ref<HTMLDialogElement | null>(null)
 const search = ref<HTMLInputElement | null>(null)
 const results = computed(() => searchIngredients(query.value))
 const isTaken = (ingredient: CatalogueIngredient) => props.taken.includes(ingredient.uuid)
@@ -36,9 +37,19 @@ const pickFirst = () => {
   if (first) pick(first)
 }
 
-//a native <dialog> opened with showModal keeps focus inside it and sits above the rest of the page.
-//jsdom has no showModal, so in the unit tests it's just plain markup
-const dialog = ref<HTMLDialogElement | null>(null)
+//a click on the dimmed backdrop lands on the <dialog> itself, a click inside lands on its content
+const closeOnBackdrop = (event: MouseEvent) => {
+  if (event.target === dialog.value) close()
+}
+
+//a native modal <dialog>: the browser dims the page behind it and keeps focus inside it.
+//showModal() isn't in every environment (jsdom, which the unit tests use, leaves it out), so it's opened plainly there
+const showDialog = () => {
+  const element = dialog.value
+  if (!element || element.open) return
+  if (typeof element.showModal === 'function') element.showModal()
+  else element.setAttribute('open', '')
+}
 
 //start each time with an empty search and the cursor in it, and put focus back where it was afterwards
 let returnFocus: HTMLElement | null = null
@@ -49,7 +60,7 @@ watch(
       returnFocus = document.activeElement as HTMLElement | null
       query.value = ''
       await nextTick()
-      dialog.value?.showModal?.()
+      showDialog()
       search.value?.focus()
     } else {
       returnFocus?.focus?.()
@@ -60,18 +71,17 @@ watch(
 </script>
 
 <template>
-  <!-- the content fills the dialog, so a click landing on the dialog itself is on the backdrop around it.
-       Escape asks the parent to close it, so the open prop stays in charge -->
+  <!--Escape is handled here rather than left to the browser, so the parent's open prop stays the one source of
+  truth. The padding is on the inner div, so a click on the dialog element itself is always on the backdrop-->
   <dialog
     v-if="open"
     ref="dialog"
     aria-labelledby="ingredient-picker-title"
-    class="w-full max-w-none max-h-[85vh] mx-0 mt-auto mb-0 p-0 rounded-t-2xl bg-(--colour-background) shadow-xl backdrop:bg-gray-900/60 md:max-w-lg md:m-auto md:rounded-2xl"
-    @click.self="close"
+    class="w-full max-w-full max-h-[85vh] mt-auto mb-0 p-0 rounded-t-2xl bg-(--colour-background) shadow-xl backdrop:bg-gray-900/60 md:m-auto md:max-w-lg md:rounded-2xl"
+    @click="closeOnBackdrop"
     @keydown.esc.prevent="close"
-    @cancel.prevent="close"
   >
-    <div class="flex flex-col max-h-[85vh] gap-y-3 p-4 md:p-6">
+    <div class="flex flex-col w-full max-h-[85vh] gap-y-3 p-4 md:p-6">
       <div class="flex flex-row items-center justify-between">
         <h2 id="ingredient-picker-title" class="font-heading text-xl text-(--colour-accents)">
           Add an ingredient
