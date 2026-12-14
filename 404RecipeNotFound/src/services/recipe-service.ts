@@ -139,17 +139,22 @@ export const isUnsaved = (recipe: Recipe) => !recipe.id
 
 const NOT_FOUND = 'We could not find that recipe.'
 
+//what to tell the user for each status the backend gives back
 //the backend's own reason is used for a 400, as it says exactly what was wrong ("A published recipe needs a yield")
+const STATUS_MESSAGES: Record<number, (e: ApiError, reading: boolean) => string> = {
+  400: (e) => `Your recipe was not accepted: ${e.message}`,
+  401: () => 'You need to be signed in to do that.',
+  //a draft or private recipe is a 403 to anyone but its author, which to them is the same as not existing
+  403: (_e, reading) => (reading ? NOT_FOUND : 'You can only edit recipes you own.'),
+  404: () => NOT_FOUND,
+  413: () => 'One of your photos is too large, please choose one under 5MB.',
+}
+
+//anything else (a 409, a network error) already carries a message fit to show, so it's passed on as it is
 const errorMessage = (e: unknown, { reading = false } = {}): string => {
   if (e instanceof ApiError) {
-    if (e.status === 401) return 'You need to be signed in to do that.'
-    //a draft or private recipe is a 403 to anyone but its author, which to them is the same as not existing
-    if (e.status === 403) return reading ? NOT_FOUND : 'You can only edit recipes you own.'
-    if (e.status === 404) return NOT_FOUND
-    if (e.status === 400) return `Your recipe was not accepted: ${e.message}`
-    if (e.status === 409) return e.message
-    if (e.status === 413) return 'One of your photos is too large, please choose one under 5MB.'
-    if (e.isNetworkError) return e.message
+    const forStatus = STATUS_MESSAGES[e.status]
+    if (forStatus) return forStatus(e, reading)
   }
   return e instanceof Error ? e.message : 'Something went wrong, please try again.'
 }

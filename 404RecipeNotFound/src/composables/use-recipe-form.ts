@@ -86,6 +86,59 @@ const toDraft = (recipe: Recipe | null): RecipeDraft => ({
 const isWholeNumber = (value: string | number) => /^\d+$/.test(String(value).trim())
 const isBlank = (value: string | number) => !String(value).trim()
 
+//the checks behind validate in useRecipeForm, each returns an error message for the first problem found, otherwise an empty string
+const validateDetails = ({ title, prepMinutes, cookMinutes, yield: recipeYield }: RecipeDraft) => {
+  if (!title.trim()) return 'Please give your recipe a title.'
+  if (title.trim().length > TITLE_MAX_LENGTH)
+    return `Your title must be ${TITLE_MAX_LENGTH} characters or fewer.`
+  if (!isWholeNumber(prepMinutes) || !isWholeNumber(cookMinutes))
+    return 'Prep and cook times must be whole numbers of minutes.'
+  if (Number(prepMinutes) > MAX_MINUTES || Number(cookMinutes) > MAX_MINUTES)
+    return `Prep and cook times can be at most ${MAX_MINUTES} minutes (24 hours).`
+  if (!isBlank(recipeYield) && (!isWholeNumber(recipeYield) || Number(recipeYield) < 1))
+    return 'The yield must be a whole number of at least 1.'
+  return ''
+}
+
+const validateIngredients = (ingredients: RecipeDraft['ingredients']) => {
+  const unpicked = ingredients.findIndex((item) => !item.ingredientId)
+  if (unpicked !== -1) return `Please choose an ingredient for row ${unpicked + 1}.`
+  const noQuantity = ingredients.findIndex((item) => !item.quantity.trim())
+  if (noQuantity !== -1) return `Please give a quantity for ${ingredients[noQuantity]!.name}.`
+  const longQuantity = ingredients.findIndex(
+    (item) => item.quantity.trim().length > MEASUREMENT_MAX_LENGTH,
+  )
+  if (longQuantity !== -1)
+    return `The quantity for ${ingredients[longQuantity]!.name} must be ${MEASUREMENT_MAX_LENGTH} characters or fewer.`
+  const repeated = ingredients.findIndex(
+    (item, index) =>
+      ingredients.findIndex((other) => other.ingredientId === item.ingredientId) !== index,
+  )
+  if (repeated !== -1) return `${ingredients[repeated]!.name} is in the list twice.`
+  return ''
+}
+
+const validateInstructions = (instructions: RecipeDraft['instructions']) => {
+  const blankInstruction = instructions.findIndex((item) => !item.body.trim())
+  if (blankInstruction !== -1) return `Step ${blankInstruction + 1} needs some instructions.`
+  return ''
+}
+
+const validateGallery = (gallery: RecipeDraft['gallery']) => {
+  if (gallery.some((image) => !image.url)) return 'One of your gallery images is missing.'
+  if (gallery.length > GALLERY_MAX_IMAGES)
+    return `A recipe can have at most ${GALLERY_MAX_IMAGES} photos.`
+  return ''
+}
+
+//a draft can be saved half finished, these only apply once others can see it
+const validateForPublishing = ({ ingredients, instructions, yield: recipeYield }: RecipeDraft) => {
+  if (!ingredients.length) return 'Add at least one ingredient before publishing.'
+  if (!instructions.length) return 'Add at least one step before publishing.'
+  if (isBlank(recipeYield)) return 'Add a yield before publishing.'
+  return ''
+}
+
 //all the state and logic behind editing a recipe, so the view only has to worry about the template
 export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
   const auth = useAuthStore()
@@ -138,46 +191,13 @@ export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
   //returns an error message for the first problem found, otherwise an empty string
   //a draft can be saved half finished, but a recipe needs ingredients and steps before anyone else sees it
   //these follow the backend's own rules (RecipePolicy), so a save it would refuse is caught here first
-  const validate = (publishing: boolean) => {
-    const { title, prepMinutes, cookMinutes, ingredients, instructions, gallery } = draft.value
-    const recipeYield = draft.value.yield
-    if (!title.trim()) return 'Please give your recipe a title.'
-    if (title.trim().length > TITLE_MAX_LENGTH)
-      return `Your title must be ${TITLE_MAX_LENGTH} characters or fewer.`
-    if (!isWholeNumber(prepMinutes) || !isWholeNumber(cookMinutes))
-      return 'Prep and cook times must be whole numbers of minutes.'
-    if (Number(prepMinutes) > MAX_MINUTES || Number(cookMinutes) > MAX_MINUTES)
-      return `Prep and cook times can be at most ${MAX_MINUTES} minutes (24 hours).`
-    if (!isBlank(recipeYield) && (!isWholeNumber(recipeYield) || Number(recipeYield) < 1))
-      return 'The yield must be a whole number of at least 1.'
-
-    const unpicked = ingredients.findIndex((item) => !item.ingredientId)
-    if (unpicked !== -1) return `Please choose an ingredient for row ${unpicked + 1}.`
-    const noQuantity = ingredients.findIndex((item) => !item.quantity.trim())
-    if (noQuantity !== -1) return `Please give a quantity for ${ingredients[noQuantity]!.name}.`
-    const longQuantity = ingredients.findIndex(
-      (item) => item.quantity.trim().length > MEASUREMENT_MAX_LENGTH,
-    )
-    if (longQuantity !== -1)
-      return `The quantity for ${ingredients[longQuantity]!.name} must be ${MEASUREMENT_MAX_LENGTH} characters or fewer.`
-    const repeated = ingredients.findIndex(
-      (item, index) =>
-        ingredients.findIndex((other) => other.ingredientId === item.ingredientId) !== index,
-    )
-    if (repeated !== -1) return `${ingredients[repeated]!.name} is in the list twice.`
-
-    const blankInstruction = instructions.findIndex((item) => !item.body.trim())
-    if (blankInstruction !== -1) return `Step ${blankInstruction + 1} needs some instructions.`
-
-    if (gallery.some((image) => !image.url)) return 'One of your gallery images is missing.'
-    if (gallery.length > GALLERY_MAX_IMAGES)
-      return `A recipe can have at most ${GALLERY_MAX_IMAGES} photos.`
-
-    if (publishing && !ingredients.length) return 'Add at least one ingredient before publishing.'
-    if (publishing && !instructions.length) return 'Add at least one step before publishing.'
-    if (publishing && isBlank(recipeYield)) return 'Add a yield before publishing.'
-    return ''
-  }
+  //each part of the form is checked in turn, in the order it appears on the page
+  const validate = (publishing: boolean) =>
+    validateDetails(draft.value) ||
+    validateIngredients(draft.value.ingredients) ||
+    validateInstructions(draft.value.instructions) ||
+    validateGallery(draft.value.gallery) ||
+    (publishing ? validateForPublishing(draft.value) : '')
 
   //returns true once the recipe has been saved, so the view knows it can leave edit mode
   //publish: true also takes the recipe out of draft
