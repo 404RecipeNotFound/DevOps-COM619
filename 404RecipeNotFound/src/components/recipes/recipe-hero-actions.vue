@@ -101,18 +101,17 @@ const onClass = 'bg-(--colour-accents) text-(--accent-text-colour)'
       >
         <i-lucide-flag class="size-5" aria-hidden="true" />
       </button>
-      <div
+      <output
         v-if="reportOpen"
         id="report-recipe"
-        role="status"
-        class="absolute right-0 top-full z-20 mt-2 w-64 rounded-md border border-(--colour-header-border) bg-(--colour-header) px-4 py-3 shadow-md"
+        class="absolute right-0 top-full z-20 block mt-2 w-64 rounded-md border border-(--colour-header-border) bg-(--colour-header) px-4 py-3 shadow-md"
       >
         <p class="font-body text-xs text-(--colour-text)">
           See a recipe that breaks the rules? Report it to
           <a :href="reportHref" class="underline break-all">{{ reportEmail }}</a
           >.
         </p>
-      </div>
+      </output>
     </div>
   </div>
 </template>

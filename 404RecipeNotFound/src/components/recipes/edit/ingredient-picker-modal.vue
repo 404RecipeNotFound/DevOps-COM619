@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { searchIngredients, type CatalogueIngredient } from '@/data/ingredients'
 
 //a searchable list of the ingredients the backend knows about (src/data/ingredients.ts). Only these can go in a
@@ -19,6 +19,7 @@ const emit = defineEmits<{
 }>()
 
 const query = ref('')
+const dialog = ref<HTMLDialogElement | null>(null)
 const search = ref<HTMLInputElement | null>(null)
 const results = computed(() => searchIngredients(query.value))
 const isTaken = (ingredient: CatalogueIngredient) => props.taken.includes(ingredient.uuid)
@@ -36,8 +37,18 @@ const pickFirst = () => {
   if (first) pick(first)
 }
 
-const onKeydown = (event: KeyboardEvent) => {
-  if (event.key === 'Escape') close()
+//a click on the dimmed backdrop lands on the <dialog> itself, a click inside lands on its content
+const closeOnBackdrop = (event: MouseEvent) => {
+  if (event.target === dialog.value) close()
+}
+
+//a native modal <dialog>: the browser dims the page behind it and keeps focus inside it.
+//showModal() isn't in every environment (jsdom, which the unit tests use, leaves it out), so it's opened plainly there
+const showDialog = () => {
+  const element = dialog.value
+  if (!element || element.open) return
+  if (typeof element.showModal === 'function') element.showModal()
+  else element.setAttribute('open', '')
 }
 
 //start each time with an empty search and the cursor in it, and put focus back where it was afterwards
@@ -48,31 +59,29 @@ watch(
     if (open) {
       returnFocus = document.activeElement as HTMLElement | null
       query.value = ''
-      document.addEventListener('keydown', onKeydown)
       await nextTick()
+      showDialog()
       search.value?.focus()
     } else {
-      document.removeEventListener('keydown', onKeydown)
       returnFocus?.focus?.()
     }
   },
   { immediate: true },
 )
-onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <div
+  <!--Escape is handled here rather than left to the browser, so the parent's open prop stays the one source of
+  truth. The padding is on the inner div, so a click on the dialog element itself is always on the backdrop-->
+  <dialog
     v-if="open"
-    class="fixed inset-0 z-50 flex items-end justify-center bg-gray-900/60 p-0 md:items-center md:p-6"
-    @click.self="close"
+    ref="dialog"
+    aria-labelledby="ingredient-picker-title"
+    class="w-full max-w-full max-h-[85vh] mt-auto mb-0 p-0 rounded-t-2xl bg-(--colour-background) shadow-xl backdrop:bg-gray-900/60 md:m-auto md:max-w-lg md:rounded-2xl"
+    @click="closeOnBackdrop"
+    @keydown.esc.prevent="close"
   >
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="ingredient-picker-title"
-      class="flex flex-col w-full max-h-[85vh] gap-y-3 rounded-t-2xl bg-(--colour-background) p-4 shadow-xl md:max-w-lg md:rounded-2xl md:p-6"
-    >
+    <div class="flex flex-col w-full max-h-[85vh] gap-y-3 p-4 md:p-6">
       <div class="flex flex-row items-center justify-between">
         <h2 id="ingredient-picker-title" class="font-heading text-xl text-(--colour-accents)">
           Add an ingredient
@@ -124,5 +133,5 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
         </li>
       </ul>
     </div>
-  </div>
+  </dialog>
 </template>

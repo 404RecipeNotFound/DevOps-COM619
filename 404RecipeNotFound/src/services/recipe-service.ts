@@ -279,11 +279,17 @@ const savePhotos = async (
     keep++
   }
 
-  for (const photo of existing.slice(keep)) await photoApi.deletePhoto(recipeId, photo.uuid)
-  //one at a time on purpose: each new photo goes after the last one, so the order they finish in is their order
-  for (const image of gallery.slice(keep)) {
-    await photoApi.addPhoto(recipeId, image.file ?? dataUrlToBlob(image.url))
-  }
+  //deleting doesn't depend on order, so they can all go at once
+  await Promise.all(existing.slice(keep).map((photo) => photoApi.deletePhoto(recipeId, photo.uuid)))
+  //uploads are chained one after another on purpose: the backend puts each new photo after the last one, so the
+  //order they finish in is their order. Sent all at once, they could land in any order
+  await gallery
+    .slice(keep)
+    .reduce<Promise<unknown>>(
+      (previous, image) =>
+        previous.then(() => photoApi.addPhoto(recipeId, image.file ?? dataUrlToBlob(image.url))),
+      Promise.resolve(),
+    )
 }
 
 //puts back what the backend can't store, so the page still shows what was just typed

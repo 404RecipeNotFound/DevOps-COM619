@@ -40,7 +40,8 @@ describe('recipe ingredients editor', () => {
   const sugar = ingredient('b', 'Caster Sugar', '50g')
 
   //the picker modal lists the catalogue
-  const picker = (wrapper: VueWrapper) => wrapper.find('[role="dialog"]')
+  //a native <dialog>, so screen readers get its role and name without ARIA attributes
+  const picker = (wrapper: VueWrapper) => wrapper.find('dialog')
   const pickerOption = (wrapper: VueWrapper, name: string) =>
     picker(wrapper)
       .findAll('button')
@@ -94,8 +95,23 @@ describe('recipe ingredients editor', () => {
     expect(model.value.map((i) => i.name)).toEqual(['Caster Sugar'])
 
     await buttonByText(wrapper, '+ Add ingredient').trigger('click')
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await picker(wrapper).find('input[type="search"]').trigger('keydown', { key: 'Escape' })
     await flushPromises()
+    expect(picker(wrapper).exists()).toBe(false)
+  })
+
+  it('is a labelled dialog that closes from the backdrop, but not from a click inside it', async () => {
+    const { wrapper } = mountEditor<RecipeIngredient>(IngredientsEditor, [])
+    await buttonByText(wrapper, '+ Add ingredient').trigger('click')
+    const dialog = picker(wrapper)
+    const title = dialog.find(`#${dialog.attributes('aria-labelledby')}`)
+    expect(title.text()).toBe('Add an ingredient')
+
+    await dialog.find('input[type="search"]').trigger('click')
+    expect(picker(wrapper).exists()).toBe(true)
+
+    //a click on the dialog element itself is a click on its backdrop
+    await dialog.trigger('click')
     expect(picker(wrapper).exists()).toBe(false)
   })
 
