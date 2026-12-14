@@ -1,10 +1,10 @@
 //Shapes for /api/v1/policies, matching PolicyController in COM619-Controller.
 
-//the kebab-case names the backend serves, also the last path segment.
-//The three Online Safety Act assessments answer 404 until the team has published them
+//the kebab-case names the backend serves, also the last path segment
 export type PolicyName =
   | 'privacy-policy'
   | 'terms-of-use'
+  //Online Safety Act assessments
   | 'illegal-content-risk-assessment'
   | 'childrens-access-assessment'
   | 'childrens-risk-assessment'

@@ -32,6 +32,12 @@ test.describe('policy pages', () => {
     await footer.getByRole('link', { name: 'Terms of Use' }).click()
     await expect(page).toHaveURL('/policies/terms-of-use')
     await expect(page.getByRole('heading', { name: 'Terms of Use' })).toBeVisible()
+
+    await footer.getByRole('link', { name: 'Online Safety' }).click()
+    await expect(page).toHaveURL('/policies/online-safety')
+    await page.getByRole('link', { name: "Children's Risk Assessment" }).click()
+    await expect(page).toHaveURL('/policies/childrens-risk-assessment')
+    await expect(page.getByRole('heading', { name: "Children's Risk Assessment" })).toBeVisible()
   })
 })
 
