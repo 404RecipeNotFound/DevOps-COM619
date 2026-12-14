@@ -1,0 +1,3 @@
+# 404RecipeNotFound is a student project and should not appear in search results
+User-agent: *
+Disallow: /

@@ -1,0 +1,133 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import headingText from '@/components/text/heading-text.vue'
+import userAvatar from '@/components/icons/user-avatar.vue'
+import labelledInput from '@/components/forms/inputs/labelled-input.vue'
+import { useAuthStore } from '@/stores/auth'
+import { useProfileForm, AVATAR_TYPES, NAME_MAX_LENGTH } from '@/composables/use-profile-form'
+
+const auth = useAuthStore()
+const {
+  firstName,
+  surname,
+  error,
+  success,
+  loading,
+  avatarSrc,
+  displayName,
+  memberSince,
+  hasChanges,
+  selectAvatar,
+  reset,
+  submit,
+} = useProfileForm()
+
+const fileInput = ref<HTMLInputElement | null>(null)
+
+const onFileChange = (event: Event) => {
+  const input = event.target as HTMLInputElement
+  selectAvatar(input.files?.[0])
+  //reset so picking the same file again still triggers a change
+  input.value = ''
+}
+</script>
+
+<template>
+  <div class="flex flex-col w-full max-w-4xl">
+    <heading-text heading-text="My profile" class="text-4xl text-(--colour-accents) mb-2" />
+    <p class="font-body text-xs text-(--colour-text-muted) mb-6">
+      A few details to make this space your own.
+    </p>
+
+    <form class="flex flex-col gap-y-5" novalidate @submit.prevent="submit">
+      <!-- profile picture, stacked on mobile and side by side on desktop -->
+      <div class="flex flex-col items-start gap-3 md:flex-row md:items-center md:gap-5">
+        <user-avatar
+          :src="avatarSrc"
+          :name="displayName"
+          alt="Your profile picture"
+          class="size-14 text-xl md:size-17 md:text-2xl"
+        />
+        <div class="flex flex-col gap-y-1">
+          <span class="auth-label">Profile photo</span>
+          <button
+            type="button"
+            class="flex flex-row items-center gap-x-1.5 font-body text-xs text-(--colour-accents) underline underline-offset-2 hover:cursor-pointer"
+            @click="fileInput?.click()"
+          >
+            <i-lucide-camera class="size-3.5" />
+            Change photo
+          </button>
+        </div>
+        <input
+          ref="fileInput"
+          type="file"
+          :accept="AVATAR_TYPES.join(',')"
+          class="hidden"
+          aria-label="Profile picture"
+          @change="onFileChange"
+        />
+      </div>
+
+      <hr class="md:hidden border-(--colour-header-border)" />
+
+      <!-- both names together: the backend won't take just one -->
+      <div class="flex flex-col gap-3 md:flex-row">
+        <labelled-input
+          v-model="firstName"
+          class="grow"
+          label="First name"
+          placeholder="e.g. Sam"
+          autofill="given-name"
+          :maxlength="NAME_MAX_LENGTH"
+        />
+        <labelled-input
+          v-model="surname"
+          class="grow"
+          label="Surname"
+          placeholder="e.g. Taylor"
+          autofill="family-name"
+          :maxlength="NAME_MAX_LENGTH"
+        />
+      </div>
+
+      <dl class="flex flex-col gap-y-5">
+        <div class="flex flex-col gap-y-2">
+          <dt class="auth-label">Email address</dt>
+          <dd class="font-body text-xs text-(--colour-text)">{{ auth.user?.email }}</dd>
+        </div>
+        <div v-if="memberSince" class="flex flex-col gap-y-2">
+          <dt class="auth-label">Member since</dt>
+          <dd class="font-body text-xs text-(--colour-text)">{{ memberSince }}</dd>
+        </div>
+      </dl>
+
+      <p v-if="error" role="alert" class="font-body text-xs text-red-700 dark:text-red-400">
+        {{ error }}
+      </p>
+      <output v-if="success" class="block font-body text-xs text-green-700 dark:text-green-400">
+        {{ success }}
+      </output>
+
+      <!-- save sits on top on mobile, and to the right on desktop -->
+      <div
+        class="flex flex-col-reverse gap-3 pt-5 border-t border-(--colour-header-border) md:flex-row md:justify-end"
+      >
+        <button
+          type="button"
+          class="py-2.5 px-4 rounded-lg border border-(--colour-header-border) font-body text-xs text-(--colour-accents) hover:cursor-pointer"
+          @click="reset"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          :disabled="loading || !hasChanges"
+          class="py-2.5 px-4 rounded-lg bg-(--colour-accents) text-(--accent-text-colour) font-body text-xs hover:cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+        >
+          {{ loading ? 'Please wait...' : 'Save changes' }}
+        </button>
+      </div>
+    </form>
+  </div>
+</template>
