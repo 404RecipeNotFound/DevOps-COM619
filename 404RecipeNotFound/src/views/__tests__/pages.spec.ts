@@ -303,6 +303,41 @@ describe('error and policy pages', () => {
     expect(backend.requests.map((r) => r.path)).toContain(`/api/v1${path}`)
   })
 
+  it.each([
+    ['/policies/illegal-content-risk-assessment', 'Illegal Content Risk Assessment'],
+    ['/policies/childrens-access-assessment', "Children's Access Assessment"],
+    ['/policies/childrens-risk-assessment', "Children's Risk Assessment"],
+  ])('shows the %s assessment from the backend to signed out visitors', async (path, heading) => {
+    wrapper = await renderApp(path)
+    await vi.waitFor(() => expect(wrapper!.find('section h2').exists()).toBe(true))
+    expect(router.currentRoute.value.path).toBe(path)
+    expect(wrapper.findAll('h1, h2').map((h) => h.text())).toContain(heading)
+    expect(backend.requests.map((r) => r.path)).toContain(`/api/v1${path}`)
+  })
+
+  it('lists the online safety assessments, each linking to its page', async () => {
+    wrapper = await renderApp('/')
+    await wrapper
+      .find('nav[aria-label="Legal and policies"]')
+      .findAll('a')
+      .find((a) => a.text() === 'Online Safety')!
+      .trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/policies/online-safety')
+
+    const links = wrapper.find('section ul').findAll('a')
+    expect(links.map((a) => a.text())).toEqual([
+      'Illegal Content Risk Assessment',
+      "Children's Access Assessment",
+      "Children's Risk Assessment",
+    ])
+    expect(links.map((a) => a.attributes('href'))).toEqual([
+      '/policies/illegal-content-risk-assessment',
+      '/policies/childrens-access-assessment',
+      '/policies/childrens-risk-assessment',
+    ])
+  })
+
   it('says when a policy has not been published yet, and never renders HTML from it', async () => {
     backend.policies['terms-of-use'] = ''
     backend.policies['privacy-policy'] =

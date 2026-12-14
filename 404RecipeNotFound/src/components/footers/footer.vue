@@ -24,7 +24,7 @@ defineProps({
           </span>
         </div>
 
-        <nav aria-label="Legal and policies" class="flex items-center gap-4">
+        <nav aria-label="Legal and policies" class="flex flex-wrap items-center gap-x-4 gap-y-1">
           <RouterLink
             :to="{ name: 'guest.privacy-policy' }"
             class="underline underline-offset-2 hover:text-(--colour-accents) transition-colors"
@@ -37,14 +37,20 @@ defineProps({
           >
             Terms of Use
           </RouterLink>
+          <RouterLink
+            :to="{ name: 'guest.online-safety' }"
+            class="underline underline-offset-2 hover:text-(--colour-accents) transition-colors"
+          >
+            Online Safety
+          </RouterLink>
           <span class="opacity-65">&copy; {{ year }}</span>
         </nav>
       </div>
 
       <!-- Disclaimer directly below -->
       <p class="text-[11px] opacity-70 leading-snug">
-        <strong>Disclaimer:</strong> Recipes are user-submitted and unverified; users are responsible
-        for checking allergens and safe food preparation.
+        <strong>Disclaimer:</strong> Recipes are user-submitted and unverified; users are
+        responsible for checking allergens and safe food preparation.
       </p>
     </div>
   </footer>

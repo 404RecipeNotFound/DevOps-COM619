@@ -5,6 +5,10 @@ import AuthView from '../views/AuthView.vue'
 import RecipeView from '../views/RecipeView.vue'
 import PrivacyPolicy from '@/views/PrivacyPolicy.vue'
 import TermsOfUse from '@/views/TermsOfUse.vue'
+import OnlineSafety from '@/views/OnlineSafety.vue'
+import IllegalContentRiskAssessment from '@/views/IllegalContentRiskAssessment.vue'
+import ChildrensAccessAssessment from '@/views/ChildrensAccessAssessment.vue'
+import ChildrensRiskAssessment from '@/views/ChildrensRiskAssessment.vue'
 
 export const guestRoutes: RouteRecordRaw[] = [
   {
@@ -42,5 +46,30 @@ export const guestRoutes: RouteRecordRaw[] = [
     component: TermsOfUse,
     props: true,
     meta: { title: 'Terms of Use' },
+  },
+  //Online Safety Act assessments, public like the policies
+  {
+    path: '/policies/online-safety',
+    name: 'guest.online-safety',
+    component: OnlineSafety,
+    meta: { title: 'Online Safety' },
+  },
+  {
+    path: '/policies/illegal-content-risk-assessment',
+    name: 'guest.illegal-content-risk-assessment',
+    component: IllegalContentRiskAssessment,
+    meta: { title: 'Illegal Content Risk Assessment' },
+  },
+  {
+    path: '/policies/childrens-access-assessment',
+    name: 'guest.childrens-access-assessment',
+    component: ChildrensAccessAssessment,
+    meta: { title: "Children's Access Assessment" },
+  },
+  {
+    path: '/policies/childrens-risk-assessment',
+    name: 'guest.childrens-risk-assessment',
+    component: ChildrensRiskAssessment,
+    meta: { title: "Children's Risk Assessment" },
   },
 ]

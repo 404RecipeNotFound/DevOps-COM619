@@ -175,6 +175,12 @@ export const DEFAULT_POLICIES: Record<string, string> = {
   'privacy-policy':
     '# Privacy Policy\n\n## 1. Who operates this service?\n\nA **student** project.\n',
   'terms-of-use': '# Terms of Use\n\n## 1. About this service\n\n- Be kind\n- Cook safely\n',
+  'illegal-content-risk-assessment':
+    '# Illegal Content Risk Assessment\n\n## Step 1: The service\n\nA recipe site.\n',
+  'childrens-access-assessment':
+    "# Children's Access Assessment\n\n## Stage 1: Can children access it?\n\nYes.\n",
+  'childrens-risk-assessment':
+    "# Children's Risk Assessment\n\n## Step 1: The service\n\nLow risk.\n",
 }
 
 //the files in a multipart body, as Base64, so handle() can stay synchronous
