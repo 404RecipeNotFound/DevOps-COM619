@@ -1,6 +1,5 @@
 export * from './types'
 export * from './session'
-export * from './api'
 export * from './login'
 export * from './register'
 export * from './logout'

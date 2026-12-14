@@ -12,8 +12,10 @@ import { useAuthStore } from '@/stores/auth'
 import { CONFIG, reportHref } from '@/config/app'
 
 //drop this onto any recipe page, e.g. <comment-section :recipe-id="recipe.id" />
+//recipeOwnerId lets the recipe's author pin comments and delete anyone's
 const props = defineProps<{
   recipeId: string
+  recipeOwnerId?: string
 }>()
 
 defineEmits<{
@@ -27,16 +29,22 @@ const route = useRoute()
 const {
   comments,
   visibleComments,
+  total,
   hasMore,
   showMore,
   loading,
   error,
   load,
   addComment,
+  addReply,
   editComment,
+  togglePin,
   removeComment,
   isOwnComment,
-} = useComments(props.recipeId)
+  canDelete,
+  canPin,
+  canReply,
+} = useComments(props.recipeId, () => props.recipeOwnerId ?? '')
 
 onMounted(load)
 
@@ -106,7 +114,7 @@ const postComment = async (body: string) => {
       >
         <headingText
           id="comments-heading"
-          :heading-text="comments.length ? `Comments (${comments.length})` : 'Comments'"
+          :heading-text="total ? `Comments (${total})` : 'Comments'"
           :heading-number="2"
           class="text-(--colour-accents) text-2xl md:text-3xl"
         />
@@ -173,11 +181,34 @@ const postComment = async (body: string) => {
           <li v-for="comment in visibleComments" :key="comment.id">
             <commentItem
               :comment="comment"
-              :can-manage="isOwnComment(comment)"
+              :can-edit="isOwnComment(comment)"
+              :can-delete="canDelete(comment)"
+              :can-pin="canPin(comment)"
+              :can-reply="canReply(comment)"
               :report-href="reportThisCommentHref(comment.id)"
               :save="(body: string) => editComment(comment.id, body)"
               :remove="() => removeComment(comment.id)"
-            />
+              :pin="() => togglePin(comment)"
+              :reply="(body: string) => addReply(comment.id, body)"
+            >
+              <template v-if="comment.replies.length" #replies>
+                <ul
+                  :aria-label="`Replies to ${comment.authorName}`"
+                  class="flex flex-col divide-y divide-(--colour-header-border) border-l-2 border-(--colour-header-border) pl-3"
+                >
+                  <li v-for="reply in comment.replies" :key="reply.id">
+                    <commentItem
+                      :comment="reply"
+                      :can-edit="isOwnComment(reply)"
+                      :can-delete="canDelete(reply)"
+                      :report-href="reportThisCommentHref(reply.id)"
+                      :save="(body: string) => editComment(reply.id, body)"
+                      :remove="() => removeComment(reply.id)"
+                    />
+                  </li>
+                </ul>
+              </template>
+            </commentItem>
           </li>
         </ul>
         <div v-if="hasMore" ref="listEnd" class="h-px" aria-hidden="true" />

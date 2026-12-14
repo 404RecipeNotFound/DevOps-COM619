@@ -5,6 +5,9 @@ import {
   updateRecipe,
   isUnsaved,
   PartialSaveError,
+  MAX_MINUTES,
+  MAX_PHOTOS,
+  MEASUREMENT_MAX_LENGTH,
   type Recipe,
   type RecipeChanges,
   type RecipeIngredient,
@@ -13,9 +16,10 @@ import {
 } from '@/services/recipe-service'
 import { readAsDataUrl } from '@/utils/read-as-data-url'
 
-export const GALLERY_TYPES = ['image/jpeg', 'image/png', 'image/webp']
-//the backend takes recipe photos up to 5MB
+//the backend only takes JPEG and PNG recipe photos, up to 5MB and 10 a recipe
+export const GALLERY_TYPES = ['image/jpeg', 'image/png']
 export const GALLERY_MAX_BYTES = 5 * 1024 * 1024
+export const GALLERY_MAX_IMAGES = MAX_PHOTOS
 
 //the backend allows up to 500, kept shorter so titles fit on the tiles
 export const TITLE_MAX_LENGTH = 100
@@ -33,10 +37,12 @@ export interface RecipeDraft {
   isPublic: boolean
 }
 
-export const newIngredient = (): RecipeIngredient => ({
+//a new row, empty until an ingredient is picked from the catalogue
+export const newIngredient = (ingredientId = '', name = ''): RecipeIngredient => ({
   id: crypto.randomUUID(),
+  ingredientId,
   quantity: '',
-  name: '',
+  name,
 })
 
 export const newInstruction = (): RecipeInstruction => ({
@@ -47,7 +53,7 @@ export const newInstruction = (): RecipeInstruction => ({
 
 //returns an error message if the file can't be used in the gallery, otherwise an empty string
 export const validateGalleryImage = (file: File) => {
-  if (!GALLERY_TYPES.includes(file.type)) return 'Please choose JPG, PNG or WebP images.'
+  if (!GALLERY_TYPES.includes(file.type)) return 'Please choose JPG or PNG images.'
   if (file.size > GALLERY_MAX_BYTES) return 'Please choose images smaller than 5MB.'
   return ''
 }
@@ -78,6 +84,60 @@ const toDraft = (recipe: Recipe | null): RecipeDraft => ({
 
 //v-model on a type="number" input gives back a number once something is typed, so take either
 const isWholeNumber = (value: string | number) => /^\d+$/.test(String(value).trim())
+const isBlank = (value: string | number) => !String(value).trim()
+
+//the checks behind validate in useRecipeForm, each returns an error message for the first problem found, otherwise an empty string
+const validateDetails = ({ title, prepMinutes, cookMinutes, yield: recipeYield }: RecipeDraft) => {
+  if (!title.trim()) return 'Please give your recipe a title.'
+  if (title.trim().length > TITLE_MAX_LENGTH)
+    return `Your title must be ${TITLE_MAX_LENGTH} characters or fewer.`
+  if (!isWholeNumber(prepMinutes) || !isWholeNumber(cookMinutes))
+    return 'Prep and cook times must be whole numbers of minutes.'
+  if (Number(prepMinutes) > MAX_MINUTES || Number(cookMinutes) > MAX_MINUTES)
+    return `Prep and cook times can be at most ${MAX_MINUTES} minutes (24 hours).`
+  if (!isBlank(recipeYield) && (!isWholeNumber(recipeYield) || Number(recipeYield) < 1))
+    return 'The yield must be a whole number of at least 1.'
+  return ''
+}
+
+const validateIngredients = (ingredients: RecipeDraft['ingredients']) => {
+  const unpicked = ingredients.findIndex((item) => !item.ingredientId)
+  if (unpicked !== -1) return `Please choose an ingredient for row ${unpicked + 1}.`
+  const noQuantity = ingredients.findIndex((item) => !item.quantity.trim())
+  if (noQuantity !== -1) return `Please give a quantity for ${ingredients[noQuantity]!.name}.`
+  const longQuantity = ingredients.findIndex(
+    (item) => item.quantity.trim().length > MEASUREMENT_MAX_LENGTH,
+  )
+  if (longQuantity !== -1)
+    return `The quantity for ${ingredients[longQuantity]!.name} must be ${MEASUREMENT_MAX_LENGTH} characters or fewer.`
+  const repeated = ingredients.findIndex(
+    (item, index) =>
+      ingredients.findIndex((other) => other.ingredientId === item.ingredientId) !== index,
+  )
+  if (repeated !== -1) return `${ingredients[repeated]!.name} is in the list twice.`
+  return ''
+}
+
+const validateInstructions = (instructions: RecipeDraft['instructions']) => {
+  const blankInstruction = instructions.findIndex((item) => !item.body.trim())
+  if (blankInstruction !== -1) return `Step ${blankInstruction + 1} needs some instructions.`
+  return ''
+}
+
+const validateGallery = (gallery: RecipeDraft['gallery']) => {
+  if (gallery.some((image) => !image.url)) return 'One of your gallery images is missing.'
+  if (gallery.length > GALLERY_MAX_IMAGES)
+    return `A recipe can have at most ${GALLERY_MAX_IMAGES} photos.`
+  return ''
+}
+
+//a draft can be saved half finished, these only apply once others can see it
+const validateForPublishing = ({ ingredients, instructions, yield: recipeYield }: RecipeDraft) => {
+  if (!ingredients.length) return 'Add at least one ingredient before publishing.'
+  if (!instructions.length) return 'Add at least one step before publishing.'
+  if (isBlank(recipeYield)) return 'Add a yield before publishing.'
+  return ''
+}
 
 //all the state and logic behind editing a recipe, so the view only has to worry about the template
 export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
@@ -106,7 +166,7 @@ export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
     isPublic: draft.value.isPublic,
     title: draft.value.title.trim(),
     description: draft.value.description.trim(),
-    yield: draft.value.yield.trim(),
+    yield: String(draft.value.yield).trim(),
     prepMinutes: Number(draft.value.prepMinutes),
     cookMinutes: Number(draft.value.cookMinutes),
     ingredients: draft.value.ingredients.map((item) => ({
@@ -130,26 +190,14 @@ export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
 
   //returns an error message for the first problem found, otherwise an empty string
   //a draft can be saved half finished, but a recipe needs ingredients and steps before anyone else sees it
-  const validate = (publishing: boolean) => {
-    const { title, prepMinutes, cookMinutes, ingredients, instructions, gallery } = draft.value
-    if (!title.trim()) return 'Please give your recipe a title.'
-    if (title.trim().length > TITLE_MAX_LENGTH)
-      return `Your title must be ${TITLE_MAX_LENGTH} characters or fewer.`
-    if (!isWholeNumber(prepMinutes) || !isWholeNumber(cookMinutes))
-      return 'Prep and cook times must be whole numbers of minutes.'
-
-    const blankIngredient = ingredients.findIndex((item) => !item.name.trim())
-    if (blankIngredient !== -1) return `Ingredient ${blankIngredient + 1} needs a name.`
-
-    const blankInstruction = instructions.findIndex((item) => !item.body.trim())
-    if (blankInstruction !== -1) return `Step ${blankInstruction + 1} needs some instructions.`
-
-    if (gallery.some((image) => !image.url)) return 'One of your gallery images is missing.'
-
-    if (publishing && !ingredients.length) return 'Add at least one ingredient before publishing.'
-    if (publishing && !instructions.length) return 'Add at least one step before publishing.'
-    return ''
-  }
+  //these follow the backend's own rules (RecipePolicy), so a save it would refuse is caught here first
+  //each part of the form is checked in turn, in the order it appears on the page
+  const validate = (publishing: boolean) =>
+    validateDetails(draft.value) ||
+    validateIngredients(draft.value.ingredients) ||
+    validateInstructions(draft.value.instructions) ||
+    validateGallery(draft.value.gallery) ||
+    (publishing ? validateForPublishing(draft.value) : '')
 
   //returns true once the recipe has been saved, so the view knows it can leave edit mode
   //publish: true also takes the recipe out of draft

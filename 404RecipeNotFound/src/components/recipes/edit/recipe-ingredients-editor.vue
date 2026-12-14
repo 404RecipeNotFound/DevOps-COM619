@@ -1,13 +1,25 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import editableListItem from '@/components/recipes/edit/editable-list-item.vue'
 import labelledInput from '@/components/forms/inputs/labelled-input.vue'
 import actionButton from '@/components/buttons/action-button.vue'
+import ingredientPickerModal from '@/components/recipes/edit/ingredient-picker-modal.vue'
 import { useEditableList } from '@/composables/use-editable-list'
 import { newIngredient } from '@/composables/use-recipe-form'
-import type { RecipeIngredient } from '@/services/recipe-service'
+import { MEASUREMENT_MAX_LENGTH, type RecipeIngredient } from '@/services/recipe-service'
+import type { CatalogueIngredient } from '@/data/ingredients'
 
 const ingredients = defineModel<RecipeIngredient[]>({ required: true })
 const { add, update, remove, moveUp, moveDown } = useEditableList(ingredients)
+
+//ingredients are picked from the catalogue in a modal, the row then only needs a quantity
+const picking = ref(false)
+const taken = computed(() => ingredients.value.map((ingredient) => ingredient.ingredientId))
+
+const addIngredient = (ingredient: CatalogueIngredient) => {
+  add(newIngredient(ingredient.uuid, ingredient.name))
+  picking.value = false
+}
 </script>
 
 <template>
@@ -25,24 +37,28 @@ const { add, update, remove, moveUp, moveDown } = useEditableList(ingredients)
     @move-down="moveDown(index)"
     @remove="remove(index)"
   >
-    <div class="flex flex-col gap-3 md:flex-row">
+    <div class="flex flex-col gap-3 md:flex-row md:items-end">
       <labelled-input
         class="md:w-36"
         label="Quantity"
         placeholder="e.g. 200g"
+        :maxlength="MEASUREMENT_MAX_LENGTH"
         :model-value="ingredient.quantity"
         @update:model-value="update(index, { quantity: $event })"
       />
-      <labelled-input
-        class="grow"
-        label="Ingredient"
-        placeholder="e.g. Plain flour"
-        :model-value="ingredient.name"
-        @update:model-value="update(index, { name: $event })"
-      />
+      <div class="flex flex-col grow gap-y-1.5">
+        <span class="auth-label">Ingredient</span>
+        <span class="auth-input flex items-center">{{ ingredient.name }}</span>
+      </div>
     </div>
   </editable-list-item>
   <li class="flex">
-    <action-button label="+ Add ingredient" @click="add(newIngredient())" />
+    <action-button label="+ Add ingredient" @click="picking = true" />
   </li>
+  <ingredient-picker-modal
+    :open="picking"
+    :taken="taken"
+    @pick="addIngredient"
+    @close="picking = false"
+  />
 </template>

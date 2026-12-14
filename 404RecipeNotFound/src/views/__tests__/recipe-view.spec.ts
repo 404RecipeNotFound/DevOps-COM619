@@ -52,7 +52,10 @@ describe('RecipeView', () => {
       preparationTime: 5,
       timeToCook: 3,
       steps: ['Slice the bread', 'Toast it'],
-      ingredients: ['Bread', 'Butter'],
+      ingredients: [
+        { name: 'All-Purpose Flour', measurement: '2 slices' },
+        { name: 'Unsalted Butter', measurement: '1 knob' },
+      ],
     })
 
   describe('reading a recipe', () => {
@@ -82,7 +85,8 @@ describe('RecipeView', () => {
       wrapper = await renderApp(`/recipes/${recipe.uuid}`)
 
       await goTo(`/recipes/${recipe.uuid}?section=ingrediants`)
-      expect(wrapper.text()).toContain('Butter')
+      expect(wrapper.text()).toContain('Unsalted Butter')
+      expect(wrapper.text()).toContain('1 knob')
       expect(wrapper.text()).not.toContain('Slice the bread')
 
       await goTo(`/recipes/${recipe.uuid}?section=gallery`)
@@ -223,14 +227,15 @@ describe('RecipeView', () => {
       wrapper = await renderApp(`/recipes/${recipe.uuid}/edit`)
 
       //the number inputs hand v-model a number, not a string
-      const [prep, cook] = wrapper.findAll('input[type="number"]')
+      const [portions, prep, cook] = wrapper.findAll('input[type="number"]')
+      await portions!.setValue('6')
       await prep!.setValue('12')
       await cook!.setValue('20')
       expect(wrapper.text()).toContain('32 mins')
       await wrapper.find('form').trigger('submit')
       await flushPromises()
 
-      expect(backend.recipes[0]).toMatchObject({ preparation_time: 12, time_to_cook: 20 })
+      expect(backend.recipes[0]).toMatchObject({ portion: 6, preparationTime: 12, timeToCook: 20 })
       expect(router.currentRoute.value.name).toBe('guest.recipe')
     })
 
@@ -239,7 +244,7 @@ describe('RecipeView', () => {
       await signInAs('owner')
       wrapper = await renderApp(`/recipes/${recipe.uuid}/edit`)
 
-      await wrapper.findAll('input[type="number"]')[0]!.setValue('1.5')
+      await wrapper.findAll('input[type="number"]')[1]!.setValue('1.5')
       await wrapper.find('form').trigger('submit')
       await flushPromises()
 

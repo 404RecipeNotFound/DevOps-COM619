@@ -2,17 +2,19 @@
 import { ref } from 'vue'
 import headingText from '@/components/text/heading-text.vue'
 import userAvatar from '@/components/icons/user-avatar.vue'
+import labelledInput from '@/components/forms/inputs/labelled-input.vue'
 import { useAuthStore } from '@/stores/auth'
-import { useProfileForm, AVATAR_TYPES } from '@/composables/use-profile-form'
+import { useProfileForm, AVATAR_TYPES, NAME_MAX_LENGTH } from '@/composables/use-profile-form'
 
 const auth = useAuthStore()
 const {
+  firstName,
+  surname,
   error,
   success,
   loading,
   avatarSrc,
   displayName,
-  fullName,
   memberSince,
   hasChanges,
   selectAvatar,
@@ -69,11 +71,27 @@ const onFileChange = (event: Event) => {
 
       <hr class="md:hidden border-(--colour-header-border)" />
 
+      <!-- both names together: the backend won't take just one -->
+      <div class="flex flex-col gap-3 md:flex-row">
+        <labelled-input
+          v-model="firstName"
+          class="grow"
+          label="First name"
+          placeholder="e.g. Sam"
+          autofill="given-name"
+          :maxlength="NAME_MAX_LENGTH"
+        />
+        <labelled-input
+          v-model="surname"
+          class="grow"
+          label="Surname"
+          placeholder="e.g. Taylor"
+          autofill="family-name"
+          :maxlength="NAME_MAX_LENGTH"
+        />
+      </div>
+
       <dl class="flex flex-col gap-y-5">
-        <div v-if="fullName" class="flex flex-col gap-y-2">
-          <dt class="auth-label">Name</dt>
-          <dd class="font-body text-xs text-(--colour-text)">{{ fullName }}</dd>
-        </div>
         <div class="flex flex-col gap-y-2">
           <dt class="auth-label">Email address</dt>
           <dd class="font-body text-xs text-(--colour-text)">{{ auth.user?.email }}</dd>

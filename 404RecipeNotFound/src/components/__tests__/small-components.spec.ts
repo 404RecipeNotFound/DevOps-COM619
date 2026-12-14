@@ -242,8 +242,10 @@ describe('interaction counts', () => {
     expect(wrapper.text()).toContain('2')
   })
 
-  it('shows 0 when there is no count', () => {
-    expect(mount(InteractionBase).text()).toBe('0')
+  //e.g. the comment count for a signed out visitor, who can't read comments
+  it('shows just the icon when the count is not known', () => {
+    expect(mount(InteractionBase).text()).toBe('')
+    expect(mount(InteractionBase, { props: { countOfInteractions: 0 } }).text()).toBe('0')
   })
 })
 

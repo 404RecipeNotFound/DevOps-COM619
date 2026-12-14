@@ -1,7 +1,7 @@
-import { ref, computed } from 'vue'
+import { ref, computed, toValue, type MaybeRefOrGetter } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import * as commentService from '@/services/comment-service'
-import type { RecipeComment } from '@/services/comment-service'
+import { MAX_PINNED_COMMENTS, type RecipeComment } from '@/services/comment-service'
 
 export const COMMENT_MAX_LENGTH = 500
 //how many comments are shown to start with, and how many more each time the reader gets to the end
@@ -18,16 +18,23 @@ export const validateComment = (body: string) => {
   return ''
 }
 
-//the comments on one recipe, and the actions to add, edit and delete them
-//the actions throw if they fail, so whichever form called them can show the error
-export const useComments = (recipeId: string) => {
+//the comments on one recipe (top-level ones, each holding its replies), and the actions on them.
+//the actions throw if they fail, so whichever form or button called them can show the error.
+//recipeOwnerId is who wrote the recipe: they can pin comments and delete anyone's
+export const useComments = (recipeId: string, recipeOwnerId: MaybeRefOrGetter<string> = '') => {
   const auth = useAuthStore()
 
   const comments = ref<RecipeComment[]>([])
   const loading = ref(false)
   const error = ref('')
 
-  //the API sends every comment at once, so this only limits how many are on the page.
+  //replies included
+  const total = computed(() =>
+    comments.value.reduce((sum, comment) => sum + 1 + comment.replies.length, 0),
+  )
+  const pinnedCount = computed(() => comments.value.filter((c) => c.isPinned).length)
+
+  //the API sends every comment at once, so this only limits how many top-level comments are on the page.
   //if it ever gets paging, showMore is where the next page should be fetched
   const visibleCount = ref(COMMENTS_PER_PAGE)
   const visibleComments = computed(() => comments.value.slice(0, visibleCount.value))
@@ -36,7 +43,7 @@ export const useComments = (recipeId: string) => {
     if (hasMore.value) visibleCount.value += COMMENTS_PER_PAGE
   }
 
-  //the cookie is what actually signs the request, this just saves a pointless round trip
+  //the JWT is what actually signs the request, this just saves a pointless round trip
   const requireUser = () => {
     if (!auth.user) throw new Error('You need to be signed in to do that.')
     return auth.user
@@ -54,39 +61,85 @@ export const useComments = (recipeId: string) => {
     }
   }
 
+  //swaps in what the API sent back for a changed comment, wherever it is, keeping the picture already loaded
+  //and its replies (the API leaves a reply's avatar out, and sends replies without them)
+  const replace = (updated: RecipeComment) => {
+    const merge = (old: RecipeComment): RecipeComment => ({
+      ...updated,
+      authorAvatarUrl: old.authorAvatarUrl ?? updated.authorAvatarUrl,
+      replies: old.replies,
+    })
+    comments.value = commentService.sortComments(
+      comments.value.map((c) =>
+        c.id === updated.id
+          ? merge(c)
+          : { ...c, replies: c.replies.map((r) => (r.id === updated.id ? merge(r) : r)) },
+      ),
+    )
+  }
+
   const addComment = async (body: string) => {
     const comment = await commentService.createComment(recipeId, body, requireUser())
-    comments.value = [comment, ...comments.value]
+    //new comments go first, after any pinned ones
+    comments.value = commentService.sortComments([comment, ...comments.value])
     //make room for it, rather than pushing the last one shown off the end
     visibleCount.value++
   }
 
-  const editComment = async (commentId: string, body: string) => {
-    const updated = await commentService.updateComment(recipeId, commentId, body, requireUser())
-    comments.value = comments.value.map((c) => (c.id === commentId ? updated : c))
+  const addReply = async (parentId: string, body: string) => {
+    const reply = await commentService.createComment(recipeId, body, requireUser(), parentId)
+    comments.value = comments.value.map((c) =>
+      c.id === parentId ? { ...c, replies: [...c.replies, reply] } : c,
+    )
   }
 
+  const editComment = async (commentId: string, body: string) => {
+    replace(await commentService.updateComment(recipeId, commentId, body, requireUser()))
+  }
+
+  const togglePin = async (comment: RecipeComment) => {
+    if (!comment.isPinned && pinnedCount.value >= MAX_PINNED_COMMENTS) {
+      throw new Error(`You can pin up to ${MAX_PINNED_COMMENTS} comments.`)
+    }
+    replace(await commentService.setPinned(recipeId, comment.id, !comment.isPinned, requireUser()))
+  }
+
+  //deleting a comment takes its replies with it, on the backend too
   const removeComment = async (commentId: string) => {
     requireUser()
     await commentService.deleteComment(recipeId, commentId)
-    comments.value = comments.value.filter((c) => c.id !== commentId)
+    comments.value = comments.value
+      .filter((c) => c.id !== commentId)
+      .map((c) => ({ ...c, replies: c.replies.filter((r) => r.id !== commentId) }))
   }
 
-  //only the author gets the edit and delete buttons, the API still checks this too
+  //these only decide which buttons show, the API checks them all again
   const isOwnComment = (comment: RecipeComment) => !!auth.user && comment.authorId === auth.user.id
+  const isRecipeOwner = computed(() => !!auth.user && toValue(recipeOwnerId) === auth.user.id)
+  const canDelete = (comment: RecipeComment) => isOwnComment(comment) || isRecipeOwner.value
+  //only top-level comments can be pinned or replied to
+  const canPin = (comment: RecipeComment) => isRecipeOwner.value && !comment.parentId
+  const canReply = (comment: RecipeComment) => !!auth.user && !comment.parentId
 
   return {
     comments,
     visibleComments,
+    total,
+    pinnedCount,
     hasMore,
     showMore,
     loading,
     error,
     load,
     addComment,
+    addReply,
     editComment,
+    togglePin,
     removeComment,
     isOwnComment,
+    canDelete,
+    canPin,
+    canReply,
   }
 }
 

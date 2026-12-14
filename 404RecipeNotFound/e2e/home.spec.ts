@@ -30,22 +30,21 @@ test.describe('home page', () => {
     await expect(page.getByRole('link', { name: 'Back to Home' })).toHaveCount(0)
   })
 
-  test('lists the recipes from the backend, with their comment counts', async ({
-    page,
-    backend,
-  }) => {
+  test('lists the public, published recipes from the backend', async ({ page, backend }) => {
     const author = backend.addAccount({
       username: 'author',
       firstName: 'Recipe',
       surname: 'Author',
     })
-    backend.addRecipe(author.id, { title: 'Banana bread', description: 'Moist and sweet.' })
-    backend.addRecipe(author.id, { title: 'Hidden', isPublic: false })
+    backend.addRecipe(author.uuid, { title: 'Banana bread', description: 'Moist and sweet.' })
+    backend.addRecipe(author.uuid, { title: 'Hidden', isPublic: false })
+    backend.addRecipe(author.uuid, { title: 'Unfinished', isDraft: true })
 
     await page.goto('/')
     const tile = page.getByRole('article').filter({ hasText: 'Banana bread' })
     await expect(tile.getByText('Moist and sweet.')).toBeVisible()
     await expect(page.getByText('Hidden')).toHaveCount(0)
+    await expect(page.getByText('Unfinished')).toHaveCount(0)
   })
 
   test('shows an empty state when there are no recipes', async ({ page }) => {

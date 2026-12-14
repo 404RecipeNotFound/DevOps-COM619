@@ -32,11 +32,13 @@ const signIn = async () => {
 const buttonByText = (text: string) =>
   wrapper!.findAll('button').find((b) => b.text().trim() === text)!
 
-//makes one backend path fail, for checking how the page copes
+//makes one backend path fail (whatever its query string), for checking how the page copes
 const failOn = (path: string) => {
   const handle = backend.handle.bind(backend)
   vi.spyOn(backend, 'handle').mockImplementation((request) =>
-    request.path === path ? { status: 500, body: { message: 'Down' } } : handle(request),
+    request.path.split('?')[0] === path
+      ? { status: 500, body: { detail: 'Down' } }
+      : handle(request),
   )
 }
 
@@ -65,10 +67,51 @@ describe('home page', () => {
   })
 
   it('shows an error when the recipes cannot be loaded', async () => {
-    failOn('/recipe/recipes')
+    failOn('/api/v1/guest/tiles')
     wrapper = await renderApp('/')
     expect(wrapper.find('[role="alert"]').exists()).toBe(true)
     expect(wrapper.text()).not.toContain('No recipes have been shared yet.')
+  })
+
+  it('shows guests the feed with its photo and counts, but no comment count', async () => {
+    const owner = backend.addAccount({ username: 'owner' })
+    const fan = backend.addAccount({ username: 'fan' })
+    const toast = backend.addRecipe(owner.uuid, { title: 'Toast' })
+    backend.addRecipe(owner.uuid, { title: 'Draft', isDraft: true })
+    backend.addRecipe(owner.uuid, { title: 'Private', isPublic: false })
+    backend.addPhoto(toast.uuid, 'iVBORw0KGgo=')
+    backend.addReaction(toast.uuid, fan.uuid, 'like')
+    backend.addReaction(toast.uuid, owner.uuid, 'like')
+    backend.addReaction(toast.uuid, fan.uuid, 'favourite')
+    backend.addComment(toast.uuid, fan.uuid, 'Yum')
+    wrapper = await renderApp('/')
+
+    const tiles = wrapper.findAll('article')
+    expect(tiles).toHaveLength(1)
+    expect(tiles[0]!.find('img').attributes('src')).toBe('data:image/png;base64,iVBORw0KGgo=')
+    expect(tiles[0]!.find('button[aria-label="Like"]').text()).toBe('2')
+    expect(tiles[0]!.find('button[aria-label="Add to favourites"]').text()).toBe('1')
+    expect(tiles[0]!.find('a[aria-label="Comments on Toast"]').text()).toBe('')
+    //the feed is public, so no token is sent for it
+    const feed = backend.requests.find((r) => r.path.startsWith('/api/v1/guest/tiles'))!
+    expect(Object.keys(feed.headers ?? {}).map((h) => h.toLowerCase())).not.toContain(
+      'authorization',
+    )
+  })
+
+  it('shows a signed in user what they have liked, and the comment counts', async () => {
+    const me = await signIn()
+    const owner = backend.addAccount({ username: 'owner' })
+    const toast = backend.addRecipe(owner.uuid, { title: 'Toast' })
+    backend.addReaction(toast.uuid, me, 'like')
+    backend.addReaction(toast.uuid, me, 'favourite')
+    const first = backend.addComment(toast.uuid, owner.uuid, 'Yum')
+    backend.addComment(toast.uuid, me, 'Agreed', { parentUuid: first.uuid })
+    wrapper = await renderApp('/')
+
+    expect(wrapper.find('button[aria-label="Unlike"]').text()).toBe('1')
+    expect(wrapper.find('button[aria-label="Remove from favourites"]').text()).toBe('1')
+    expect(wrapper.find('a[aria-label="Comments on Toast"]').text()).toBe('2')
   })
 
   it('sends signed out users to sign in when they like a recipe, then back', async () => {
@@ -87,21 +130,24 @@ describe('home page', () => {
     expect(router.currentRoute.value.query.redirect).toBe('/')
   })
 
-  it('saves a like for a signed in user', async () => {
+  it('saves a like and a favourite for a signed in user', async () => {
     const me = await signIn()
-    backend.addReactionType('Like')
     backend.addRecipe(me, { title: 'Toast' })
     wrapper = await renderApp('/')
 
     await wrapper.find('button[aria-label="Like"]').trigger('click')
     await flushPromises()
-
-    expect(backend.recipeReactions).toHaveLength(1)
+    expect(backend.reactions).toMatchObject([{ userUuid: me, kind: 'like' }])
     expect(wrapper.find('button[aria-label="Unlike"]').exists()).toBe(true)
 
-    await wrapper.find('button[aria-label="Unlike"]').trigger('click')
+    await wrapper.find('button[aria-label="Add to favourites"]').trigger('click')
     await flushPromises()
-    expect(backend.recipeReactions).toHaveLength(0)
+    expect(backend.reactions.map((r) => r.kind)).toEqual(['like', 'favourite'])
+
+    await wrapper.find('button[aria-label="Unlike"]').trigger('click')
+    await wrapper.find('button[aria-label="Remove from favourites"]').trigger('click')
+    await flushPromises()
+    expect(backend.reactions).toHaveLength(0)
   })
 })
 
@@ -165,12 +211,37 @@ describe('sign in and sign up', () => {
 })
 
 describe('profile page', () => {
-  it('shows the name read-only and has no way to edit it', async () => {
+  it('changes the name', async () => {
+    const me = await signIn()
+    wrapper = await renderApp('/profile')
+    const [first, last] = wrapper.findAll('input[type="text"]')
+    expect((first!.element as HTMLInputElement).value).toBe('Chef')
+    expect((last!.element as HTMLInputElement).value).toBe('John')
+
+    await first!.setValue('Sam')
+    await last!.setValue('Taylor')
+    await wrapper.find('form').trigger('submit')
+    await vi.waitFor(() => expect(wrapper!.text()).toContain('Your name has been updated.'))
+
+    expect(backend.accounts.find((a) => a.uuid === me)).toMatchObject({
+      firstName: 'Sam',
+      surname: 'Taylor',
+    })
+    expect(wrapper.text()).toContain('Sam Taylor')
+  })
+
+  it('needs both names before saving', async () => {
     await signIn()
     wrapper = await renderApp('/profile')
 
-    expect(wrapper.text()).toContain('Chef John')
-    expect(wrapper.find('input[type="text"]').exists()).toBe(false)
+    await wrapper.findAll('input[type="text"]')[1]!.setValue('  ')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('[role="alert"]').text()).toBe(
+      'Please enter both your first name and surname.',
+    )
+    expect(backend.requests.some((r) => r.path === '/api/v1/account/profile')).toBe(false)
   })
 
   it('saves a new profile picture', async () => {
@@ -208,16 +279,20 @@ describe('profile page', () => {
 })
 
 describe('my recipes page', () => {
-  it('lists the user’s recipes, private ones included', async () => {
+  it('lists the user’s recipes, drafts and private ones included', async () => {
     const me = await signIn()
     backend.addRecipe(me, { title: 'Public one' })
     backend.addRecipe(me, { title: 'Secret one', isPublic: false })
+    backend.addRecipe(me, { title: 'Half done', isDraft: true })
+    backend.addRecipe(backend.addAccount({ username: 'other' }).uuid, { title: 'Not mine' })
     wrapper = await renderApp('/profile/recipes')
 
     expect(wrapper.text()).toContain('Public one')
     expect(wrapper.text()).toContain('Secret one')
+    expect(wrapper.text()).toContain('Half done')
+    expect(wrapper.text()).not.toContain('Not mine')
     const link = wrapper.findAll('a').find((a) => a.text().includes('Secret one'))!
-    expect(link.attributes('href')).toMatch(/^\/recipes\/\d+/)
+    expect(link.attributes('href')).toMatch(/^\/recipes\/[0-9a-f-]{36}$/)
   })
 
   it('says when they have not written anything', async () => {
@@ -227,9 +302,8 @@ describe('my recipes page', () => {
   })
 
   it('shows an error when their recipes cannot be loaded', async () => {
-    const me = await signIn()
-    failOn(`/recipe/profiles/${me}/recipes`)
-    failOn('/recipe/recipes')
+    await signIn()
+    failOn('/api/v1/recipe/me')
     wrapper = await renderApp('/profile/recipes')
     expect(wrapper.find('[role="alert"]').exists()).toBe(true)
   })
@@ -245,8 +319,9 @@ describe('my stats page', () => {
 
   it('shows the totals, the most loved recipe, the chart and the top recipes', async () => {
     const me = await signIn()
-    backend.addRecipe(me, { title: 'Toast' })
+    const toast = backend.addRecipe(me, { title: 'Toast' })
     backend.addRecipe(me, { title: 'Jam' })
+    backend.addReaction(toast.uuid, backend.addAccount({ username: 'fan' }).uuid, 'like')
     wrapper = await renderApp('/profile/stats')
 
     expect(wrapper.text()).toContain('Your most loved recipe')
@@ -259,7 +334,7 @@ describe('my stats page', () => {
 
   it('shows an error when the stats cannot be loaded', async () => {
     await signIn()
-    failOn('/recipe/recipes')
+    failOn('/api/v1/recipe/me/stats')
     wrapper = await renderApp('/profile/stats')
     expect(wrapper.find('[role="alert"]').exists()).toBe(true)
   })

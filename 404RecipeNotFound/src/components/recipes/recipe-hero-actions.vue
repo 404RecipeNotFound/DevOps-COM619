@@ -101,18 +101,18 @@ const onClass = 'bg-(--colour-accents) text-(--accent-text-colour)'
       >
         <i-lucide-flag class="size-5" aria-hidden="true" />
       </button>
-      <div
+      <!-- <output> is announced like role="status". It only takes inline content, hence a span rather than a <p> -->
+      <output
         v-if="reportOpen"
         id="report-recipe"
-        role="status"
-        class="absolute right-0 top-full z-20 mt-2 w-64 rounded-md border border-(--colour-header-border) bg-(--colour-header) px-4 py-3 shadow-md"
+        class="block absolute right-0 top-full z-20 mt-2 w-64 rounded-md border border-(--colour-header-border) bg-(--colour-header) px-4 py-3 shadow-md"
       >
-        <p class="font-body text-xs text-(--colour-text)">
+        <span class="block font-body text-xs text-(--colour-text)">
           See a recipe that breaks the rules? Report it to
           <a :href="reportHref" class="underline break-all">{{ reportEmail }}</a
           >.
-        </p>
-      </div>
+        </span>
+      </output>
     </div>
   </div>
 </template>

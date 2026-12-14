@@ -1,7 +1,8 @@
-//  GET /api/v1/policies/privacy-policy   public   getPrivacyPolicy()
-//  GET /api/v1/policies/terms-of-use     public   getTermsOfUse()
-//  GET /api/v1/policies/illegal-content-risk-assessment, /childrens-access-assessment and
-//      /childrens-risk-assessment         public   getPolicy(name)
+//  GET /api/v1/policies/privacy-policy                    public   getPrivacyPolicy()
+//  GET /api/v1/policies/terms-of-use                      public   getTermsOfUse()
+//  GET /api/v1/policies/illegal-content-risk-assessment   public   getPolicy('illegal-content-risk-assessment')
+//  GET /api/v1/policies/childrens-access-assessment       public   getPolicy('childrens-access-assessment')
+//  GET /api/v1/policies/childrens-risk-assessment         public   getPolicy('childrens-risk-assessment')
 //404 means the document exists but hasn't been published yet (its master file is empty).
 import { ApiHandler } from '../core/api-handler'
 import type { TokenStore } from '../core/token-store'

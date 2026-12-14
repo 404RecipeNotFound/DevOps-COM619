@@ -9,11 +9,18 @@ import {
   newIngredient,
   newInstruction,
   validateGalleryImage,
+  createGalleryImage,
 } from '@/composables/use-recipe-form'
 import { clearSession, refreshSession } from '@/auth'
 import { getRecipe, type Recipe } from '@/services/recipe-service'
 import { addSignedInChef, useFakeBackend } from '@/testing/use-fake-backend'
-import type { FakeBackend } from '@/testing/fake-backend'
+import { catalogueIngredient, type FakeBackend } from '@/testing/fake-backend'
+
+//a row as the ingredient picker adds it, with a quantity filled in
+const picked = (name: string, quantity = '1') => ({
+  ...newIngredient(catalogueIngredient(name).uuid, catalogueIngredient(name).name),
+  quantity,
+})
 
 const item = (id: string) => ({ id, name: id })
 
@@ -117,7 +124,7 @@ describe('useRecipeForm', () => {
       title: 'Toast',
       description: 'Bread, but better.',
       steps: ['Put the bread in the toaster.'],
-      ingredients: ['Bread'],
+      ingredients: [{ name: 'All-Purpose Flour', measurement: '250g' }],
     })
     saved = await getRecipe(row.uuid)
   })
@@ -140,27 +147,45 @@ describe('useRecipeForm', () => {
     expect(recipe.value?.ingredients).toHaveLength(1)
   })
 
-  it('validates the title, times and blank list items', async () => {
+  it('validates the title, times, yield and list items the way the backend would', async () => {
     const { draft, error, submit } = useRecipeForm(ref<Recipe | null>(saved))
+    const fails = async (message: string) => {
+      expect(await submit()).toBe(false)
+      expect(error.value).toBe(message)
+    }
 
     draft.value.title = '  '
-    expect(await submit()).toBe(false)
-    expect(error.value).toBe('Please give your recipe a title.')
+    await fails('Please give your recipe a title.')
 
     draft.value.title = 'Toast'
     draft.value.prepMinutes = '-5'
-    expect(await submit()).toBe(false)
-    expect(error.value).toBe('Prep and cook times must be whole numbers of minutes.')
+    await fails('Prep and cook times must be whole numbers of minutes.')
+    draft.value.prepMinutes = '1441'
+    await fails('Prep and cook times can be at most 1440 minutes (24 hours).')
 
     draft.value.prepMinutes = '5'
+    draft.value.yield = '0'
+    await fails('The yield must be a whole number of at least 1.')
+    draft.value.yield = 'lots'
+    await fails('The yield must be a whole number of at least 1.')
+    //a published recipe has to keep its yield
+    draft.value.yield = ''
+    await fails('Add a yield before publishing.')
+
+    draft.value.yield = '4'
     draft.value.ingredients = [...draft.value.ingredients, newIngredient()]
-    expect(await submit()).toBe(false)
-    expect(error.value).toBe('Ingredient 2 needs a name.')
+    await fails('Please choose an ingredient for row 2.')
+    draft.value.ingredients = [draft.value.ingredients[0]!, picked('Caster Sugar', ' ')]
+    await fails('Please give a quantity for Caster Sugar.')
+    draft.value.ingredients = [draft.value.ingredients[0]!, picked('Caster Sugar', 'x'.repeat(101))]
+    await fails('The quantity for Caster Sugar must be 100 characters or fewer.')
+    draft.value.ingredients = [draft.value.ingredients[0]!, picked('All-Purpose Flour')]
+    await fails('All-Purpose Flour is in the list twice.')
 
     draft.value.ingredients = draft.value.ingredients.slice(0, 1)
     draft.value.instructions = [newInstruction()]
-    expect(await submit()).toBe(false)
-    expect(error.value).toBe('Step 1 needs some instructions.')
+    await fails('Step 1 needs some instructions.')
+    expect(backend.requests.filter((r) => r.method === 'PUT')).toHaveLength(0)
   })
 
   it('saves the owners changes, in their new order', async () => {
@@ -181,27 +206,63 @@ describe('useRecipeForm', () => {
       'Put the bread in the toaster.',
     ])
     expect(
-      [...backend.steps].sort((a, b) => a.order_id - b.order_id).map((s) => s.instruction),
+      [...backend.steps].sort((a, b) => a.orderId - b.orderId).map((s) => s.instruction),
     ).toEqual(['Get the bread out.', 'Put the bread in the toaster.'])
   })
 
-  it('links every ingredient in the order of the form', async () => {
+  it('saves every ingredient with its quantity, in the order of the form', async () => {
     const recipe = ref<Recipe | null>(saved)
     const { draft, submit } = useRecipeForm(recipe)
 
     draft.value.ingredients = [
-      { id: 'a', quantity: '2', name: 'Eggs' },
+      picked('Large Eggs', '2'),
       ...draft.value.ingredients,
-      { id: 'b', quantity: '1 knob', name: 'Butter' },
+      picked('Unsalted Butter', '1 knob'),
     ]
     expect(await submit()).toBe(true)
 
-    //ingredients have no order field, they come back in the order they were linked
-    expect(recipe.value?.ingredients.map((i) => i.name)).toEqual(['Eggs', 'Bread', 'Butter'])
-    const names = backend.links.map(
-      (link) => backend.ingredients.find((i) => i.uuid === link.ingredient_uuid)!.name,
-    )
-    expect(names).toEqual(['Eggs', 'Bread', 'Butter'])
+    //ingredients have no order field, they come back in the order they were sent
+    expect(recipe.value?.ingredients.map((i) => [i.name, i.quantity])).toEqual([
+      ['Large Eggs', '2'],
+      ['All-Purpose Flour', '250g'],
+      ['Unsalted Butter', '1 knob'],
+    ])
+    expect(backend.recipeIngredients.map((row) => row.measurement)).toEqual(['2', '250g', '1 knob'])
+  })
+
+  it('uploads new photos, deletes removed ones and re-uploads to change the order', async () => {
+    const recipe = ref<Recipe | null>(saved)
+    const { draft, submit } = useRecipeForm(recipe)
+    const png = (name: string, byte: number) =>
+      new File([new Uint8Array([0x89, 0x50, byte])], name, { type: 'image/png' })
+
+    draft.value.gallery = [
+      await createGalleryImage(png('one.png', 1)),
+      await createGalleryImage(png('two.png', 2)),
+    ]
+    expect(await submit()).toBe(true)
+    expect(backend.photos.map((p) => p.orderId)).toEqual([1, 2])
+    const [one, two] = recipe.value!.gallery
+    expect(one!.url).toMatch(/^data:image\/png;base64,/)
+
+    //adding to the end leaves the existing ones alone
+    draft.value.gallery = [...draft.value.gallery, await createGalleryImage(png('three.png', 3))]
+    const before = backend.requests.length
+    expect(await submit()).toBe(true)
+    const photoRequests = backend.requests.slice(before).filter((r) => r.path.includes('/photos'))
+    expect(photoRequests.map((r) => r.method)).toEqual(['POST'])
+    expect(recipe.value!.gallery.slice(0, 2).map((p) => p.id)).toEqual([one!.id, two!.id])
+
+    //moving the last one to the front means the rest go again behind it
+    const [, , three] = draft.value.gallery
+    draft.value.gallery = [three!, ...draft.value.gallery.slice(0, 2)]
+    expect(await submit()).toBe(true)
+    expect(recipe.value!.gallery.map((p) => p.url)).toEqual([three!.url, one!.url, two!.url])
+    expect(backend.photos).toHaveLength(3)
+
+    draft.value.gallery = draft.value.gallery.slice(0, 1)
+    expect(await submit()).toBe(true)
+    expect(backend.photos).toHaveLength(1)
   })
 
   it('refuses to save a recipe owned by someone else', async () => {
@@ -217,7 +278,7 @@ describe('useRecipeForm', () => {
 
   it('rejects gallery files that are the wrong type or too large', () => {
     expect(validateGalleryImage(new File(['x'], 'notes.txt', { type: 'text/plain' }))).toBe(
-      'Please choose JPG, PNG or WebP images.',
+      'Please choose JPG or PNG images.',
     )
     const huge = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'big.png', { type: 'image/png' })
     expect(validateGalleryImage(huge)).toBe('Please choose images smaller than 5MB.')

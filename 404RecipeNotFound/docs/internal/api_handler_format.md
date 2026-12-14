@@ -11,32 +11,42 @@ the Spring backend.
 
 ## 1. Scope
 
-| Covered by `src/api` (the real controller, `/api/v1`) | Still on the older helpers in `src/auth/api` (`/recipe/...`) |
-| :--- | :--- |
-| Sign up, sign in, current user, CSRF | Recipes, ingredients, steps, photos, comments, reactions |
-| Privacy Policy and Terms of Use | |
-| Profile picture (upload) | |
+Every call to the backend goes through `src/api`. There is one handler for each backend `@RestController`:
+
+| Controller | Handler (shared instance) | Path |
+| :--- | :--- | :--- |
+| `AuthenticationController` | `AuthApiHandler` (`authApi`) | `/api/v1/auth` |
+| `PolicyController` | `PolicyApiHandler` (`policyApi`) | `/api/v1/policies` |
+| `GuestController` | `GuestApiHandler` (`guestApi`) | `/api/v1/guest` |
+| `RecipeEditorController` | `RecipeApiHandler` (`recipeApi`) | `/api/v1/recipe` |
+| `RecipePhotoController` | `RecipePhotoApiHandler` (`photoApi`) | `/api/v1/recipe/{recipeUuid}/photos` |
+| `RecipeCommentController` | `RecipeCommentApiHandler` (`commentApi`) | `/api/v1/recipe/{recipeUuid}/comments` |
+| `RecipeReactionController` | `RecipeReactionApiHandler` (`reactionApi`) | `/api/v1/recipe/{recipeUuid}/reactions` |
+| `UserStatsController` | `UserStatsApiHandler` (`statsApi`) | `/api/v1/recipe/me/stats` |
+| `ProfilePictureController` | `UserApiHandler` (`userApi`) | `/api/v1/user` |
+| `UserProfileController` | `AccountApiHandler` (`accountApi`) | `/api/v1/account` |
+
+`UserAvatarController` (`/api/v1/account/avatar`) is on `Develop` but has no handler: it writes the
+same picture as `ProfilePictureController`, which does more (see section 9).
+
+The old `/recipe/...` helpers in `src/auth/api` were written against an earlier API design and have been
+deleted. The endpoints, shapes and rules are listed in [`../BACKEND_API.md`](../BACKEND_API.md).
 
 **There are no profiles or preferences.** The backend keeps the first name, surname and profile picture on the
-`users` row. The old `/recipe/me/profile` and preferences helpers, the "create your profile" step and every
-"set up your profile first" check have been removed.
+`users` row.
 
 **Records are identified by uuid only.** The frontend never reads, stores, compares or sends a numeric database id.
 The backend's DTOs only expose uuids (`UserDetailDto.uuid`, `authorUuid`, `recipeUuid`, ...) and its path variables
 are `UUID`s. In the frontend:
 
 - `AuthUser.id` is the user's uuid. There is no other user id.
-- Every API row type has `uuid` and no `id`, and foreign keys are `*_uuid` (`author_uuid`, `recipe_uuid`,
-  `ingredient_uuid`, `user_uuid`, `reaction_uuid`). Bodies send `ingredientUuid` / `reactionUuid`.
 - Page models (`Recipe.id`, `RecipeComment.id`, ...) hold the uuid, and routes are `/recipes/:recipeId` with the uuid.
+- A saved step or ingredient row keeps its backend uuid (with `saved: true`), so saving sends it back and the row
+  keeps its uuid. New rows have a random local id and are sent with `uuid: null`.
 - The services check an id is uuid-shaped before calling the API, so a numeric or garbled link shows "not found"
   without sending a request.
 - The fake backend generates uuids, never stores numeric ids, and answers 400 to a path parameter that isn't a uuid,
   like Spring.
-
-The `/recipe/...` helpers were written against an earlier API design. **Those endpoints do not exist on the
-current controller.** They should be moved to `src/api` handlers one controller at a time (see section 8). Both
-layers throw the same `ApiError` class, so callers don't need to know which one they are using.
 
 ---
 
@@ -44,36 +54,59 @@ layers throw the same `ApiError` class, so callers don't need to know which one 
 
 ```
 src/api/
-├── index.ts                      shared instances (authApi, policyApi) and every export
+├── index.ts                          shared instances and every export
 ├── core/
-│   ├── api-handler.ts            ApiHandler, AuthenticatedApiHandler, fetchCsrfToken, API_BASE
-│   ├── api-error.ts              ApiError
-│   └── token-store.ts            TokenStore interface, SessionTokenStore, shared tokenStore
+│   ├── api-handler.ts                ApiHandler, AuthenticatedApiHandler, fetchCsrfToken, API_BASE
+│   ├── api-error.ts                  ApiError
+│   └── token-store.ts                TokenStore interface, SessionTokenStore, shared tokenStore
 ├── handlers/
-│   ├── auth-api-handler.ts       AuthApiHandler     -> /api/v1/auth
-│   ├── policy-api-handler.ts     PolicyApiHandler   -> /api/v1/policies
-│   └── user-api-handler.ts       UserApiHandler     -> /api/v1/user
+│   ├── auth-api-handler.ts           AuthApiHandler            -> /api/v1/auth
+│   ├── policy-api-handler.ts         PolicyApiHandler          -> /api/v1/policies
+│   ├── guest-api-handler.ts          GuestApiHandler           -> /api/v1/guest
+│   ├── recipe-api-handler.ts         RecipeApiHandler          -> /api/v1/recipe
+│   ├── recipe-photo-api-handler.ts   RecipePhotoApiHandler     -> /api/v1/recipe/{uuid}/photos
+│   ├── recipe-comment-api-handler.ts RecipeCommentApiHandler   -> /api/v1/recipe/{uuid}/comments
+│   ├── recipe-reaction-api-handler.ts RecipeReactionApiHandler -> /api/v1/recipe/{uuid}/reactions
+│   ├── user-stats-api-handler.ts     UserStatsApiHandler       -> /api/v1/recipe/me/stats
+│   ├── user-api-handler.ts           UserApiHandler            -> /api/v1/user
+│   └── account-api-handler.ts        AccountApiHandler         -> /api/v1/account
 ├── types/
-│   ├── auth.ts                   SignUpRequest, LogInRequest, LoginResponse, UserDetailDto
-│   ├── policy.ts                 PolicyName, PolicyDocumentDto
-│   └── problem-detail.ts         ProblemDetail (the backend's error body)
+│   ├── auth.ts                       SignUpRequest, LogInRequest, LoginResponse, UserDetailDto
+│   ├── policy.ts                     PolicyName, PolicyDocumentDto
+│   ├── recipe.ts                     RecipeDetailDto, RecipeSummaryDto, RecipeTileDto, UpdateRecipeRequest, ...
+│   ├── comment.ts                    RecipeCommentDto, CreateRecipeCommentRequest, UpdateRecipeCommentRequest
+│   ├── reaction.ts                   RecipeReactionsDto, ReactionKind
+│   ├── stats.ts                      UserStatsDto, DailyLikesDto, RecipeStatsDto
+│   ├── account.ts                    UpdateUserProfileRequest, UserProfileDto
+│   ├── page.ts                       PageDto (a Spring Page), isLastPage()
+│   └── problem-detail.ts             ProblemDetail (the backend's error body)
 └── __tests__/api-handler.spec.ts
 ```
 
-**Rule:** there is one handler per backend `@RestController`. A handler's resource path is the same as that
-controller's `@RequestMapping`.
+The handlers are thin. Turning DTOs into page models (`Recipe`, `RecipeComment`, `UserStats`) happens in
+`src/services`. The ingredient catalogue the recipe form picks from is `src/data/ingredients.ts`.
+
+**Rule:** there is one handler per backend `@RestController`. A handler's resource path is that controller's
+`@RequestMapping`. Where the mapping has a path variable (`/recipe/{recipeUuid}/comments`), the handler's resource
+is the fixed part (`/recipe`) and each method adds the rest.
 
 ---
 
 ## 3. Class hierarchy
 
 ```
-ApiHandler (abstract)                  public by default: never sends the JWT unless a call asks for it
-├── AuthApiHandler          '/auth'    signUp, logIn, me (auth: true), logOut, hasToken
-├── PolicyApiHandler        '/policies' getPolicy, getPrivacyPolicy, getTermsOfUse
-└── AuthenticatedApiHandler (abstract) sends the JWT on every call by default
-    ├── UserApiHandler      '/user'     setProfilePicture, deleteProfilePicture
-    └── (future) RecipeApiHandler, CommentApiHandler, ...
+ApiHandler (abstract)                      public by default: never sends the JWT unless a call asks for it
+├── AuthApiHandler          '/auth'        signUp, logIn, me (auth: true), logOut, hasToken
+├── PolicyApiHandler        '/policies'    getPolicy, getPrivacyPolicy, getTermsOfUse
+├── GuestApiHandler         '/guest'       getTiles
+└── AuthenticatedApiHandler (abstract)     sends the JWT on every call by default
+    ├── RecipeApiHandler        '/recipe'            getRecipe, getMyRecipes, createDraft, updateRecipe, deleteRecipe
+    ├── RecipePhotoApiHandler   '/recipe'            addPhoto, deletePhoto
+    ├── RecipeCommentApiHandler '/recipe'            getComments, addComment, updateComment, deleteComment
+    ├── RecipeReactionApiHandler '/recipe'           getReactions, add, remove
+    ├── UserStatsApiHandler     '/recipe/me/stats'   getStats
+    ├── UserApiHandler          '/user'              getMyProfilePicture, getProfilePicture, setProfilePicture, deleteProfilePicture
+    └── AccountApiHandler       '/account'           updateProfile
 ```
 
 ### What the base class provides
@@ -168,10 +201,12 @@ The backend sends **RFC 9457 ProblemDetail** bodies, because `spring.mvc.problem
 | Status | Meaning on these endpoints | What the frontend does |
 | :--- | :--- | :--- |
 | 0 | Network or proxy failure (e.g. the Cloudflare tunnel is down) | Shows "Could not reach the server..." |
-| 400 | Validation, e.g. policies not agreed to | Shows `detail` |
+| 400 | Validation, e.g. policies not agreed to, or "A published recipe needs a yield" | Shows `detail` |
 | 401 | Wrong credentials, or no token for an authenticated call | Sign in shows "Email or password is incorrect." and the token is cleared |
-| 403 | Bad CSRF token, anonymous call to a protected endpoint, or an expired or bad JWT | Clears the token **only** when the reason mentions the JWT |
-| 404 | Policy not published (its master file is empty) | Policy page shows "hasn't been published yet" |
+| 403 | Bad CSRF token, anonymous call to a protected endpoint, an expired or bad JWT, someone else's draft or private recipe, or not the author | Clears the token **only** when the reason mentions the JWT. A recipe shows "not found", a save shows "You can only edit recipes you own." |
+| 404 | Not found, or a policy that isn't published (its master file is empty) | Policy page shows "hasn't been published yet" |
+| 409 | Over a limit: 10 photos a recipe, 3 pinned comments | Shows `detail` |
+| 413 | Upload over 5MB | Asks for a smaller image |
 | 500 | Anything unhandled, **including a duplicate email on sign up** (see section 9) | Shows a generic message |
 
 ---
@@ -235,9 +270,14 @@ calls `logIn` straight after it.
 | :--- | :--- | :--- | :--- | :--- |
 | GET | `/privacy-policy` | public | `getPrivacyPolicy()` / `getPolicy('privacy-policy')` | `PolicyDocumentDto` |
 | GET | `/terms-of-use` | public | `getTermsOfUse()` / `getPolicy('terms-of-use')` | `PolicyDocumentDto` |
+| GET | `/illegal-content-risk-assessment` | public | `getPolicy('illegal-content-risk-assessment')` | `PolicyDocumentDto` |
+| GET | `/childrens-access-assessment` | public | `getPolicy('childrens-access-assessment')` | `PolicyDocumentDto` |
+| GET | `/childrens-risk-assessment` | public | `getPolicy('childrens-risk-assessment')` | `PolicyDocumentDto` |
+
+The three Online Safety Act assessments answer 404 until the team publishes them, and have no page yet.
 
 ```ts
-interface PolicyDocumentDto { name: 'privacy-policy' | 'terms-of-use'; content: string /* Markdown */ }
+interface PolicyDocumentDto { name: PolicyName; content: string /* Markdown */ }
 ```
 
 #### How the policy pages render it
@@ -256,23 +296,53 @@ interface PolicyDocumentDto { name: 'privacy-policy' | 'terms-of-use'; content: 
 
 ---
 
+### Recipe handlers
+
+`recipeApi`, `photoApi`, `commentApi`, `reactionApi`, `statsApi` and `guestApi` follow the controllers exactly.
+Their paths, bodies and the backend's validation rules are in [`../BACKEND_API.md`](../BACKEND_API.md). How
+the services use them:
+
+- **Loading a recipe** is one `GET /recipe/{uuid}`, which includes ingredients, photos and steps. A 403 (someone
+  else's draft or private recipe) is shown as "not found".
+- **Saving a new recipe** is `POST /recipe` (an empty draft, to get a uuid), then `PUT /recipe/{uuid}` with the whole
+  editor state, then the photo uploads. If anything after the `POST` fails, a `PartialSaveError` carries the saved
+  draft so the next save updates it rather than creating another.
+- **Saving an existing recipe** is one `PUT`, then any photo changes. Photos can only be added to the end, so
+  `savePhotos` keeps the photos that are already in the right place, deletes the rest, and uploads everything after
+  that point in order.
+- **Ingredients** must be picked from `src/data/ingredients.ts`, a copy of the backend's seed data. The backend
+  answers 400 "Unknown ingredient" to anything else.
+- **My recipes** pages through `GET /recipe/me` until `isLastPage()`. **The home feed** pages through
+  `GET /guest/tiles` the same way. For a signed-in viewer, each tile then gets its reactions and comment count.
+- **Comments** come back as top-level comments with nested replies. The composable sorts them pinned first, then
+  newest first, with replies oldest first. Authors' pictures are fetched once per author per session.
+- **Stats** send `days` and the browser's IANA time zone.
+
 ### `UserApiHandler` (`userApi`), `/api/v1/user`
 
 | Method | Path | Access | Handler method | Request | Response |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | GET | `/me/profile-picture` | JWT | `getMyProfilePicture()` | none | `image/png` Blob, `null` on 404 |
+| GET | `/{userUuid}/profile-picture` | JWT | `getProfilePicture(uuid)` | none | `image/png` Blob, `null` on 404 |
 | PUT | `/me/profile-picture` | JWT + CSRF | `setProfilePicture(file)` | multipart, part `picture` | 204 |
 | DELETE | `/me/profile-picture` | JWT + CSRF | `deleteProfilePicture()` | none | 204 |
 
-- The backend accepts **PNG or JPEG** (JPEG is converted to PNG), up to 4096px per side and 5MB (`spring.servlet.multipart.max-file-size`). It checks the bytes, not the file name or type, and anything else is a 400.
+- The backend accepts **PNG or JPEG** (JPEG is converted to PNG), up to 4096px per side and 5MB. It checks the
+  bytes, not the file name or type, and anything else is a 400.
 - `/auth/me` doesn't include the picture, so the session fetches `getMyProfilePicture()` alongside it and turns the
   Blob into a data URL (`AuthUser.avatarUrl`). A missing or failed picture just means the default avatar.
 - Binary requests use `responseType: 'blob'`, which sends `Accept: */*`. Spring answers 406 if Accept doesn't cover
   `image/png`.
-- The account page only allows JPG/PNG under 2MB before uploading, then refreshes the session to show the new picture.
-- `GET /{userUuid}/profile-picture` (another user's picture) isn't wrapped yet. It needs a JWT, so it can't be used
-  as a plain `<img src>`.
-- **There is no endpoint for names.** The account page shows the name read-only. Name editing should come back once the controller has something like `PUT /api/v1/user/me`.
+- Pictures need a JWT, so they can't be used as a plain `<img src>`.
+
+### `AccountApiHandler` (`accountApi`), `/api/v1/account`
+
+| Method | Path | Access | Handler method | Request | Response |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| PUT | `/profile` | JWT + CSRF | `updateProfile({ firstName, surname })` | JSON | `UserProfileDto` |
+
+Both names are required, so the account page asks for both together. After saving, the session is refreshed from
+`/auth/me`.
 
 ---
 
@@ -323,27 +393,28 @@ Conventions:
 
 | Gap | Effect on the frontend | Suggested backend fix |
 | :--- | :--- | :--- |
-| A duplicate email on sign up hits the unique constraint and returns **500** | The UI can't say "email taken". It shows a generic message suggesting sign in. | Check `existsByEmail` and throw `409 CONFLICT`. The frontend already maps 409. |
-| No password or email validation on `/auth/signup` | The rules (8–25 characters, upper, lower, digit) are only checked client side | Add bean validation (`@Valid`) on `UsersRequestModel` |
-| No logout or token revocation on `Develop` | Sign out only forgets the token | `POST /auth/logout` is on `task/code-cleanup` but only clears the request's security context, so the JWT stays valid. A deny-list would be needed for real revocation. |
-| CORS allows only `http://localhost:8005` with `GET, POST` | Fine while the frontend and API share an origin | Keep the reverse proxy same-origin. Add `PUT/PATCH/DELETE` and `X-CSRF-TOKEN` if that changes. |
-| Privacy Policy §7 "Login tokens, cookies, and analytics" is empty | It should describe the JWT in sessionStorage and the `JSESSIONID` CSRF cookie | Policy text update |
-| No endpoint for changing names | The account page shows the name read-only | Add `PUT /api/v1/user/me` taking `firstName` and `surname` |
-| `/recipe/...` endpoints used by `src/auth/api` don't exist | Recipes, comments and likes don't work against the live backend | Migrate them to handlers as the controllers are built |
+| No endpoint to list ingredients | The catalogue is copied into `src/data/ingredients.ts` and has to be kept in step with `ingredients.csv` by hand | `GET /api/v1/ingredients` |
+| No endpoint to reorder photos | Moving a photo re-uploads it and everything after it. Each upload is re-encoded, so JPEGs lose a little quality | `PUT /recipe/{uuid}/photos/order` taking the photo uuids in order |
+| A duplicate email on sign up returns **500** | The UI can't say "email taken" | Check `existsByEmail` and throw `409 CONFLICT`. The frontend already maps 409 |
+| No password or email validation on `/auth/signup` | The rules are only checked in the browser | Bean validation (`@Valid`) on `UsersRequestModel` |
+| No logout or token revocation on `Develop` | Signing out only forgets the token | A deny-list of revoked tokens |
+| Pinning a comment updates `lastModified` | A pinned comment shows as "edited" | Only update `lastModified` when the text changes |
+| `/account/avatar` and `/user/me/profile-picture` both write the picture | `/account/avatar` keeps uploads as they are: no metadata stripping (GPS in phone photos), no PNG conversion, no pixel limit. `/user/...` then serves those bytes as `image/png`. The frontend only uses `/user/...` | Drop `/account/avatar`, or route it through `ProfilePicturePolicy.toPng` |
+| CORS allows only `http://localhost:8005` with `GET, POST` | Fine while the frontend and API share an origin | Add `PUT/PATCH/DELETE` and `X-CSRF-TOKEN` if that changes |
 
 ---
 
 ## 10. Testing
 
-- `src/api/__tests__/api-handler.spec.ts`: URLs, headers, CSRF, Bearer only where needed, ProblemDetail
-  parsing, token clearing, network errors, the multipart picture upload, the Blob picture download, `SessionTokenStore`
-  expiry.
-- `use-recipe-drafts.spec.ts` checks that a numeric recipe id is never sent and that everything read back is a uuid.
-- `src/utils/markdown/__tests__/render-markdown.spec.ts`: title extraction, tables, external links, and that raw HTML
-  and unsafe links are neutralised.
-- `src/testing/fake-backend.ts` serves `/api/v1/auth/*`, `/api/v1/policies/*` and `/api/v1/user/me/profile-picture` with the real shapes (email
-  login, `fake-jwt.<username>` tokens, `X-CSRF-TOKEN`, ProblemDetail errors). `useFakeBackend()` makes
-  `backend.signIn(username)` also put that account's token in the app's token store. Account uuids come from
-  `userUuid(username)`, so `testUser()` matches the fake's `chef` account.
-- The Playwright fixture (`e2e/fixtures.ts`) routes both `/api/` and `/recipe/` to the fake backend. `signIn(page,
-  'name')` signs in as `name@example.com`.
+- `src/api/__tests__/api-handler.spec.ts`: URLs, headers, CSRF, Bearer only where needed, ProblemDetail parsing,
+  token clearing, network errors, the multipart picture upload, the Blob picture download, `SessionTokenStore` expiry.
+- `src/testing/fake-backend.ts` serves every `/api/v1` endpoint above with the real paths, DTO shapes and validation
+  rules (`RecipePolicy`, the comment and photo limits), ProblemDetail errors, `fake-jwt.<username>` tokens and
+  `X-CSRF-TOKEN`. Seed it with `addAccount`, `addRecipe` (ingredients by catalogue name), `addComment`,
+  `addReaction` and `addPhoto`. `useFakeBackend()` makes `backend.signIn(username)` also put that account's token
+  in the app's token store. Account uuids come from `userUuid(username)`, so `testUser()` matches the fake's `chef`
+  account.
+- The composable tests (`use-recipe-drafts`, `use-recipe-editing`, `use-comments`, `use-my-stats`) and page tests
+  run the real services against the fake backend.
+- The Playwright fixture (`e2e/fixtures.ts`) routes `/api/` to the fake backend. `signIn(page, 'name')` signs in as
+  `name@example.com`.

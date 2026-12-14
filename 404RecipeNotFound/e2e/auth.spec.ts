@@ -121,7 +121,14 @@ test.describe('auth form', () => {
 
     await expect(page).toHaveURL('/')
     expect(backend.accounts.map((a) => a.email)).toContain('new@example.com')
-    expect(backend.signedIn).toBe('new@example.com')
+    //signed straight in: the session was read with the new account's token
+    expect(
+      backend.requests.some(
+        (r) =>
+          r.path === '/api/v1/auth/me' &&
+          r.headers?.authorization === 'Bearer fake-jwt.new@example.com',
+      ),
+    ).toBe(true)
   })
 
   test('show password toggles the input type', async ({ page }) => {

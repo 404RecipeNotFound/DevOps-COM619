@@ -5,7 +5,7 @@ import { summariseStats, useMyStats } from '@/composables/use-my-stats'
 import { lastDays, STATS_PERIOD_DAYS, type UserStats } from '@/services/stats-service'
 import { clearSession, refreshSession } from '@/auth'
 import { addSignedInChef, useFakeBackend } from '@/testing/use-fake-backend'
-import type { FakeBackend } from '@/testing/fake-backend'
+import { userUuid, type FakeBackend } from '@/testing/fake-backend'
 
 //stats with the given likes per day, oldest first and today last
 const statsWith = (likes: number[], changes: Partial<UserStats> = {}): UserStats => ({
@@ -101,23 +101,35 @@ describe('useMyStats', () => {
 
   it('counts the comments on each recipe from the backend', async () => {
     const recipe = backend.addRecipe(authorUuid, { title: 'Toast' })
-    backend.comments.push(
-      ...[1, 2].map((n) => ({
-        uuid: `00000000-0000-4000-8000-00000000100${n}`,
-        recipe_uuid: recipe.uuid,
-        author_uuid: authorUuid,
-        value: `Comment ${n}`,
-        is_pinned: false,
-        created_at: '2026-12-01T00:00:00Z',
-        last_modified: '2026-12-01T00:00:00Z',
-      })),
-    )
+    backend.addComment(recipe.uuid, authorUuid, 'Comment 1')
+    backend.addComment(recipe.uuid, authorUuid, 'Comment 2')
 
     const { stats } = useMyStats()
     await flushPromises()
 
     expect(stats.value?.recipes[0]?.comments).toBe(2)
     expect(stats.value?.totalComments).toBe(2)
+  })
+
+  it('uses the real likes and favourites, and asks for them in the browser time zone', async () => {
+    const recipe = backend.addRecipe(authorUuid, { title: 'Toast' })
+    const fan = backend.addAccount({ username: 'fan' })
+    backend.addReaction(recipe.uuid, fan.uuid, 'like')
+    backend.addReaction(recipe.uuid, authorUuid, 'like')
+    backend.addReaction(recipe.uuid, fan.uuid, 'favourite')
+    //too long ago for the chart, but still in the total
+    backend.addReaction(recipe.uuid, userUuid('old'), 'like', new Date(Date.UTC(2020, 0, 1)))
+
+    const { stats } = useMyStats()
+    await flushPromises()
+
+    expect(stats.value).toMatchObject({ totalLikes: 3, totalFavourites: 1, sharedRecipes: 1 })
+    const days = stats.value!.dailyLikes
+    expect(days[days.length - 1]?.likes).toBe(2)
+    const request = backend.requests.find((r) => r.path.startsWith('/api/v1/recipe/me/stats'))!
+    const query = new URL(request.path, 'http://localhost').searchParams
+    expect(query.get('days')).toBe(String(STATS_PERIOD_DAYS))
+    expect(query.get('timeZone')).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone)
   })
 
   it('gives the same numbers every time it loads', async () => {

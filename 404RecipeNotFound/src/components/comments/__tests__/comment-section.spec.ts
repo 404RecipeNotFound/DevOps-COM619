@@ -11,8 +11,18 @@ const RECIPE = '00000000-0000-4000-8000-000000000001'
 import * as commentService from '@/services/comment-service'
 import type { RecipeComment } from '@/services/comment-service'
 
-//the service is replaced so these tests don't wait on the mock's fake network delay
-vi.mock('@/services/comment-service')
+//the calls to the API are replaced, the pure helpers (like the sort order) stay real
+vi.mock('@/services/comment-service', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/services/comment-service')>()
+  return {
+    ...real,
+    getComments: vi.fn<typeof real.getComments>(),
+    createComment: vi.fn<typeof real.createComment>(),
+    updateComment: vi.fn<typeof real.updateComment>(),
+    setPinned: vi.fn<typeof real.setPinned>(),
+    deleteComment: vi.fn<typeof real.deleteComment>(),
+  }
+})
 
 const router = createRouter({
   history: createWebHistory(),
@@ -37,12 +47,18 @@ const comment = (overrides: Partial<RecipeComment> = {}): RecipeComment => ({
   authorName: 'Chef John',
   body: 'Lovely bake',
   createdAt: '2026-11-19T10:00:00Z',
+  parentId: null,
+  isPinned: false,
+  replies: [],
   ...overrides,
 })
 
-const mountSection = async () => {
+const SOMEONE_ELSE = userUuid('someone-else')
+
+//recipeOwnerId is who wrote the recipe, someone else unless a test says otherwise
+const mountSection = async (recipeOwnerId = SOMEONE_ELSE) => {
   const wrapper = mount(CommentSection, {
-    props: { recipeId: RECIPE },
+    props: { recipeId: RECIPE, recipeOwnerId },
     global: { plugins: [router] },
   })
   await flushPromises()
@@ -134,6 +150,7 @@ describe('CommentSection component', () => {
       'So good',
       expect.objectContaining({ id: userUuid('chef') }),
     )
+    expect(wrapper.find('article').text()).not.toContain('Pinned')
     expect(wrapper.text()).toContain('Comments (1)')
     expect(wrapper.find('article').text()).toContain('So good')
     expect(wrapper.find('textarea').element.value).toBe('')
@@ -153,15 +170,125 @@ describe('CommentSection component', () => {
   it('only shows edit and delete on the signed in user’s own comments', async () => {
     setSession(testUser({ name: 'Chef John' }))
     vi.mocked(commentService.getComments).mockResolvedValue([
-      comment(),
-      comment({ id: 'c2', authorId: 'someone-else', authorName: 'Someone Else' }),
+      comment({ createdAt: '2026-11-20T10:00:00Z' }),
+      comment({ id: 'c2', authorId: SOMEONE_ELSE, authorName: 'Someone Else' }),
     ])
     const wrapper = await mountSection()
 
     const [own, other] = wrapper.findAll('article')
     expect(own!.find('button[aria-label="Edit"]').exists()).toBe(true)
     expect(own!.find('button[aria-label="Delete"]').exists()).toBe(true)
-    expect(other!.find('button').exists()).toBe(false)
+    expect(other!.find('button[aria-label="Edit"]').exists()).toBe(false)
+    expect(other!.find('button[aria-label="Delete"]').exists()).toBe(false)
+    //not the recipe's author, so no pinning either
+    expect(wrapper.find('button[aria-label="Pin"]').exists()).toBe(false)
+  })
+
+  it('shows replies under their comment, and counts them', async () => {
+    setSession(testUser({ name: 'Chef John' }))
+    vi.mocked(commentService.getComments).mockResolvedValue([
+      comment({
+        id: 'c1',
+        authorId: SOMEONE_ELSE,
+        authorName: 'Someone Else',
+        replies: [comment({ id: 'r1', parentId: 'c1', body: 'Thanks!' })],
+      }),
+    ])
+    const wrapper = await mountSection()
+
+    expect(wrapper.text()).toContain('Comments (2)')
+    const replies = wrapper.find('ul[aria-label="Replies to Someone Else"]')
+    expect(replies.text()).toContain('Thanks!')
+    //replies can't be replied to
+    expect(replies.find('button').text()).not.toContain('Reply')
+    expect(replies.find('button[aria-label="Edit"]').exists()).toBe(true)
+  })
+
+  it('replies to a comment', async () => {
+    setSession(testUser({ name: 'Chef John' }))
+    vi.mocked(commentService.getComments).mockResolvedValue([
+      comment({ id: 'c1', authorId: SOMEONE_ELSE, authorName: 'Someone Else' }),
+    ])
+    vi.mocked(commentService.createComment).mockResolvedValue(
+      comment({ id: 'r1', parentId: 'c1', body: 'Same here' }),
+    )
+    const wrapper = await mountSection()
+
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text() === 'Reply')!
+      .trigger('click')
+    const forms = wrapper.findAll('article form')
+    const form = forms[forms.length - 1]!
+    expect(form.text()).toContain('Reply to Someone Else')
+    await form.find('textarea').setValue('Same here')
+    await form.trigger('submit')
+    await flushPromises()
+
+    expect(commentService.createComment).toHaveBeenCalledWith(
+      RECIPE,
+      'Same here',
+      expect.objectContaining({ id: userUuid('chef') }),
+      'c1',
+    )
+    expect(wrapper.find('ul[aria-label="Replies to Someone Else"]').text()).toContain('Same here')
+    expect(wrapper.text()).toContain('Comments (2)')
+  })
+
+  it('lets the recipe author pin comments, which go to the top', async () => {
+    setSession(testUser({ name: 'Chef John' }))
+    vi.mocked(commentService.getComments).mockResolvedValue([
+      comment({
+        id: 'new',
+        authorId: SOMEONE_ELSE,
+        body: 'Newest',
+        createdAt: '2026-11-21T10:00:00Z',
+      }),
+      comment({
+        id: 'old',
+        authorId: SOMEONE_ELSE,
+        body: 'Oldest',
+        createdAt: '2026-11-19T10:00:00Z',
+      }),
+    ])
+    vi.mocked(commentService.setPinned).mockResolvedValue(
+      comment({ id: 'old', authorId: SOMEONE_ELSE, body: 'Oldest', isPinned: true }),
+    )
+    //the signed in chef wrote this recipe
+    const wrapper = await mountSection(userUuid('chef'))
+
+    const [, oldest] = wrapper.findAll('article')
+    //the recipe's author can also delete other people's comments, but not edit them
+    expect(oldest!.find('button[aria-label="Delete"]').exists()).toBe(true)
+    expect(oldest!.find('button[aria-label="Edit"]').exists()).toBe(false)
+    await oldest!.find('button[aria-label="Pin"]').trigger('click')
+    await flushPromises()
+
+    expect(commentService.setPinned).toHaveBeenCalledWith(
+      RECIPE,
+      'old',
+      true,
+      expect.objectContaining({ id: userUuid('chef') }),
+    )
+    const first = wrapper.findAll('article')[0]!
+    expect(first.text()).toContain('Oldest')
+    expect(first.text()).toContain('Pinned')
+    expect(first.find('button[aria-label="Unpin"]').exists()).toBe(true)
+  })
+
+  it('stops the recipe author pinning more than three', async () => {
+    setSession(testUser({ name: 'Chef John' }))
+    vi.mocked(commentService.getComments).mockResolvedValue([
+      ...['a', 'b', 'c'].map((id) => comment({ id, authorId: SOMEONE_ELSE, isPinned: true })),
+      comment({ id: 'd', authorId: SOMEONE_ELSE, body: 'Not pinned' }),
+    ])
+    const wrapper = await mountSection(userUuid('chef'))
+
+    await wrapper.find('button[aria-label="Pin"]').trigger('click')
+    await flushPromises()
+
+    expect(commentService.setPinned).not.toHaveBeenCalled()
+    expect(wrapper.find('[role="alert"]').text()).toBe('You can pin up to 3 comments.')
   })
 
   it('edits a comment using the same comment form', async () => {
@@ -189,6 +316,7 @@ describe('CommentSection component', () => {
     expect(wrapper.find('article textarea').exists()).toBe(false)
     expect(wrapper.find('article').text()).toContain('Even better the next day')
     expect(wrapper.find('article').text()).toContain('edited')
+    expect(commentService.getComments).toHaveBeenCalledTimes(1)
   })
 
   it('cancelling an edit keeps the original comment', async () => {
