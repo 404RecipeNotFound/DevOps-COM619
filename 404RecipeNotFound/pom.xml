@@ -75,6 +75,8 @@
 
                 <configuration>
                     <failOnMissingWebXml>false</failOnMissingWebXml>
+                    <!-- SPA fallback so deep links such as /policies/privacy-policy load the app (see web.xml) -->
+                    <webXml>${project.basedir}/web.xml</webXml>
 
                     <webResources>
                         <resource>

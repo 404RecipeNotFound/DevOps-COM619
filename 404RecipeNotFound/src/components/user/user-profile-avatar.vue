@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import image from '@/assets/images/avatar.jpg'
 
 const props = defineProps({
   name: {
@@ -32,9 +31,10 @@ const sizeClasses = computed(() => {
 
 <template>
   <div
+    v-if="src"
     class="relative inline-flex items-center justify-center shrink-0 rounded-full overflow-hidden border border-(--colour-header-border) bg-(--colour-background)"
     :class="sizeClasses"
   >
-    <img :src="src || image" :alt="name" class="w-full h-full object-cover object-center" />
+    <img :src="src" :alt="name" class="w-full h-full object-cover object-center" />
   </div>
 </template>

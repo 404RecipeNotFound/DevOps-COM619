@@ -245,7 +245,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         :is="isEditing ? 'form' : 'article'"
         v-else-if="recipe"
         class="flex flex-col w-full py-3 gap-y-3"
-        :class="[pagePadding, isEditing && 'pb-40 md:pb-28']"
+        :class="[pagePadding, isEditing && 'pb-0']"
         :novalidate="isEditing || undefined"
         @submit.prevent="save()"
       >
@@ -369,13 +369,14 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             <div v-else>No data available</div>
           </div>
         </section>
-        <!--save bar, styled like the header and pinned to the bottom of the window so it's always to hand
-        while editing. the form's extra bottom padding (above) keeps the last of the content from hiding
-        behind it.
+        <!--save bar, styled like the header. sticky (not fixed) as the form's last child: it pins to the bottom
+        of the window while editing, but can't leave the form, so it stops above the site footer (and its
+        disclaimer) instead of covering it, and scrolls up under the header (z-50) rather than over it.
+        the negative margins cancel the form's page padding so it still spans the full width.
         on mobile the visibility toggle sits above one row of equal width buttons, on desktop it's all one line-->
         <footer
           v-if="isEditing"
-          class="custom-header fixed inset-x-0 bottom-0 z-40 flex flex-col gap-3 border-t shadow-xs pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:py-4"
+          class="custom-header sticky bottom-0 z-40 -mx-4 md:-mx-12 lg:-mx-64 flex flex-col gap-3 border-t shadow-xs pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:py-4"
           :class="pagePadding"
         >
           <form-error :error="error" />
