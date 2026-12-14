@@ -137,6 +137,8 @@ describe('useComments composable', () => {
     await signInAs('chef')
     await useComments(recipeId).addComment('Mine')
     backend.accounts.find((a) => a.username === 'chef')!.profilePicture = 'iVBORw0KGgo='
+    //someone else, in another browser, so chef's old "no picture" isn't cached for them
+    clearAvatarCache()
 
     await signInAs('someone')
     const { comments, load, editComment, isOwnComment, canDelete } = useComments(recipeId)

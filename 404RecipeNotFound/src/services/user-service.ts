@@ -29,8 +29,8 @@ const nameErrorMessage = (e: unknown) => {
   return 'Something went wrong, please try again.'
 }
 
-const refreshed = async (): Promise<AuthUser> => {
-  const user = await refreshSession()
+const refreshed = async (options: { refreshPicture?: boolean } = {}): Promise<AuthUser> => {
+  const user = await refreshSession(options)
   if (!user) throw new ApiError(401, 'Signed out')
   return user
 }
@@ -39,7 +39,8 @@ const refreshed = async (): Promise<AuthUser> => {
 export const saveProfilePicture = async (picture: File): Promise<AuthUser> => {
   try {
     await userApi.setProfilePicture(picture)
-    return await refreshed()
+    //the cached picture is out of date now, so fetch the one the backend saved
+    return await refreshed({ refreshPicture: true })
   } catch (e) {
     throw new Error(pictureErrorMessage(e))
   }
