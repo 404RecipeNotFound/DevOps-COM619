@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { RecipeImage } from '@/services/recipe-service'
+import galleryCaption from '@/components/recipes/recipe-gallery-caption.vue'
 
 defineProps<{
   images: RecipeImage[]
@@ -18,9 +19,7 @@ defineProps<{
         class="w-full aspect-4/3 object-cover rounded-lg bg-divider"
         loading="lazy"
       />
-      <figcaption v-if="image.caption" class="font-body text-xs text-(--colour-text-muted)">
-        {{ image.caption }}
-      </figcaption>
+      <galleryCaption v-if="image.caption.trim()" :caption="image.caption.trim()" />
     </figure>
   </li>
 </template>

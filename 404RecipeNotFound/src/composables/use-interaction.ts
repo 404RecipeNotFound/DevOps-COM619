@@ -1,9 +1,10 @@
 import { ref } from 'vue'
 
 //a count that can be toggled on and off, like a like button.
-//onToggle saves the change (e.g. to the API): the count moves straight away, and goes back if saving fails
+//onToggle saves the change (e.g. to the API): the count moves straight away, and goes back if saving fails.
+//an undefined count (not known, e.g. signed out) stays undefined and only the active state changes
 export function useInteraction(
-  initialCount: number,
+  initialCount: number | undefined,
   {
     initiallyActive = false,
     onToggle,
@@ -15,7 +16,7 @@ export function useInteraction(
   const error = ref('')
 
   const flip = () => {
-    count.value += isActive.value ? -1 : 1
+    if (count.value !== undefined) count.value += isActive.value ? -1 : 1
     isActive.value = !isActive.value
   }
 

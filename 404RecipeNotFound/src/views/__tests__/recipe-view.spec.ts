@@ -96,6 +96,46 @@ describe('RecipeView', () => {
       expect(wrapper.text()).toContain('No data available')
     })
 
+    it('uses the first gallery photo as the hero, and has no hero picture without one', async () => {
+      const recipe = toast()
+      wrapper = await renderApp(`/recipes/${recipe.uuid}`)
+      expect(wrapper.find('img[alt="Toast"]').exists()).toBe(false)
+      expect(wrapper.find('img[alt="Food hero"]').exists()).toBe(false)
+      wrapper.unmount()
+
+      backend.addPhoto(recipe.uuid, 'Zmlyc3Q=')
+      backend.addPhoto(recipe.uuid, 'c2Vjb25k')
+      wrapper = await renderApp(`/recipes/${recipe.uuid}?section=instructions`)
+      expect(wrapper.find('img[alt="Toast"]').attributes('src')).toBe(
+        'data:image/png;base64,Zmlyc3Q=',
+      )
+    })
+
+    it('likes and favourites the recipe from the hero', async () => {
+      const recipe = toast()
+      backend.addReaction(recipe.uuid, ownerUuid, 'like')
+      wrapper = await renderApp(`/recipes/${recipe.uuid}`)
+      await flushPromises()
+
+      const like = wrapper.get('button[aria-label="Like"]')
+      expect(like.text()).toContain('1')
+      await like.trigger('click')
+      await flushPromises()
+      expect(wrapper.get('button[aria-label="Unlike"]').text()).toContain('2')
+
+      await wrapper.get('button[aria-label="Add to favourites"]').trigger('click')
+      await flushPromises()
+      expect(backend.reactions.map((r) => r.kind).sort()).toEqual(['favourite', 'like', 'like'])
+    })
+
+    it('has no like or favourite on a draft', async () => {
+      const recipe = backend.addRecipe(ownerUuid, { title: 'Draft', isDraft: true })
+      await signInAs('owner')
+      wrapper = await renderApp(`/recipes/${recipe.uuid}`)
+      await flushPromises()
+      expect(wrapper.find('button[aria-label="Like"]').exists()).toBe(false)
+    })
+
     it('says when there are no steps or ingredients yet', async () => {
       const recipe = backend.addRecipe(ownerUuid, { title: 'Empty' })
       wrapper = await renderApp(`/recipes/${recipe.uuid}`)

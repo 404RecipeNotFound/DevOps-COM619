@@ -102,6 +102,7 @@ declare module 'vue' {
     ProfileForm: typeof import('./src/components/forms/profile/profile-form.vue')['default']
     RecipeDetailedMetaValue: typeof import('./src/components/recipes/recipe-detailed-meta-value.vue')['default']
     RecipeGallery: typeof import('./src/components/recipes/recipe-gallery.vue')['default']
+    RecipeGalleryCaption: typeof import('./src/components/recipes/recipe-gallery-caption.vue')['default']
     RecipeGalleryEditor: typeof import('./src/components/recipes/edit/recipe-gallery-editor.vue')['default']
     RecipeHero: typeof import('./src/components/heros/recipe-hero.vue')['default']
     RecipeHeroActions: typeof import('./src/components/recipes/recipe-hero-actions.vue')['default']

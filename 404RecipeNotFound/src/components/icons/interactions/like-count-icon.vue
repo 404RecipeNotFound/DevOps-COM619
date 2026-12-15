@@ -3,7 +3,8 @@ import { useInteraction } from '@/composables/use-interaction.ts'
 import interactionBase from '@/components/icons/interactions/interaction-base.vue'
 
 const props = defineProps<{
-  count: number
+  //left out when it isn't known, e.g. signed out, to show just the icon
+  count?: number
   //whether the signed in user already likes it
   active?: boolean
   //saves the like, without it the button only changes on the page

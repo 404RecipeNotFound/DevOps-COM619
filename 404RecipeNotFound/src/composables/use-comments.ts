@@ -113,10 +113,15 @@ export const useComments = (recipeId: string, recipeOwnerId: MaybeRefOrGetter<st
       .map((c) => ({ ...c, replies: c.replies.filter((r) => r.id !== commentId) }))
   }
 
-  //these only decide which buttons show, the API checks them all again
+  //these only decide which buttons show, the API checks them all again.
+  //the recipe's author moderates its comments: they can pin, delete and report them.
+  //only a comment's own author can edit it, they can delete it too but can't pin it
   const isOwnComment = (comment: RecipeComment) => !!auth.user && comment.authorId === auth.user.id
   const isRecipeOwner = computed(() => !!auth.user && toValue(recipeOwnerId) === auth.user.id)
+  const canEdit = isOwnComment
   const canDelete = (comment: RecipeComment) => isOwnComment(comment) || isRecipeOwner.value
+  //anyone, the recipe's author included, can report someone else's comment. there's no reporting your own
+  const canReport = (comment: RecipeComment) => !isOwnComment(comment)
   //only top-level comments can be pinned or replied to
   const canPin = (comment: RecipeComment) => isRecipeOwner.value && !comment.parentId
   const canReply = (comment: RecipeComment) => !!auth.user && !comment.parentId
@@ -137,7 +142,9 @@ export const useComments = (recipeId: string, recipeOwnerId: MaybeRefOrGetter<st
     togglePin,
     removeComment,
     isOwnComment,
+    canEdit,
     canDelete,
+    canReport,
     canPin,
     canReply,
   }

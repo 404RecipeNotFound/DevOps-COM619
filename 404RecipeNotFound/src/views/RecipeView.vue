@@ -23,6 +23,13 @@ import commentSection from '@/components/comments/comment-section.vue'
 import { useRecipe } from '@/composables/use-recipe'
 import { useRecipeForm } from '@/composables/use-recipe-form'
 import { reportHref } from '@/config/app'
+import { useAuthStore } from '@/stores/auth'
+import {
+  getReactions,
+  setFavourited,
+  setLiked,
+  type RecipeReactions,
+} from '@/services/recipe-service'
 
 //one page for reading a recipe (guest.recipe, open to anyone), editing it (auth.recipe.edit, owner only)
 //and writing a new one (auth.recipe.new, where recipeId is empty)
@@ -79,6 +86,46 @@ const recipeReportHref = computed(() =>
     ? reportHref(`Report a recipe: ${recipe.value.title} (recipe ${recipe.value.id})`)
     : undefined,
 )
+
+//the hero shows the first photo in the gallery (following the draft while editing), and no picture without one
+const heroImage = computed(
+  () => (isEditing.value ? draft.value.gallery : recipe.value?.gallery)?.[0]?.url ?? '',
+)
+
+//like and favourite on the hero, the same as on a recipe tile. only a published recipe can be reacted to
+const auth = useAuthStore()
+const canReact = computed(() => !!recipe.value?.id && !recipe.value.isDraft)
+
+//the counts need an account to read, so someone signed out just gets the buttons
+const reactions = ref<RecipeReactions | null>(null)
+watch(
+  [() => (canReact.value ? recipe.value?.id : ''), () => auth.user?.id],
+  async ([recipeId, userId]) => {
+    reactions.value = null
+    if (!recipeId || !userId) return
+    //a failed lookup leaves the buttons without counts rather than stopping the page
+    const loaded = await getReactions(recipeId).catch(() => null)
+    if (recipe.value?.id === recipeId) reactions.value = loaded
+  },
+  { immediate: true },
+)
+
+//liking and favouriting need an account, so signed out users are sent to sign in first
+const requireSignIn = async (what: string) => {
+  if (auth.isLoggedIn) return
+  await router.push({ name: 'guest.auth', query: { redirect: route.fullPath } })
+  throw new Error(`Sign in to ${what} recipes.`)
+}
+
+const saveLike = async (liked: boolean) => {
+  await requireSignIn('like')
+  await setLiked(recipe.value!.id, liked)
+}
+
+const saveFavourite = async (favourited: boolean) => {
+  await requireSignIn('favourite')
+  await setFavourited(recipe.value!.id, favourited)
+}
 
 //the comments start closed and are opened by the icon on the hero, or by arriving on a link to #comments.
 //they aren't loaded until then, and closing only hides them so a half written comment isn't lost
@@ -219,7 +266,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
     <template #content>
       <!--only ever has a message for the owner, straight after they save or publish-->
       <success-banner v-model="success" />
-      <hero :hero-text="heroText">
+      <hero :hero-text="heroText" :image-url="heroImage">
         <template v-if="recipe && !isEditing" #actions>
           <recipe-hero-actions
             :is-draft="recipe.isDraft"
@@ -228,6 +275,10 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             :comments-open="commentsOpen"
             :edit-route="editRoute"
             :report-href="recipeReportHref"
+            :can-react="canReact"
+            :reactions="reactions"
+            :save-like="saveLike"
+            :save-favourite="saveFavourite"
             @toggle-comments="toggleComments"
           />
         </template>
