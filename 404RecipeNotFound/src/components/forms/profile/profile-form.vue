@@ -33,7 +33,7 @@ const onFileChange = (event: Event) => {
 </script>
 
 <template>
-  <div class="flex flex-col w-full max-w-4xl">
+  <div class="flex flex-col w-full">
     <heading-text heading-text="My profile" class="text-4xl text-(--colour-accents) mb-2" />
     <p class="font-body text-xs text-(--colour-text-muted) mb-6">
       A few details to make this space your own.
