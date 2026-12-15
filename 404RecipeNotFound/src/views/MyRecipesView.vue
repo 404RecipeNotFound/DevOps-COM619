@@ -1,17 +1,49 @@
 <script setup lang="ts">
+import { ref, onMounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import layout from '@/components/layouts/account-layout.vue'
 import headingText from '@/components/text/heading-text.vue'
 import formError from '@/components/forms/alerts/form-error.vue'
 import myRecipeRow from '@/components/recipes/my-recipe-row.vue'
+import deleteRecipeModal, {
+  type DeletableRecipe,
+} from '@/components/recipes/delete-recipe-modal.vue'
+import successBanner from '@/components/forms/alerts/success-banner.vue'
 import { useMyRecipes } from '@/composables/use-my-recipes'
 
-const { recipes, loading, error } = useMyRecipes()
+const { recipes, loading, error, remove } = useMyRecipes()
+
+//the recipe the delete modal is asking about, null while it's closed
+const recipeToDelete = ref<DeletableRecipe | null>(null)
+const success = ref('')
+
+const deletedMessage = (title: string) => `"${title || 'Untitled recipe'}" has been deleted.`
+
+const onDeleted = (recipe: DeletableRecipe) => {
+  recipeToDelete.value = null
+  remove(recipe.id)
+  success.value = deletedMessage(recipe.title)
+}
+
+//deleting from the editor brings the user here, with the recipe's title in the history entry's state.
+//it's cleared once shown, so refreshing or coming back to this entry doesn't say it again
+onMounted(() => {
+  const { deletedRecipe, ...state } = window.history.state ?? {}
+  if (typeof deletedRecipe !== 'string') return
+  success.value = deletedMessage(deletedRecipe)
+  window.history.replaceState(state, '')
+})
 </script>
 
 <template>
   <layout sidebar-note="Everything you've written, drafts included. Only you can see your drafts.">
     <template #content>
+      <success-banner v-model="success" />
+      <delete-recipe-modal
+        :recipe="recipeToDelete"
+        @close="recipeToDelete = null"
+        @deleted="onDeleted"
+      />
       <div class="flex flex-col w-full">
         <div class="flex flex-col gap-3 mb-6 md:flex-row md:items-end md:justify-between">
           <div class="flex flex-col">
@@ -42,7 +74,12 @@ const { recipes, loading, error } = useMyRecipes()
           You haven't written any recipes yet. Hit "New recipe" to get started.
         </p>
         <ul v-else class="flex flex-col gap-y-3" aria-label="Your recipes">
-          <my-recipe-row v-for="recipe in recipes" :key="recipe.id" :recipe="recipe" />
+          <my-recipe-row
+            v-for="recipe in recipes"
+            :key="recipe.id"
+            :recipe="recipe"
+            @delete="recipeToDelete = $event"
+          />
         </ul>
       </div>
     </template>

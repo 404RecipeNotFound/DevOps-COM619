@@ -8,8 +8,16 @@ const props = defineProps<{
   recipe: Recipe
 }>()
 
+//the page asks before anything is deleted (delete-recipe-modal), the row only says which one
+const emit = defineEmits<{
+  (e: 'delete', recipe: Recipe): void
+}>()
+
 const params = computed(() => ({ recipeId: props.recipe.id }))
 const title = computed(() => props.recipe.title || 'Untitled recipe')
+
+const actionClass =
+  'flex flex-row items-center justify-center gap-x-1.5 py-2 px-4 rounded-lg border font-body text-xs hover:cursor-pointer max-md:flex-1'
 </script>
 
 <template>
@@ -25,13 +33,27 @@ const title = computed(() => props.recipe.title || 'Untitled recipe')
       </RouterLink>
       <recipe-status-badges :is-draft="recipe.isDraft" :is-public="recipe.isPublic" />
     </div>
-    <RouterLink
-      :to="{ name: 'auth.recipe.edit', params }"
-      :aria-label="`Edit ${title}`"
-      class="flex flex-row items-center justify-center gap-x-1.5 py-2 px-4 rounded-lg border border-(--colour-header-border) font-body text-xs text-(--colour-accents) hover:cursor-pointer"
-    >
-      <i-lucide-pencil class="size-3.5" />
-      {{ recipe.isDraft ? 'Continue editing' : 'Edit' }}
-    </RouterLink>
+    <div class="flex flex-row gap-2">
+      <RouterLink
+        :to="{ name: 'auth.recipe.edit', params }"
+        :aria-label="`Edit ${title}`"
+        :class="[actionClass, 'border-(--colour-header-border) text-(--colour-accents)']"
+      >
+        <i-lucide-pencil class="size-3.5" />
+        {{ recipe.isDraft ? 'Continue editing' : 'Edit' }}
+      </RouterLink>
+      <button
+        type="button"
+        :aria-label="`Delete ${title}`"
+        :class="[
+          actionClass,
+          'border-red-700/40 text-red-700 dark:border-red-400/40 dark:text-red-400',
+        ]"
+        @click="emit('delete', recipe)"
+      >
+        <i-lucide-trash-2 class="size-3.5" aria-hidden="true" />
+        Delete
+      </button>
+    </div>
   </li>
 </template>

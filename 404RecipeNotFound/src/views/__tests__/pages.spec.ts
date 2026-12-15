@@ -307,6 +307,61 @@ describe('my recipes page', () => {
     wrapper = await renderApp('/profile/recipes')
     expect(wrapper.find('[role="alert"]').exists()).toBe(true)
   })
+
+  describe('deleting a recipe', () => {
+    const modal = () => wrapper!.find('[role="alertdialog"]')
+    const askToDelete = async (title: string) => {
+      await wrapper!.find(`button[aria-label="Delete ${title}"]`).trigger('click')
+      await flushPromises()
+    }
+
+    it('asks first, and keeps the recipe if they back out', async () => {
+      const me = await signIn()
+      backend.addRecipe(me, { title: 'Toast' })
+      wrapper = await renderApp('/profile/recipes')
+
+      await askToDelete('Toast')
+      expect(modal().text()).toContain('Delete this recipe?')
+      expect(modal().text()).toContain('Toast')
+
+      await buttonByText('Keep it').trigger('click')
+      await flushPromises()
+
+      expect(modal().exists()).toBe(false)
+      expect(backend.recipes).toHaveLength(1)
+      expect(wrapper.text()).toContain('Toast')
+    })
+
+    it('deletes it once confirmed and takes it off the list', async () => {
+      const me = await signIn()
+      backend.addRecipe(me, { title: 'Toast' })
+      backend.addRecipe(me, { title: 'Jam' })
+      wrapper = await renderApp('/profile/recipes')
+
+      await askToDelete('Toast')
+      await buttonByText('Delete recipe').trigger('click')
+      await flushPromises()
+
+      expect(modal().exists()).toBe(false)
+      expect(backend.recipes.map((r) => r.title)).toEqual(['Jam'])
+      expect(wrapper.find('button[aria-label="Delete Toast"]').exists()).toBe(false)
+      expect(wrapper.text()).toContain('"Toast" has been deleted.')
+    })
+
+    it('stays open with the error when deleting fails', async () => {
+      const me = await signIn()
+      const recipe = backend.addRecipe(me, { title: 'Toast' })
+      wrapper = await renderApp('/profile/recipes')
+      failOn(`/api/v1/recipe/${recipe.uuid}`)
+
+      await askToDelete('Toast')
+      await buttonByText('Delete recipe').trigger('click')
+      await flushPromises()
+
+      expect(modal().find('[role="alert"]').exists()).toBe(true)
+      expect(backend.recipes).toHaveLength(1)
+    })
+  })
 })
 
 describe('my stats page', () => {

@@ -375,6 +375,56 @@ describe('RecipeView', () => {
 
       expect(back).toHaveBeenCalled()
     })
+
+    describe('deleting', () => {
+      const buttonByText = (text: string) =>
+        wrapper!.findAll('button').find((b) => b.text().trim() === text)!
+      const modal = () => wrapper!.find('[role="alertdialog"]')
+
+      it('asks first, and keeps the recipe and the editor if they back out', async () => {
+        const recipe = toast()
+        await signInAs('owner')
+        wrapper = await renderApp(`/recipes/${recipe.uuid}/edit`)
+
+        await wrapper.find('button[aria-label="Delete recipe"]').trigger('click')
+        await flushPromises()
+        expect(modal().text()).toContain('Toast')
+
+        await buttonByText('Keep it').trigger('click')
+        await flushPromises()
+
+        expect(modal().exists()).toBe(false)
+        expect(backend.recipes).toHaveLength(1)
+        expect(router.currentRoute.value.name).toBe('auth.recipe.edit')
+      })
+
+      it('deletes it once confirmed, unsaved changes and all, and goes to My recipes', async () => {
+        const recipe = toast()
+        await signInAs('owner')
+        wrapper = await renderApp(`/recipes/${recipe.uuid}/edit`)
+        await wrapper.find('input[placeholder="e.g. Banana bread"]').setValue('Changed')
+        const confirm = vi.spyOn(window, 'confirm')
+
+        await wrapper.find('button[aria-label="Delete recipe"]').trigger('click')
+        await flushPromises()
+        await buttonByText('Delete recipe').trigger('click')
+        await flushPromises()
+
+        expect(backend.recipes).toHaveLength(0)
+        expect(backend.steps).toHaveLength(0)
+        //the changes went with the recipe, so there's nothing to ask about
+        expect(confirm).not.toHaveBeenCalled()
+        expect(router.currentRoute.value.name).toBe('user.recipes')
+        expect(wrapper.text()).toContain('"Toast" has been deleted.')
+      })
+
+      it('is not offered for a new recipe that has never been saved', async () => {
+        await signInAs('owner')
+        wrapper = await renderApp('/recipes/new')
+
+        expect(wrapper.find('button[aria-label="Delete recipe"]').exists()).toBe(false)
+      })
+    })
   })
 
   describe('a new recipe', () => {

@@ -32,8 +32,13 @@ export const useMyRecipes = () => {
     }
   }
 
+  //takes a recipe off the list once it has been deleted, without loading them all again
+  const remove = (recipeId: string) => {
+    recipes.value = recipes.value.filter((recipe) => recipe.id !== recipeId)
+  }
+
   //not awaited on purpose, load catches its own errors and puts them in error
   void load()
 
-  return { recipes: sorted, loading, error, load }
+  return { recipes: sorted, loading, error, load, remove }
 }
