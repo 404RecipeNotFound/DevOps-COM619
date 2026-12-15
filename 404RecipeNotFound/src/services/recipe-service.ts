@@ -403,6 +403,25 @@ const setReaction = (kind: ReactionKind) => (recipeId: string, active: boolean) 
     else await reactionApi.remove(id, kind)
   })
 
+//a recipe's like and favourite counts, and whether the signed in user has added either. Needs an account
+export interface RecipeReactions {
+  likes: number
+  favourites: number
+  liked: boolean
+  favourited: boolean
+}
+
+export const getReactions = (recipeId: string) =>
+  friendly(async (): Promise<RecipeReactions> => {
+    const reactions = await reactionApi.getReactions(toApiId(recipeId))
+    return {
+      likes: reactions.likesCount,
+      favourites: reactions.favouritesCount,
+      liked: reactions.isLiked,
+      favourited: reactions.isFavourited,
+    }
+  })
+
 export const setLiked = setReaction('like')
 export const setFavourited = setReaction('favourite')
 

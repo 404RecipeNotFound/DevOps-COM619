@@ -1,7 +1,7 @@
 import { ref, computed } from 'vue'
 import type { AuthUser } from './types'
 import { ApiError, authApi, userApi, type UserDetailDto } from '@/api'
-import { blobToDataUrl } from '@/utils/base64-image'
+import { clearAvatarCache, getAvatar, refreshAvatar } from '@/services/avatar-cache'
 
 //The JWT from sign in is held by the api token store (src/api/core/token-store.ts). Who it belongs to is only
 //ever known by asking GET /api/v1/auth/me, so the user is kept in memory here and re-fetched on page load.
@@ -18,10 +18,11 @@ export const setSession = (newUser: AuthUser): void => {
   user.value = newUser
 }
 
-//forgets the user and the token
+//forgets the user, the token and the cached profile pictures
 export const clearSession = (): void => {
   known = true
   user.value = null
+  clearAvatarCache()
   authApi.logOut()
 }
 
@@ -44,16 +45,18 @@ export const toAuthUser = (me: UserDetailDto, avatarUrl?: string): AuthUser => {
   }
 }
 
-//asks the backend who is signed in. null when there's no token, or the backend rejects it
-export const fetchCurrentUser = async (): Promise<AuthUser | null> => {
+//asks the backend who is signed in. null when there's no token, or the backend rejects it.
+//The picture comes from the avatar cache, unless refreshPicture says it has just changed
+export const fetchCurrentUser = async ({
+  refreshPicture = false,
+}: { refreshPicture?: boolean } = {}): Promise<AuthUser | null> => {
   if (!authApi.hasToken()) return null
   try {
-    const [me, picture] = await Promise.all([
-      authApi.me(),
-      //a missing or unreadable picture just means the default avatar
-      userApi.getMyProfilePicture().catch(() => null),
-    ])
-    return toAuthUser(me, picture ? await blobToDataUrl(picture) : undefined)
+    const me = await authApi.me()
+    const own = () => userApi.getMyProfilePicture()
+    //a missing or unreadable picture just means the default avatar
+    const avatarUrl = await (refreshPicture ? refreshAvatar : getAvatar)(me.uuid, own)
+    return toAuthUser(me, avatarUrl)
   } catch (e) {
     //401, or 403 for an expired or tampered token: the stored token is no good, so drop it
     if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
@@ -65,8 +68,10 @@ export const fetchCurrentUser = async (): Promise<AuthUser | null> => {
 }
 
 //re-reads the session from the backend, e.g. after signing in or changing the profile picture
-export const refreshSession = async (): Promise<AuthUser | null> => {
-  const fresh = await fetchCurrentUser()
+export const refreshSession = async (
+  options: { refreshPicture?: boolean } = {},
+): Promise<AuthUser | null> => {
+  const fresh = await fetchCurrentUser(options)
   if (fresh) setSession(fresh)
   else clearSession()
   return fresh

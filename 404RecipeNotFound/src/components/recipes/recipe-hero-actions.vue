@@ -2,6 +2,9 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { CONFIG } from '@/config/app'
+import likeCount from '@/components/icons/interactions/like-count-icon.vue'
+import favouriteCount from '@/components/icons/interactions/favourite-count-icon.vue'
+import type { RecipeReactions } from '@/services/recipe-service'
 
 //the icons in the corner of a recipe's hero image: what state it's in, then what you can do with it
 const props = defineProps<{
@@ -14,6 +17,12 @@ const props = defineProps<{
   editRoute?: RouteLocationRaw
   //a mailto link for reporting the recipe, only passed to people who don't own it
   reportHref?: string
+  //false hides the like and favourite buttons, e.g. on a draft
+  canReact?: boolean
+  //the counts and the viewer's own reactions, null until they're known (and always for someone signed out)
+  reactions?: RecipeReactions | null
+  saveLike?: (liked: boolean) => Promise<void>
+  saveFavourite?: (favourited: boolean) => Promise<void>
 }>()
 
 defineEmits<{
@@ -68,6 +77,26 @@ const onClass = 'bg-(--colour-accents) text-(--accent-text-colour)'
       <i-lucide-lock v-else class="size-5" aria-hidden="true" />
       <span class="sr-only">{{ visibility }}</span>
     </span>
+    <!-- like and favourite, the same buttons as on a recipe tile. keyed so they pick up the counts once loaded -->
+    <div
+      v-if="canReact"
+      :key="reactions ? 'loaded' : 'unknown'"
+      class="flex flex-row items-center gap-x-3 h-9 md:h-10 px-3 rounded-full shadow-md font-body text-sm"
+      :class="offClass"
+    >
+      <likeCount
+        class="h-5"
+        :count="reactions?.likes"
+        :active="reactions?.liked"
+        :save="saveLike"
+      />
+      <favouriteCount
+        class="h-6"
+        :count="reactions?.favourites"
+        :active="reactions?.favourited"
+        :save="saveFavourite"
+      />
+    </div>
     <button
       v-if="hasComments"
       type="button"

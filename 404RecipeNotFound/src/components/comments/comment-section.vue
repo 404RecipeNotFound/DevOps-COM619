@@ -40,7 +40,8 @@ const {
   editComment,
   togglePin,
   removeComment,
-  isOwnComment,
+  canEdit,
+  canReport,
   canDelete,
   canPin,
   canReply,
@@ -181,7 +182,8 @@ const postComment = async (body: string) => {
           <li v-for="comment in visibleComments" :key="comment.id">
             <commentItem
               :comment="comment"
-              :can-edit="isOwnComment(comment)"
+              :can-edit="canEdit(comment)"
+              :can-report="canReport(comment)"
               :can-delete="canDelete(comment)"
               :can-pin="canPin(comment)"
               :can-reply="canReply(comment)"
@@ -199,7 +201,8 @@ const postComment = async (body: string) => {
                   <li v-for="reply in comment.replies" :key="reply.id">
                     <commentItem
                       :comment="reply"
-                      :can-edit="isOwnComment(reply)"
+                      :can-edit="canEdit(reply)"
+                      :can-report="canReport(reply)"
                       :can-delete="canDelete(reply)"
                       :report-href="reportThisCommentHref(reply.id)"
                       :save="(body: string) => editComment(reply.id, body)"

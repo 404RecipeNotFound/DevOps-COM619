@@ -1,14 +1,37 @@
 <script setup lang="ts">
-import heroImage from '@/assets/images/cake-hero.jpg'
+import stockImage from '@/assets/images/cake-hero.jpg'
+
+//imageSrc swaps the stock photo (and its credit) for another, e.g. a recipe's own photo.
+//noImage drops the picture altogether, leaving just the title and actions on a plain bar
+defineProps<{
+  imageSrc?: string
+  imageAlt?: string
+  noImage?: boolean
+}>()
 </script>
 
 <template>
-  <div class="relative w-full aspect-video max-h-128 overflow-hidden">
+  <div
+    v-if="noImage"
+    class="relative flex flex-row flex-wrap items-center justify-between gap-x-6 gap-y-3 w-full py-8 px-6 bg-(--colour-header) border-b border-(--colour-header-border) text-(--colour-text)"
+  >
+    <div class="flex flex-row items-center gap-x-2 min-w-0">
+      <slot />
+    </div>
+    <div v-if="$slots.actions" class="shrink-0">
+      <slot name="actions" />
+    </div>
+  </div>
+  <div v-else class="relative w-full aspect-video max-h-128 overflow-hidden">
     <!--
       Our hero image - refactor later into carousel
-      Photo by Los Muertos Crew on Pexels: https://www.pexels.com/photo/a-person-making-cake-8477756/
+      Stock photo by Los Muertos Crew on Pexels: https://www.pexels.com/photo/a-person-making-cake-8477756/
     -->
-    <img :src="heroImage" alt="Food hero" class="w-full h-full object-cover object-center" />
+    <img
+      :src="imageSrc || stockImage"
+      :alt="imageAlt || 'Food hero'"
+      class="w-full h-full object-cover object-center"
+    />
 
     <!-- Overlay on the image (gray filter - turn up and down as suited) -->
     <div class="absolute inset-0 bg-gray-800/40 pointer-events-none"></div>
@@ -26,8 +49,8 @@ import heroImage from '@/assets/images/cake-hero.jpg'
       </div>
     </div>
 
-    <!-- Frontend photo credit -->
-    <div class="absolute bottom-2 right-3 z-10 text-xs text-gray-200/80">
+    <!-- Frontend photo credit, only for the stock photo -->
+    <div v-if="!imageSrc" class="absolute bottom-2 right-3 z-10 text-xs text-gray-200/80">
       Photo by
       <a
         href="https://www.pexels.com/photo/a-person-making-cake-8477756/"

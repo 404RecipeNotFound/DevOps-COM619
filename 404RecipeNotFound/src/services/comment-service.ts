@@ -5,12 +5,11 @@
 import {
   ApiError,
   commentApi,
-  userApi,
   type RecipeCommentDto,
   type UpdateRecipeCommentRequest,
 } from '@/api'
 import type { AuthUser } from '@/auth'
-import { blobToDataUrl } from '@/utils/base64-image'
+import { getAvatar } from './avatar-cache'
 
 export interface RecipeComment {
   id: string
@@ -87,30 +86,14 @@ const fromApi = (comment: RecipeCommentDto, viewer: AuthUser | null): RecipeComm
   replies: comment.replies.map((reply) => fromApi(reply, viewer)).sort(byOldest),
 })
 
-//authors' pictures, kept for the session so each one is only fetched once. undefined means none
-const avatars = new Map<string, Promise<string | undefined>>()
-
-const avatarOf = (userUuid: string) => {
-  let avatar = avatars.get(userUuid)
-  if (!avatar) {
-    avatar = userApi
-      .getProfilePicture(userUuid)
-      .then((blob) => (blob ? blobToDataUrl(blob) : undefined))
-      //a missing or failed picture just means the initials
-      .catch(() => undefined)
-    avatars.set(userUuid, avatar)
-  }
-  return avatar
-}
-
-//forgets the cached pictures, e.g. for tests
-export const clearAvatarCache = () => avatars.clear()
+//authors' pictures come from the shared avatar cache, so each is only fetched once. undefined means none
+export { clearAvatarCache } from './avatar-cache'
 
 const withAvatars = async (comments: RecipeComment[]): Promise<RecipeComment[]> => {
   const all = comments.flatMap((comment) => [comment, ...comment.replies])
   const authors = [...new Set(all.filter((c) => !c.authorAvatarUrl).map((c) => c.authorId))]
   const found = new Map(
-    await Promise.all(authors.map(async (uuid) => [uuid, await avatarOf(uuid)] as const)),
+    await Promise.all(authors.map(async (uuid) => [uuid, await getAvatar(uuid)] as const)),
   )
   const fill = (comment: RecipeComment): RecipeComment => ({
     ...comment,

@@ -87,6 +87,25 @@ describe('useProfileForm', () => {
     expect(form.hasChanges.value).toBe(false)
   })
 
+  it('fetches the picture again after saving one, but not on every session refresh', async () => {
+    const { form } = await signedIn()
+    const pictureGets = () =>
+      backend.requests.filter(
+        (r) => r.path === '/api/v1/user/me/profile-picture' && r.method === 'GET',
+      ).length
+    const before = pictureGets()
+
+    await refreshSession()
+    expect(pictureGets()).toBe(before)
+
+    form.selectAvatar(image('image/png'))
+    await form.submit()
+    expect(pictureGets()).toBe(before + 1)
+
+    await refreshSession()
+    expect(pictureGets()).toBe(before + 1)
+  })
+
   it('shows the backend refusing a picture', async () => {
     const { form } = await signedIn()
 

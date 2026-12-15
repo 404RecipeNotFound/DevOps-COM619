@@ -20,7 +20,9 @@ const props = defineProps<{
   canPin?: boolean
   //signed in users can reply to top-level comments
   canReply?: boolean
-  //mailto link for reporting this comment, with its id in the subject. not shown on your own comments
+  //everyone but the comment's author, the recipe's author included, can report it
+  canReport?: boolean
+  //mailto link for reporting this comment, with its id in the subject
   reportHref?: string
   save: (body: string) => Promise<void>
   remove: () => Promise<void>
@@ -138,7 +140,7 @@ const sendReply = async (body: string) => {
             </actionButton>
             <!-- everyone but the author gets a flag that emails the team, the subject names this comment -->
             <a
-              v-if="!canEdit && reportHref"
+              v-if="canReport && reportHref"
               :href="reportHref"
               aria-label="Report comment"
               title="Report comment"
