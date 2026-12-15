@@ -143,6 +143,49 @@ test.describe('my recipes page', () => {
       expect(backend.recipes).toHaveLength(0)
     })
 
+    test('deletes a recipe from the list after asking first', async ({ page, backend }) => {
+      backend.addRecipe(testUserId(backend), { title: 'Burnt toast' })
+      backend.addRecipe(testUserId(backend), { title: 'Jam toast' })
+      await page.reload()
+
+      await page.getByRole('button', { name: 'Delete Burnt toast' }).click()
+      const modal = page.getByRole('alertdialog', { name: 'Delete this recipe?' })
+      await expect(modal).toContainText('Burnt toast')
+      //focus starts on the safe choice, and escape backs out
+      await expect(modal.getByRole('button', { name: 'Keep it' })).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(modal).toHaveCount(0)
+      expect(backend.recipes).toHaveLength(2)
+
+      await page.getByRole('button', { name: 'Delete Burnt toast' }).click()
+      await modal.getByRole('button', { name: 'Delete recipe' }).click()
+
+      await expect(page.getByRole('status')).toHaveText('"Burnt toast" has been deleted.')
+      await expect(page.getByRole('listitem').filter({ hasText: 'Burnt toast' })).toHaveCount(0)
+      await expect(page.getByRole('link', { name: 'Edit Jam toast' })).toBeVisible()
+      expect(backend.recipes.map((r) => r.title)).toEqual(['Jam toast'])
+    })
+
+    test('deletes a recipe from the editor and goes back to the list', async ({
+      page,
+      backend,
+    }) => {
+      backend.addRecipe(testUserId(backend), { title: 'Burnt toast', isDraft: true })
+      await page.reload()
+      await page.getByRole('link', { name: 'Edit Burnt toast' }).click()
+
+      await page.getByRole('button', { name: 'Delete recipe' }).click()
+      await page
+        .getByRole('alertdialog', { name: 'Delete this recipe?' })
+        .getByRole('button', { name: 'Delete recipe' })
+        .click()
+
+      await expect(page).toHaveURL('/profile/recipes')
+      await expect(page.getByRole('status')).toHaveText('"Burnt toast" has been deleted.')
+      await expect(page.getByText("You haven't written any recipes yet.")).toBeVisible()
+      expect(backend.recipes).toHaveLength(0)
+    })
+
     test('cancel goes back to whichever page opened the editor', async ({ page }) => {
       await page.getByRole('link', { name: 'New recipe' }).click()
       await page.getByPlaceholder('e.g. Banana bread').fill('Jam toast')

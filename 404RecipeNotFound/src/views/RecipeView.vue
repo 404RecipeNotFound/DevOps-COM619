@@ -15,6 +15,9 @@ import recipeGalleryEditor from '@/components/recipes/edit/recipe-gallery-editor
 import recipeVisibilityToggle from '@/components/recipes/edit/recipe-visibility-toggle.vue'
 import recipeHeroActions from '@/components/recipes/recipe-hero-actions.vue'
 import recipeSectionTabs from '@/components/recipes/recipe-section-tabs.vue'
+import deleteRecipeModal, {
+  type DeletableRecipe,
+} from '@/components/recipes/delete-recipe-modal.vue'
 import labelledInput from '@/components/forms/inputs/labelled-input.vue'
 import labelledTextarea from '@/components/forms/inputs/labelled-textarea.vue'
 import formError from '@/components/forms/alerts/form-error.vue'
@@ -203,6 +206,10 @@ const barButton =
   'py-2.5 px-4 rounded-lg font-body text-xs whitespace-nowrap hover:cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed'
 const outlineButton = 'border border-(--colour-header-border) text-(--colour-accents)'
 const filledButton = 'bg-(--colour-accents) text-(--accent-text-colour)'
+const dangerButton =
+  'border border-red-700/40 text-red-700 dark:border-red-400/40 dark:text-red-400'
+//on mobile the save bar's buttons share the row evenly
+const grow = 'max-md:flex-1'
 
 //anyone who isn't the owner and lands on the edit URL is sent back once we know who owns the recipe
 watch(
@@ -239,6 +246,18 @@ const cancel = () => {
     return
   }
   router.push(recipe.value?.isDraft ? { name: 'user.recipes' } : viewRoute.value)
+}
+
+//the recipe the delete modal is asking about, null while it's closed
+const recipeToDelete = ref<DeletableRecipe | null>(null)
+
+//there's nothing left to edit or go back to, so it's off to My recipes, which says what was deleted.
+//replace rather than push, so the back button doesn't return to the deleted recipe's editor.
+//any unsaved changes went with the recipe, so they're dropped first or leaving would ask about them
+const onDeleted = (deleted: DeletableRecipe) => {
+  recipeToDelete.value = null
+  reset()
+  router.replace({ name: 'user.recipes', state: { deletedRecipe: deleted.title } })
 }
 
 //ask before throwing away unsaved changes, whether that's cancel, a link or the back button.
@@ -433,30 +452,55 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
           <form-error :error="error" />
           <div class="flex flex-col gap-3 md:flex-row md:items-center">
             <recipeVisibilityToggle v-model="draft.isPublic" class="md:mr-auto" />
-            <div class="grid grid-flow-col auto-cols-fr gap-2 md:flex md:gap-3">
-              <button type="button" :class="[barButton, outlineButton]" @click="cancel">
+            <!--delete keeps to its icon on mobile so the other buttons still share the row evenly-->
+            <div class="flex flex-row gap-2 md:gap-3">
+              <button
+                v-if="recipe.id"
+                type="button"
+                aria-label="Delete recipe"
+                :disabled="saving"
+                class="flex flex-row items-center justify-center gap-x-1.5 md:mr-3"
+                :class="[barButton, dangerButton]"
+                @click="recipeToDelete = recipe"
+              >
+                <i-lucide-trash-2 class="size-4" aria-hidden="true" />
+                <span class="max-md:sr-only">Delete</span>
+              </button>
+              <button type="button" :class="[barButton, outlineButton, grow]" @click="cancel">
                 Cancel
               </button>
               <template v-if="recipe.isDraft">
-                <button type="submit" :disabled="saving" :class="[barButton, outlineButton]">
+                <button type="submit" :disabled="saving" :class="[barButton, outlineButton, grow]">
                   {{ saving ? 'Saving...' : 'Save draft' }}
                 </button>
                 <button
                   type="button"
                   :disabled="saving"
-                  :class="[barButton, filledButton]"
+                  :class="[barButton, filledButton, grow]"
                   @click="save(true)"
                 >
                   {{ saving ? 'Saving...' : 'Publish' }}
                 </button>
               </template>
-              <button v-else type="submit" :disabled="saving" :class="[barButton, filledButton]">
+              <button
+                v-else
+                type="submit"
+                :disabled="saving"
+                :class="[barButton, filledButton, grow]"
+              >
                 {{ saving ? 'Saving...' : 'Save changes' }}
               </button>
             </div>
           </div>
         </footer>
       </component>
+      <!--opened by delete on the save bar. outside the form, so nothing in it can submit the recipe-->
+      <delete-recipe-modal
+        v-if="isEditing"
+        :recipe="recipeToDelete"
+        @close="recipeToDelete = null"
+        @deleted="onDeleted"
+      />
       <!--for anyone who has read to the end, so they don't have to go back up to the icon on the hero-->
       <div
         v-if="showComments && !commentsOpen"
