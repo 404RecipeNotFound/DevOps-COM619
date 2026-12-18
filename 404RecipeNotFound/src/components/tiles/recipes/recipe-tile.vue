@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, type PropType } from 'vue'
 import { RouterLink } from 'vue-router'
-import foodImage from '@/assets/images/cake-hero.jpg'
 import HeadingText from '@/components/text/heading-text.vue'
 import favouriteCount from '@/components/icons/interactions/favourite-count-icon.vue'
 import commentCount from '@/components/icons/interactions/comment-count-icon.vue'
@@ -37,7 +36,7 @@ const props = defineProps({
     type: Number,
     default: undefined,
   },
-  //the recipe's first photo, the stock picture is shown without one
+  //the recipe's first photo. Without one the tile shows a plain block of colour instead
   imageUrl: {
     type: String,
     default: '',
@@ -71,7 +70,13 @@ const recipeRoute = computed(() => ({ name: 'guest.recipe', params: { recipeId: 
   <article
     class="flex flex-col w-full h-full min-h-96 bg-(--tile-colour) rounded-2xl overflow-hidden shadow-sm"
   >
-    <img :src="imageUrl || foodImage" :alt="title" class="w-full h-48 object-center object-cover" />
+    <img
+      v-if="imageUrl"
+      :src="imageUrl"
+      :alt="title"
+      class="w-full h-48 object-center object-cover"
+    />
+    <div v-else class="w-full h-48 shrink-0 bg-(--colour-header-border)" aria-hidden="true" />
     <div class="flex flex-col w-full h-full px-4 py-3 sm:py-4 gap-y-3">
       <div class="flex flex-col h-12 text-(--text-recipe-heading)">
         <RouterLink :to="recipeRoute" class="w-fit hover:underline">
