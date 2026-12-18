@@ -27,6 +27,7 @@ declare module 'vue' {
     CustomDescriptionContainer: typeof import('./src/components/containers/custom-description-container.vue')['default']
     CustomHero: typeof import('./src/components/heros/custom-hero.vue')['default']
     DailyLikesChart: typeof import('./src/components/stats/daily-likes-chart.vue')['default']
+    DeleteAccountSection: typeof import('./src/components/forms/profile/delete-account-section.vue')['default']
     DeleteRecipeModal: typeof import('./src/components/recipes/delete-recipe-modal.vue')['default']
     EditableListItem: typeof import('./src/components/recipes/edit/editable-list-item.vue')['default']
     EmailInput: typeof import('./src/components/forms/inputs/email-input.vue')['default']
