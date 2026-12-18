@@ -28,4 +28,30 @@ describe('RecipeTile', () => {
     expect(links[2]?.attributes('aria-label')).toBe('View the Banana bread recipe')
     expect(links[2]?.attributes('href')).toBe('/recipes/recipe-1')
   })
+
+  it('shows the uploaded photo, or a plain block of colour without one', () => {
+    const tile = (imageUrl?: string) =>
+      mount(RecipeTile, {
+        props: {
+          recipeId: 'recipe-1',
+          title: 'Banana bread',
+          description: 'Moist and sweet.',
+          creator: 'Chef John',
+          likes: 0,
+          favourites: 0,
+          ...(imageUrl && { imageUrl }),
+        },
+        global: { plugins: [router, createPinia()] },
+      })
+
+    const withPhoto = tile('data:image/png;base64,iVBORw0KGgo=')
+    expect(withPhoto.find('img').attributes('src')).toBe('data:image/png;base64,iVBORw0KGgo=')
+    expect(withPhoto.find('img').attributes('alt')).toBe('Banana bread')
+
+    const withoutPhoto = tile()
+    expect(withoutPhoto.find('img').exists()).toBe(false)
+    expect(withoutPhoto.find('div[aria-hidden="true"]').classes()).toContain(
+      'bg-(--colour-header-border)',
+    )
+  })
 })
