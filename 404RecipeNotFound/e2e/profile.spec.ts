@@ -76,6 +76,47 @@ test.describe('profile page', () => {
       expect(await page.evaluate(() => sessionStorage.length)).toBe(0)
     })
 
+    test('asks before deleting the account, and keeps it if they back out', async ({
+      page,
+      backend,
+    }) => {
+      await page.getByRole('button', { name: 'Delete account' }).click()
+      const dialog = page.getByRole('alertdialog', { name: 'Delete your account?' })
+      await expect(dialog).toContainText("This is permanent and can't be undone.")
+
+      await dialog.getByRole('button', { name: 'Keep my account' }).click()
+      await expect(dialog).toBeHidden()
+      await expect(page).toHaveURL('/profile')
+      expect(backend.accounts.map((a) => a.username)).toContain('testuser')
+    })
+
+    test('deletes the account and everything they made, then shows the guest home page', async ({
+      page,
+      backend,
+    }) => {
+      const me = backend.accounts.find((a) => a.username === 'testuser')!
+      const other = backend.addAccount({ username: 'other', firstName: 'Other', surname: 'Cook' })
+      backend.addRecipe(me.uuid, { title: 'My Toast' })
+      const theirs = backend.addRecipe(other.uuid, { title: 'Their Jam' })
+      backend.addComment(theirs.uuid, me.uuid, 'Lovely')
+      backend.addReaction(theirs.uuid, me.uuid, 'like')
+
+      await page.getByRole('button', { name: 'Delete account' }).click()
+      await page
+        .getByRole('alertdialog', { name: 'Delete your account?' })
+        .getByRole('button', { name: 'Delete my account' })
+        .click()
+
+      await expect(page).toHaveURL('/')
+      const header = page.getByRole('banner')
+      await expect(header.getByRole('link', { name: 'Sign in' })).toBeVisible()
+      await expect(page.getByText('Their Jam')).toBeVisible()
+      await expect(page.getByText('My Toast')).toHaveCount(0)
+      expect(backend.accounts.map((a) => a.username)).toEqual(['other'])
+      expect(backend.comments).toHaveLength(0)
+      expect(backend.reactions).toHaveLength(0)
+    })
+
     test('can change profile picture', async ({ page, browserName }) => {
       await page.getByLabel('Profile picture').setInputFiles({
         name: 'avatar.png',

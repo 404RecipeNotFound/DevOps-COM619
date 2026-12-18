@@ -1,4 +1,4 @@
-import { test, expect, signIn } from './fixtures'
+import { test, expect, signIn, testUserId } from './fixtures'
 import type { Page } from '@playwright/test'
 
 const postComment = async (page: Page, text: string) => {
@@ -209,6 +209,42 @@ test.describe('recipe comments', () => {
       await expect(page.getByText('No comments yet.')).toBeVisible()
       expect(backend.comments).toHaveLength(0)
     })
+  })
+})
+
+test.describe('recipe comments as the recipe author', () => {
+  test("can pin anyone's comment to the top, and delete a comment with its replies", async ({
+    page,
+    backend,
+  }) => {
+    const recipe = backend.addRecipe(testUserId(backend), { title: 'Toast' })
+    const fan = backend.addAccount({ username: 'fan', firstName: 'Big', surname: 'Fan' })
+    const critic = backend.addAccount({ username: 'critic', firstName: 'Food', surname: 'Critic' })
+    const lovely = backend.addComment(recipe.uuid, fan.uuid, 'Lovely recipe')
+    backend.addComment(recipe.uuid, critic.uuid, 'Agreed!', { parentUuid: lovely.uuid })
+    const butter = backend.addComment(recipe.uuid, critic.uuid, 'Too much butter')
+    backend.addComment(recipe.uuid, fan.uuid, 'I disagree', { parentUuid: butter.uuid })
+    await signIn(page)
+    await page.goto(`/recipes/${recipe.uuid}#comments`)
+    await expect(page.getByRole('heading', { name: 'Comments (4)' })).toBeInViewport()
+    const comments = page.getByRole('region', { name: /^Comments/ })
+    const firstThread = comments.getByRole('article').first()
+    //newest first to start with
+    await expect(firstThread).toContainText('Too much butter')
+
+    //a top-level comment's article holds its replies, so its own buttons come first
+    const thread = (text: string) => comments.getByRole('article').filter({ hasText: text }).first()
+    await thread('Lovely recipe').getByRole('button', { name: 'Pin' }).click()
+    await expect(firstThread).toContainText('Lovely recipe')
+    await expect(firstThread).toContainText('Agreed!')
+    expect(backend.comments.find((c) => c.uuid === lovely.uuid)?.isPinned).toBe(true)
+
+    await thread('Too much butter').getByRole('button', { name: 'Delete' }).first().click()
+    await thread('Too much butter').getByRole('button', { name: 'Yes, delete' }).click()
+    await expect(page.getByText('Too much butter')).toHaveCount(0)
+    await expect(page.getByText('I disagree')).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Comments (2)' })).toBeVisible()
+    expect(backend.comments.map((c) => c.value)).toEqual(['Lovely recipe', 'Agreed!'])
   })
 })
 

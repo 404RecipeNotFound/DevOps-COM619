@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
-import { clearSession, refreshSession } from '@/auth'
+import { clearSession, isLoggedIn, refreshSession } from '@/auth'
 import { addSignedInChef, useFakeBackend } from '@/testing/use-fake-backend'
 import { renderApp, goTo, router } from '@/testing/render-app'
 import type { FakeBackend } from '@/testing/fake-backend'
@@ -275,6 +275,62 @@ describe('profile page', () => {
     await input.trigger('change')
 
     expect(wrapper.text()).toContain('Please choose a JPG or PNG image.')
+  })
+
+  describe('deleting the account', () => {
+    const modal = () => wrapper!.find('[role="alertdialog"]')
+    const askToDelete = async () => {
+      await buttonByText('Delete account').trigger('click')
+      await flushPromises()
+    }
+
+    it('warns that it is permanent, and keeps the account if they back out', async () => {
+      const me = await signIn()
+      wrapper = await renderApp('/profile')
+
+      await askToDelete()
+      expect(modal().text()).toContain('Delete your account?')
+      expect(modal().text()).toContain('permanent')
+
+      await buttonByText('Keep my account').trigger('click')
+      await flushPromises()
+
+      expect(modal().exists()).toBe(false)
+      expect(backend.accounts.map((a) => a.uuid)).toContain(me)
+      expect(router.currentRoute.value.name).toBe('user.profile')
+    })
+
+    it('deletes it once confirmed and returns them to the home page as a guest', async () => {
+      const me = await signIn()
+      backend.addRecipe(me, { title: 'Toast' })
+      wrapper = await renderApp('/profile')
+
+      await askToDelete()
+      await buttonByText('Delete my account').trigger('click')
+      await flushPromises()
+
+      expect(backend.accounts.map((a) => a.uuid)).not.toContain(me)
+      expect(backend.recipes).toHaveLength(0)
+      expect(router.currentRoute.value.name).toBe('guest.home')
+      expect(isLoggedIn.value).toBe(false)
+    })
+
+    it('stays open with the error, still signed in, when deleting fails', async () => {
+      const me = await signIn()
+      wrapper = await renderApp('/profile')
+      failOn('/api/v1/account/profile')
+
+      await askToDelete()
+      await buttonByText('Delete my account').trigger('click')
+      await flushPromises()
+
+      expect(modal().find('[role="alert"]').text()).toBe(
+        'Your account could not be deleted, please try again.',
+      )
+      expect(backend.accounts.map((a) => a.uuid)).toContain(me)
+      expect(isLoggedIn.value).toBe(true)
+      expect(router.currentRoute.value.name).toBe('user.profile')
+    })
   })
 })
 

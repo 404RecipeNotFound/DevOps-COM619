@@ -12,6 +12,12 @@
     <packaging>war</packaging>
 
     <name>My Vue Application</name>
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0</url>
+        </license>
+    </licenses>
 
     <build>
         <finalName>com619-webapp</finalName>

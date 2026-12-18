@@ -387,7 +387,17 @@ export const updateRecipe = (changes: RecipeChanges) =>
   friendly(async () => {
     const id = toApiId(changes.id)
     const updated = await recipeApi.updateRecipe(id, toUpdateRequest(changes))
-    await savePhotos(id, changes.gallery, updated.photos)
+    try {
+      await savePhotos(id, changes.gallery, updated.photos)
+    } catch (e) {
+      //some photos may have changed and others not, so show what was really saved. That keeps the hero on the
+      //same first photo as the recipe's tile, which the backend picks
+      const saved = await loadRecipe(id).catch(() => fromDetail(updated))
+      throw new PartialSaveError(
+        `Your recipe was saved, but not all of its photos: ${errorMessage(e)} Please try again.`,
+        keepUnstored(saved, { ...changes, gallery: [] }),
+      )
+    }
     return keepUnstored(await loadRecipe(id), changes)
   })
 
