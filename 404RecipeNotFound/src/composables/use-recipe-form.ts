@@ -1,4 +1,4 @@
-import { ref, computed, watch, type Ref } from 'vue'
+import { ref, computed, watch, nextTick, type Ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import {
   createRecipe,
@@ -229,8 +229,13 @@ export const useRecipeForm = (recipe: Ref<Recipe | null>) => {
       else success.value = 'Your recipe has been saved.'
       return true
     } catch (e) {
-      //a new recipe that got created part way still exists, so later saves need to update it, not make another
-      if (e instanceof PartialSaveError) recipe.value = e.recipe
+      //part of it was saved: show what the backend really has now. A new recipe that got created part way still
+      //exists, so later saves need to update it, not make another
+      if (e instanceof PartialSaveError) {
+        recipe.value = e.recipe
+        //the watcher puts the draft back to it, which clears the error, so let that happen before setting it
+        await nextTick()
+      }
       error.value = e instanceof Error ? e.message : 'Something went wrong, please try again.'
       return false
     } finally {

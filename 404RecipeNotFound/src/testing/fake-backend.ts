@@ -527,6 +527,31 @@ export class FakeBackend {
     }
 
     //---- UserProfileController ----
+    //like UserProfileService.deleteAccount: their recipes and everything on them, their comments and the
+    //replies to them, their likes and favourites, then the account itself
+    if (route === '/account/profile' && verb === 'DELETE') {
+      const leaving = caller.uuid
+      const ownRecipes = new Set(
+        this.recipes.filter((r) => r.authorUuid === leaving).map((r) => r.uuid),
+      )
+      const notOnOwnRecipe = <T extends { recipeUuid: string }>(rows: T[]) =>
+        rows.filter((row) => !ownRecipes.has(row.recipeUuid))
+      const deletedComments = new Set(
+        this.comments
+          .filter((c) => c.authorUuid === leaving || ownRecipes.has(c.recipeUuid))
+          .map((c) => c.uuid),
+      )
+      this.comments = this.comments.filter(
+        (c) => !deletedComments.has(c.uuid) && !(c.parentUuid && deletedComments.has(c.parentUuid)),
+      )
+      this.reactions = notOnOwnRecipe(this.reactions).filter((r) => r.userUuid !== leaving)
+      this.recipeIngredients = notOnOwnRecipe(this.recipeIngredients)
+      this.steps = notOnOwnRecipe(this.steps)
+      this.photos = notOnOwnRecipe(this.photos)
+      this.recipes = this.recipes.filter((r) => !ownRecipes.has(r.uuid))
+      this.accounts = this.accounts.filter((a) => a !== caller)
+      return noContent()
+    }
     if (route === '/account/profile' && verb === 'PUT') {
       const name = (value: unknown, field: string) => {
         if (typeof value !== 'string') return reject(400, `${field} is required`)

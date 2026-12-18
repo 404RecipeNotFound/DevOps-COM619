@@ -46,6 +46,24 @@ export const saveProfilePicture = async (picture: File): Promise<AuthUser> => {
   }
 }
 
+const deleteErrorMessage = (e: unknown) => {
+  if (e instanceof ApiError) {
+    if (e.status === 401 || e.status === 403) return 'You need to be signed in to do that.'
+    if (e.isNetworkError) return e.message
+  }
+  return 'Your account could not be deleted, please try again.'
+}
+
+//permanently deletes the signed in user's account, with their recipes, comments, likes and favourites.
+//it doesn't sign them out: the caller does that once this has worked
+export const deleteAccount = async (): Promise<void> => {
+  try {
+    await accountApi.deleteAccount()
+  } catch (e) {
+    throw new Error(deleteErrorMessage(e))
+  }
+}
+
 //changes the user's first name and surname (both required) and returns the refreshed signed in user
 export const saveName = async (firstName: string, surname: string): Promise<AuthUser> => {
   try {
