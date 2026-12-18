@@ -265,6 +265,31 @@ describe('useRecipeForm', () => {
     expect(backend.photos).toHaveLength(1)
   })
 
+  it('shows the photos that were really saved when changing them fails part way', async () => {
+    const one = backend.addPhoto(saved.id, 'AQ==')
+    const two = backend.addPhoto(saved.id, 'Ag==')
+    const recipe = ref<Recipe | null>(await getRecipe(saved.id))
+    const { draft, error, submit } = useRecipeForm(recipe)
+    //moving the second photo to the front deletes both and uploads them again, but the deletes are refused
+    const handle = backend.handle.bind(backend)
+    vi.spyOn(backend, 'handle').mockImplementation((request) =>
+      request.method === 'DELETE' && request.path.includes('/photos/')
+        ? { status: 403, body: { detail: 'Forbidden' } }
+        : handle(request),
+    )
+
+    draft.value.gallery = [draft.value.gallery[1]!, draft.value.gallery[0]!]
+    expect(await submit()).toBe(false)
+
+    expect(error.value).toBe(
+      'Your recipe was saved, but not all of its photos: You can only edit recipes you own. Please try again.',
+    )
+    //the first photo on the page is the backend's first photo, the one its tile shows
+    expect(backend.photos.map((p) => p.uuid)).toEqual([one.uuid, two.uuid])
+    expect(recipe.value!.gallery.map((p) => p.id)).toEqual([one.uuid, two.uuid])
+    expect(draft.value.gallery.map((p) => p.id)).toEqual([one.uuid, two.uuid])
+  })
+
   it('refuses to save a recipe owned by someone else', async () => {
     backend.signIn('someone')
     await refreshSession()
